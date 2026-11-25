@@ -1,0 +1,5 @@
+// import {
+//   "CoolrfulDARkness/moonvoprf" @lib,
+// }
+
+pkgtype(kind: "executable")
