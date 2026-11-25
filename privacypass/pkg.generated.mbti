@@ -1,0 +1,117 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "CoolrfulDARkness/moonvoprf/privacypass"
+
+import {
+  "CoolrfulDARkness/moonvoprf/voprf",
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub const CHALLENGE_DIGEST_LEN : Int32 = 32
+
+pub const NONCE_LEN : Int32 = 32
+
+pub const TOKEN_KEY_ID_LEN : Int32 = 32
+
+pub const TOKEN_TYPE_VOPRF : UInt32 = 0x0001
+
+// Errors
+#derive(Eq, @debug.Debug)
+pub suberror PrivacyPassError {
+  InvalidTokenType(UInt32)
+  InvalidLength(Int32)
+  InvalidChallenge(String)
+  KeyIdMismatch
+  DoubleSpend
+  InvalidAuthenticator
+  ChallengeMismatch
+  InvalidProof
+  EmptyBatch
+  VoprfFailed(String)
+}
+
+// Types and methods
+pub struct Client {
+  suite : @voprf.CipherSuite
+  issuer_pk : Bytes
+  key_id : Bytes
+}
+pub fn Client::create_request(Self, TokenChallenge, Bytes, Bytes) -> (TokenRequest, ClientRequestState) raise PrivacyPassError
+pub fn Client::finalize_batch(Self, Array[ClientRequestState], Array[Bytes], @voprf.Proof, Bytes) -> Array[Token] raise PrivacyPassError
+pub fn Client::finalize_token(Self, ClientRequestState, TokenResponse, Bytes) -> Token raise PrivacyPassError
+pub fn Client::new(@voprf.CipherSuite, Bytes) -> Self raise PrivacyPassError
+
+#derive(Eq, @debug.Debug)
+pub struct ClientRequestState {
+  suite : @voprf.CipherSuite
+  token_type : UInt32
+  nonce : Bytes
+  challenge_digest : Bytes
+  token_key_id : Bytes
+  blind_state : @voprf.BlindState
+}
+
+pub struct Issuer {
+  key_pair : @voprf.KeyPair
+  key_id : Bytes
+}
+pub fn Issuer::from_seed(@voprf.CipherSuite, Bytes, Bytes) -> Self raise PrivacyPassError
+pub fn Issuer::issue(Self, TokenRequest, Bytes) -> TokenResponse raise PrivacyPassError
+pub fn Issuer::issue_batch(Self, Array[TokenRequest], Bytes) -> (Array[Bytes], @voprf.Proof) raise PrivacyPassError
+pub fn Issuer::new(@voprf.CipherSuite, @voprf.KeyPair) -> Self raise PrivacyPassError
+pub fn Issuer::public_key(Self) -> Bytes
+pub fn Issuer::suite(Self) -> @voprf.CipherSuite
+pub fn Issuer::token_key_id(Self) -> Bytes
+pub fn Issuer::truncated_token_key_id(Self) -> Byte
+pub fn Issuer::verify_and_redeem(Self, Token, TokenChallenge, NonceRegistry) -> Unit raise PrivacyPassError
+
+pub struct NonceRegistry {
+  spent : Array[Bytes]
+}
+pub fn NonceRegistry::count(Self) -> Int32
+pub fn NonceRegistry::is_spent(Self, Bytes) -> Bool
+pub fn NonceRegistry::mark_spent(Self, Bytes) -> Bool
+pub fn NonceRegistry::new() -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Token {
+  token_type : UInt32
+  nonce : Bytes
+  challenge_digest : Bytes
+  token_key_id : Bytes
+  authenticator : Bytes
+}
+pub fn Token::decode(@voprf.CipherSuite, Bytes) -> Self raise PrivacyPassError
+pub fn Token::encode(Self) -> Bytes
+
+#derive(Eq, @debug.Debug)
+pub(all) struct TokenChallenge {
+  token_type : UInt32
+  issuer_name : Bytes
+  redemption_context : Bytes
+  origin_info : Bytes
+}
+pub fn TokenChallenge::context_digest(Self) -> Bytes raise PrivacyPassError
+pub fn TokenChallenge::encode(Self) -> Bytes raise PrivacyPassError
+pub fn TokenChallenge::new(Bytes, Bytes, Bytes) -> Self raise PrivacyPassError
+
+#derive(Eq, @debug.Debug)
+pub(all) struct TokenRequest {
+  token_type : UInt32
+  truncated_token_key_id : Byte
+  blinded_msg : Bytes
+}
+pub fn TokenRequest::decode(@voprf.CipherSuite, Bytes) -> Self raise PrivacyPassError
+pub fn TokenRequest::encode(Self) -> Bytes
+
+#derive(Eq, @debug.Debug)
+pub(all) struct TokenResponse {
+  evaluated_msg : Bytes
+  proof : @voprf.Proof
+}
+pub fn TokenResponse::decode(@voprf.CipherSuite, Bytes) -> Self raise PrivacyPassError
+pub fn TokenResponse::encode(Self) -> Bytes
+
+// Type aliases
+
+// Traits
