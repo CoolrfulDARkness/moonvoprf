@@ -1,0 +1,63 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "CoolrfulDARkness/moonvoprf/crypto/sha2"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub const SHA256_BLOCK_SIZE : Int32 = 64
+
+pub const SHA256_DIGEST_SIZE : Int32 = 32
+
+pub const SHA512_BLOCK_SIZE : Int32 = 128
+
+pub const SHA512_DIGEST_SIZE : Int32 = 64
+
+pub fn expand_message_xmd_sha256(Bytes, Bytes, Int32) -> Bytes raise XmdError
+
+pub fn expand_message_xmd_sha512(Bytes, Bytes, Int32) -> Bytes raise XmdError
+
+pub fn sha256(Bytes) -> Bytes
+
+pub fn sha256_parts(Array[BytesView]) -> Bytes
+
+pub fn sha512(Bytes) -> Bytes
+
+pub fn sha512_parts(Array[BytesView]) -> Bytes
+
+// Errors
+#derive(Eq, @debug.Debug)
+pub suberror XmdError {
+  InvalidLength(Int32)
+}
+
+// Types and methods
+pub struct Sha256 {
+  state : FixedArray[UInt32]
+  block : FixedArray[Byte]
+  mut block_len : Int32
+  mut total_len : UInt64
+}
+pub fn Sha256::clone(Self) -> Self
+pub fn Sha256::finalize(Self) -> Bytes
+pub fn Sha256::new() -> Self
+pub fn Sha256::update(Self, Bytes) -> Unit
+pub fn Sha256::update_view(Self, BytesView) -> Unit
+
+pub struct Sha512 {
+  state : FixedArray[UInt64]
+  block : FixedArray[Byte]
+  mut block_len : Int32
+  mut total_lo : UInt64
+  mut total_hi : UInt64
+}
+pub fn Sha512::clone(Self) -> Self
+pub fn Sha512::finalize(Self) -> Bytes
+pub fn Sha512::new() -> Self
+pub fn Sha512::update(Self, Bytes) -> Unit
+pub fn Sha512::update_view(Self, BytesView) -> Unit
+
+// Type aliases
+
+// Traits
