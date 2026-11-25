@@ -1,0 +1,59 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "CoolrfulDARkness/moonvoprf/crypto/ristretto255"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+
+// Errors
+#derive(Eq, @debug.Debug)
+pub suberror RistrettoError {
+  InvalidEncoding
+  InvalidScalar
+  InvalidLength(Int32)
+  ZeroScalar
+}
+
+// Types and methods
+#derive(@debug.Debug)
+pub struct Point {
+  // private fields
+}
+pub fn Point::add(Self, Self) -> Self
+pub fn Point::decode(Bytes) -> Self raise RistrettoError
+pub fn Point::encode(Self) -> Bytes
+pub fn Point::equals(Self, Self) -> Bool
+pub fn Point::from_uniform_bytes(Bytes) -> Self raise RistrettoError
+pub fn Point::generator() -> Self
+pub fn Point::hash_to_group(Bytes, Bytes) -> Self raise RistrettoError
+pub fn Point::identity() -> Self
+pub fn Point::is_identity(Self) -> Bool
+pub fn Point::mul(Self, Scalar) -> Self
+pub fn Point::mul_base(Scalar) -> Self
+pub fn Point::neg(Self) -> Self
+pub fn Point::sub(Self, Self) -> Self
+pub impl Eq for Point
+
+#derive(@debug.Debug)
+pub struct Scalar {
+  // private fields
+}
+pub fn Scalar::add(Self, Self) -> Self
+pub fn Scalar::from_bytes_canonical(Bytes) -> Self raise RistrettoError
+pub fn Scalar::from_bytes_mod_order_wide(Bytes) -> Self raise RistrettoError
+pub fn Scalar::hash_to_scalar(Bytes, Bytes) -> Self raise RistrettoError
+pub fn Scalar::invert(Self) -> Self raise RistrettoError
+pub fn Scalar::is_zero(Self) -> Bool
+pub fn Scalar::mul(Self, Self) -> Self
+pub fn Scalar::neg(Self) -> Self
+pub fn Scalar::one() -> Self
+pub fn Scalar::sub(Self, Self) -> Self
+pub fn Scalar::to_bytes(Self) -> Bytes
+pub fn Scalar::zero() -> Self
+pub impl Eq for Scalar
+
+// Type aliases
+
+// Traits
