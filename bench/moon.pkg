@@ -1,0 +1,7 @@
+import {
+  "CoolrfulDARkness/moonvoprf/crypto/p256",
+  "CoolrfulDARkness/moonvoprf/crypto/ristretto255",
+  "CoolrfulDARkness/moonvoprf/crypto/sha2",
+  "CoolrfulDARkness/moonvoprf/voprf",
+  "moonbitlang/core/bench",
+} for "wbtest"
