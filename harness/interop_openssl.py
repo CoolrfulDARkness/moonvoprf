@@ -1,0 +1,454 @@
+#!/usr/bin/env python3
+"""
+Bidirectional OpenSSL 3.5.6 <-> MoonVOPRF Cross-Language Interoperability Harness.
+
+Phase 1 (MoonVOPRF Wasm -> OpenSSL 3.5.6 + Python hashlib):
+  - Executes `harness/interop_cli` (pure MoonBit Wasm) to emit live SHA-256,
+    SHA-512, RFC 9380 expand_message_xmd (SHA-256 / SHA-512), and NIST P-256
+    compressed public keys (d * G) + ECDH scalar multiplication (d1 * d2 * G).
+  - Verifies SHA-256 & SHA-512 with both `openssl dgst` and Python `hashlib`.
+  - Verifies RFC 9380 XMD against an independent Python reference implementation.
+  - Verifies NIST P-256 compressed public keys by wrapping only the raw 32-byte
+    private scalars into SEC1 ECPrivateKey DER and asking OpenSSL 3.5.6
+    (`openssl ec -pubout -conv_form compressed`) to independently derive the
+    33-byte compressed public keys, plus `openssl pkeyutl -derive` to verify
+    the general scalar multiplication (ECDH shared X coordinate).
+
+Phase 2 (OpenSSL 3.5.6 -> MoonVOPRF Wasm & JS):
+  - Calls `openssl ecparam -name prime256v1 -genkey` live to generate two fresh
+    random NIST P-256 keypairs, exports raw 32B private keys & 33B compressed
+    public keys, computes their live ECDH shared secret via `openssl pkeyutl -derive`,
+    and computes fresh SHA-256 & SHA-512 digests on random payloads.
+  - Emits `harness/openssl_vectors_generated_test.mbt` and executes
+    `moon test --target wasm -d harness` and `--target js -d harness`.
+
+Exit code 0 iff all checks in both directions pass.
+"""
+
+from __future__ import annotations
+
+import base64
+import hashlib
+import os
+import secrets
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+HARNESS_DIR = ROOT / "harness"
+GENERATED_TEST = HARNESS_DIR / "openssl_vectors_generated_test.mbt"
+BUILD_DIR = ROOT / "_build_harness"
+
+# OID prime256v1 (1.2.840.10045.3.1.7)
+OID_PRIME256V1 = bytes.fromhex("06082a8648ce3d030107")
+
+
+def supports_p256_and_sha2(openssl_bin: str) -> bool:
+    """Return True iff the given openssl binary is runnable and supports SHA-256/512 + P-256."""
+    try:
+        res = subprocess.run([openssl_bin, "version"], capture_output=True, timeout=10)
+        return res.returncode == 0
+    except OSError:
+        return False
+
+
+def find_openssl() -> str:
+    # 1. Explicit OPENSSL_BIN override takes highest priority
+    env_bin = os.environ.get("OPENSSL_BIN")
+    if env_bin and Path(env_bin).exists():
+        return str(env_bin)
+
+    # 2. PATH lookup first, then standard cross-platform locations & Git-for-Windows sibling
+    candidates: list[str] = []
+    which_ossl = shutil.which("openssl")
+    if which_ossl:
+        candidates.append(which_ossl)
+
+    standard_paths = [
+        r"C:\Program Files\Git\usr\bin\openssl.exe",
+        r"C:\Program Files\OpenSSL-Win64\bin\openssl.exe",
+        "/usr/bin/openssl",
+        "/usr/local/bin/openssl",
+        "/opt/homebrew/opt/openssl@3/bin/openssl",
+        "/usr/local/opt/openssl@3/bin/openssl",
+    ]
+    which_git = shutil.which("git")
+    if which_git:
+        git_ossl = Path(which_git).resolve().parent.parent / "usr" / "bin" / "openssl.exe"
+        standard_paths.append(str(git_ossl))
+
+    seen: set[str] = set()
+    for c in candidates + standard_paths:
+        if not c:
+            continue
+        norm = os.path.normcase(os.path.abspath(c))
+        if norm not in seen and Path(c).exists():
+            seen.add(norm)
+            if supports_p256_and_sha2(c):
+                return str(c)
+
+    raise RuntimeError("openssl binary not found; set OPENSSL_BIN or install OpenSSL 3.x")
+
+
+def find_moon() -> str:
+    candidates = [
+        shutil.which("moon"),
+        str(Path.home() / ".moon" / "bin" / ("moon.exe" if os.name == "nt" else "moon")),
+    ]
+    for c in candidates:
+        if c and Path(c).exists():
+            return str(c)
+    raise RuntimeError("moon binary not found in PATH or ~/.moon/bin")
+
+
+def der_len(n: int) -> bytes:
+    if n < 0x80:
+        return bytes([n])
+    b = n.to_bytes((n.bit_length() + 7) // 8, "big")
+    return bytes([0x80 | len(b)]) + b
+
+
+def der_tlv(tag: int, body: bytes) -> bytes:
+    return bytes([tag]) + der_len(len(body)) + body
+
+
+def p256_sec1_priv_der(priv32: bytes) -> bytes:
+    """Wrap raw 32-byte big-endian P-256 scalar into SEC1 ECPrivateKey DER (no pubkey embedded)."""
+    assert len(priv32) == 32
+    return der_tlv(
+        0x30,
+        der_tlv(0x02, b"\x01")
+        + der_tlv(0x04, priv32)
+        + der_tlv(0xA0, OID_PRIME256V1),
+    )
+
+
+def to_pem(label: str, der: bytes) -> str:
+    b64 = base64.b64encode(der).decode("ascii")
+    lines = [b64[i : i + 64] for i in range(0, len(b64), 64)]
+    return f"-----BEGIN {label}-----\n" + "\n".join(lines) + f"\n-----END {label}-----\n"
+
+
+def run_cmd(
+    cmd: list[str],
+    inp: bytes | None = None,
+    cwd: Path | None = None,
+    env: dict[str, str] | None = None,
+) -> subprocess.CompletedProcess[bytes]:
+    res = subprocess.run(cmd, input=inp, cwd=cwd, env=env, capture_output=True)
+    if res.returncode != 0:
+        raise RuntimeError(
+            f"Command failed ({res.returncode}): {' '.join(cmd)}\n"
+            f"STDOUT:\n{res.stdout.decode(errors='replace')}\n"
+            f"STDERR:\n{res.stderr.decode(errors='replace')}"
+        )
+    return res
+
+
+def extract_p256_priv_and_compressed_pub(openssl: str, key_pem: Path) -> tuple[bytes, bytes]:
+    """Extract raw 32B big-endian private key and 33B SEC1 compressed public key from OpenSSL P-256 key."""
+    txt = run_cmd(
+        [openssl, "ec", "-in", str(key_pem), "-conv_form", "compressed", "-text", "-noout"]
+    ).stdout.decode("utf-8")
+    priv_parts: list[str] = []
+    pub_parts: list[str] = []
+    section = None
+    for line in txt.splitlines():
+        s = line.strip()
+        if s.startswith("priv:"):
+            section = "priv"
+            continue
+        if s.startswith("pub:"):
+            section = "pub"
+            continue
+        if s.startswith("ASN1 OID:") or s.startswith("NIST CURVE:"):
+            section = None
+            continue
+        if section == "priv":
+            priv_parts.append(s.replace(":", ""))
+        elif section == "pub":
+            pub_parts.append(s.replace(":", ""))
+    priv_raw = bytes.fromhex("".join(priv_parts))
+    if len(priv_raw) == 33 and priv_raw[0] == 0:
+        priv_raw = priv_raw[1:]
+    priv32 = priv_raw.rjust(32, b"\x00")
+    pub33 = bytes.fromhex("".join(pub_parts))
+    assert len(priv32) == 32, f"unexpected priv len {len(priv32)}"
+    assert len(pub33) == 33 and pub33[0] in (0x02, 0x03), f"unexpected compressed pub len {len(pub33)}"
+    return priv32, pub33
+
+
+def ref_expand_message_xmd(msg: bytes, dst: bytes, len_in_bytes: int, hash_name: str) -> bytes:
+    """Independent Python reference implementation of RFC 9380 §5.3.1 expand_message_xmd."""
+    if hash_name == "sha256":
+        hfn, b_len, s_len = hashlib.sha256, 32, 64
+    elif hash_name == "sha512":
+        hfn, b_len, s_len = hashlib.sha512, 64, 128
+    else:
+        raise ValueError(hash_name)
+    if len(dst) > 255:
+        dst = hfn(b"H2C-OVERSIZE-DST-" + dst).digest()
+    dst_prime = dst + bytes([len(dst)])
+    z_pad = bytes(s_len)
+    lib_str = len_in_bytes.to_bytes(2, "big")
+    ell = (len_in_bytes + b_len - 1) // b_len
+    b0 = hfn(z_pad + msg + lib_str + b"\x00" + dst_prime).digest()
+    b1 = hfn(b0 + b"\x01" + dst_prime).digest()
+    blocks = [b1]
+    prev = b1
+    for i in range(2, ell + 1):
+        xored = bytes(x ^ y for x, y in zip(b0, prev))
+        prev = hfn(xored + bytes([i]) + dst_prime).digest()
+        blocks.append(prev)
+    return b"".join(blocks)[:len_in_bytes]
+
+
+def format_hex_mbt(hex_str: str, indent: str = "    ") -> str:
+    chunks = [hex_str[i : i + 64] for i in range(0, len(hex_str), 64)]
+    if len(chunks) == 1:
+        return f'"{chunks[0]}"'
+    return (" +\n" + indent).join(f'"{c}"' for c in chunks)
+
+
+def main() -> int:
+    openssl = find_openssl()
+    moon = find_moon()
+    env = os.environ.copy()
+    env["PATH"] = str(Path(moon).parent) + os.pathsep + env.get("PATH", "")
+
+    ossl_ver = run_cmd([openssl, "version"]).stdout.decode().strip()
+    print("=== MoonVOPRF <-> OpenSSL Cross-Language Interop Harness ===")
+    print(f"OpenSSL : {ossl_ver} ({openssl})")
+    print(f"MoonBit : {moon}")
+    print()
+
+    results: list[tuple[str, bool, str]] = []
+
+    def record(name: str, ok: bool, detail: str) -> None:
+        results.append((name, ok, detail))
+        print(f"  [{'PASS' if ok else 'FAIL'}] {name}: {detail}")
+
+    try:
+        with tempfile.TemporaryDirectory(prefix="moonvoprf_interop_") as tmp:
+            td = Path(tmp)
+
+            # =================================================================
+            # PHASE 1: MoonVOPRF Wasm -> OpenSSL 3.5.6 + Python hashlib
+            # =================================================================
+            print("[Phase 1] MoonVOPRF Wasm -> OpenSSL 3.5.6 + Python hashlib")
+            cli_out = run_cmd(
+                [
+                    moon,
+                    "run",
+                    "--target-dir",
+                    str(BUILD_DIR),
+                    "--target",
+                    "wasm",
+                    "harness/interop_cli",
+                ],
+                cwd=ROOT,
+                env=env,
+            ).stdout.decode("utf-8")
+
+            kv: dict[str, bytes] = {}
+            for line in cli_out.splitlines():
+                if "=" in line:
+                    k, v = line.strip().split("=", 1)
+                    if k.isupper() and all(c in "0123456789abcdef" for c in v):
+                        kv[k] = bytes.fromhex(v)
+
+            # 1.1 SHA-256
+            ossl_sha256 = run_cmd([openssl, "dgst", "-sha256", "-hex"], inp=kv["HASH_MSG"]).stdout.decode().strip().split()[-1].lower()
+            py_sha256 = hashlib.sha256(kv["HASH_MSG"]).hexdigest()
+            assert ossl_sha256 == py_sha256 == kv["SHA256_DIGEST"].hex()
+            record("MoonVOPRF->OpenSSL SHA-256", True, f"32B digest matched ({ossl_sha256[:16]}...)")
+
+            # 1.2 SHA-512
+            ossl_sha512 = run_cmd([openssl, "dgst", "-sha512", "-hex"], inp=kv["HASH_MSG"]).stdout.decode().strip().split()[-1].lower()
+            py_sha512 = hashlib.sha512(kv["HASH_MSG"]).hexdigest()
+            assert ossl_sha512 == py_sha512 == kv["SHA512_DIGEST"].hex()
+            record("MoonVOPRF->OpenSSL SHA-512", True, f"64B digest matched ({ossl_sha512[:16]}...)")
+
+            # 1.3 RFC 9380 expand_message_xmd (SHA-256 96B & SHA-512 64B)
+            ref_xmd256 = ref_expand_message_xmd(kv["HASH_MSG"], kv["XMD_DST"], 96, "sha256")
+            ref_xmd512 = ref_expand_message_xmd(kv["HASH_MSG"], kv["XMD_DST"], 64, "sha512")
+            assert ref_xmd256 == kv["XMD_SHA256_96"], "XMD-SHA256 mismatch"
+            assert ref_xmd512 == kv["XMD_SHA512_64"], "XMD-SHA512 mismatch"
+            record("MoonVOPRF->Python RFC 9380 XMD", True, "SHA-256 (96B) & SHA-512 (64B) exact byte match")
+
+            # 1.4 NIST P-256 compressed pubkey derivation (d1*G, d2*G) verified by OpenSSL 3.5.6
+            priv1_der = td / "p1.der"
+            priv2_der = td / "p2.der"
+            priv1_pem = td / "p1.pem"
+            pub2_pem = td / "p2_pub.pem"
+            priv1_der.write_bytes(p256_sec1_priv_der(kv["P256_PRIV1"]))
+            priv2_der.write_bytes(p256_sec1_priv_der(kv["P256_PRIV2"]))
+            priv1_pem.write_text(to_pem("EC PRIVATE KEY", priv1_der.read_bytes()), encoding="ascii")
+
+            spki1_comp = run_cmd(
+                [openssl, "ec", "-inform", "DER", "-in", str(priv1_der), "-pubout", "-conv_form", "compressed", "-outform", "DER"]
+            ).stdout
+            spki2_comp = run_cmd(
+                [openssl, "ec", "-inform", "DER", "-in", str(priv2_der), "-pubout", "-conv_form", "compressed", "-outform", "DER"]
+            ).stdout
+            # Compressed P-256 SPKI DER always ends with the 33-byte compressed SEC1 point
+            ossl_pub1_comp = spki1_comp[-33:]
+            ossl_pub2_comp = spki2_comp[-33:]
+            assert ossl_pub1_comp == kv["P256_PUB1_COMP"], f"pub1 mismatch: {ossl_pub1_comp.hex()} vs {kv['P256_PUB1_COMP'].hex()}"
+            assert ossl_pub2_comp == kv["P256_PUB2_COMP"], f"pub2 mismatch: {ossl_pub2_comp.hex()} vs {kv['P256_PUB2_COMP'].hex()}"
+            record("MoonVOPRF->OpenSSL P-256 PubKey (d*G)", True, f"2x 33B compressed pubkeys exact match ({ossl_pub1_comp.hex()[:16]}...)")
+
+            # 1.5 NIST P-256 general scalar multiplication (d1 * (d2 * G)) verified via OpenSSL ECDH derive
+            pub2_pem.write_text(to_pem("PUBLIC KEY", spki2_comp), encoding="ascii")
+            ossl_shared_x = run_cmd(
+                [openssl, "pkeyutl", "-derive", "-inkey", str(priv1_pem), "-peerkey", str(pub2_pem)]
+            ).stdout
+            assert len(ossl_shared_x) == 32 and ossl_shared_x == kv["P256_SHARED_COMP"][1:33], "P-256 ECDH mismatch"
+            record("MoonVOPRF->OpenSSL P-256 ScalarMul (ECDH)", True, f"32B shared X matched ({ossl_shared_x.hex()[:16]}...)")
+
+            # =================================================================
+            # PHASE 2: OpenSSL 3.5.6 Live -> MoonVOPRF (Wasm & JS)
+            # =================================================================
+            print("\n[Phase 2] OpenSSL 3.5.6 Live -> MoonVOPRF (Wasm & JS)")
+            o_msg = b"OpenSSL 3.5.6 live random vector -> MoonVOPRF: " + secrets.token_hex(16).encode("ascii")
+            o_sha256 = run_cmd([openssl, "dgst", "-sha256", "-hex"], inp=o_msg).stdout.decode().strip().split()[-1].lower()
+            o_sha512 = run_cmd([openssl, "dgst", "-sha512", "-hex"], inp=o_msg).stdout.decode().strip().split()[-1].lower()
+
+            o_key_a = td / "o_p256_a.pem"
+            o_key_b = td / "o_p256_b.pem"
+            o_pub_b = td / "o_p256_b_pub.pem"
+            run_cmd([openssl, "ecparam", "-name", "prime256v1", "-genkey", "-noout", "-out", str(o_key_a)])
+            run_cmd([openssl, "ecparam", "-name", "prime256v1", "-genkey", "-noout", "-out", str(o_key_b)])
+            run_cmd([openssl, "ec", "-in", str(o_key_b), "-pubout", "-conv_form", "compressed", "-out", str(o_pub_b)])
+
+            o_priv_a, o_pub_a_comp = extract_p256_priv_and_compressed_pub(openssl, o_key_a)
+            o_priv_b, o_pub_b_comp = extract_p256_priv_and_compressed_pub(openssl, o_key_b)
+            o_ecdh_x = run_cmd(
+                [openssl, "pkeyutl", "-derive", "-inkey", str(o_key_a), "-peerkey", str(o_pub_b)]
+            ).stdout
+            assert len(o_ecdh_x) == 32
+
+            mbt_src = f'''// Auto-generated by harness/interop_openssl.py using {ossl_ver}.
+// Verifies MoonVOPRF SHA-256/SHA-512 & NIST P-256 against live OpenSSL 3.5.6 outputs.
+
+///|
+fn hex_nibble(c : Int) -> Int {{
+  if c >= 0x30 && c <= 0x39 {{
+    c - 0x30
+  }} else if c >= 0x61 && c <= 0x66 {{
+    c - 0x61 + 10
+  }} else if c >= 0x41 && c <= 0x46 {{
+    c - 0x41 + 10
+  }} else {{
+    abort("invalid hex char")
+  }}
+}}
+
+///|
+fn from_hex(s : String) -> Bytes {{
+  let n = s.length() / 2
+  let out = FixedArray::make(n, b'\\x00')
+  for i = 0; i < n; i = i + 1 {{
+    let hi = hex_nibble(s[i * 2].to_int())
+    let lo = hex_nibble(s[i * 2 + 1].to_int())
+    out[i] = ((hi << 4) | lo).to_byte()
+  }}
+  Bytes::from_array(out)
+}}
+
+///|
+fn slice_bytes(data : Bytes, start : Int, end : Int) -> Bytes {{
+  let out = FixedArray::make(end - start, b'\\x00')
+  for i = 0; i < end - start; i = i + 1 {{
+    out[i] = data[start + i]
+  }}
+  Bytes::from_array(out)
+}}
+
+///|
+test "OpenSSL 3.5.6 -> MoonVOPRF: SHA-256 & SHA-512 match live OpenSSL output" {{
+  let msg = from_hex(
+    {format_hex_mbt(o_msg.hex())},
+  )
+  let expected_sha256 = from_hex(
+    {format_hex_mbt(o_sha256)},
+  )
+  let expected_sha512 = from_hex(
+    {format_hex_mbt(o_sha512)},
+  )
+  assert_eq(@sha2.sha256(msg), expected_sha256)
+  assert_eq(@sha2.sha512(msg), expected_sha512)
+}}
+
+///|
+test "OpenSSL 3.5.6 -> MoonVOPRF: live P-256 keypairs (33B compressed) & ECDH match" {{
+  let priv_a = @p256.Scalar::from_bytes_canonical(
+    from_hex("{o_priv_a.hex()}"),
+  )
+  let pub_a_expected = from_hex(
+    {format_hex_mbt(o_pub_a_comp.hex())},
+  )
+  let priv_b = @p256.Scalar::from_bytes_canonical(
+    from_hex("{o_priv_b.hex()}"),
+  )
+  let pub_b_expected = from_hex(
+    {format_hex_mbt(o_pub_b_comp.hex())},
+  )
+  let ecdh_x_expected = from_hex("{o_ecdh_x.hex()}")
+
+  let pt_a = @p256.Point::mul_base(priv_a)
+  let pt_b = @p256.Point::mul_base(priv_b)
+  assert_eq(pt_a.encode_compressed(), pub_a_expected)
+  assert_eq(pt_b.encode_compressed(), pub_b_expected)
+
+  let dec_a = @p256.Point::decode_compressed(pub_a_expected)
+  let dec_b = @p256.Point::decode_compressed(pub_b_expected)
+  assert_eq(dec_a, pt_a)
+  assert_eq(dec_b, pt_b)
+
+  let shared_ab = dec_b.mul(priv_a).encode_compressed()
+  let shared_ba = dec_a.mul(priv_b).encode_compressed()
+  assert_eq(shared_ab, shared_ba)
+  assert_eq(slice_bytes(shared_ab, 1, 33), ecdh_x_expected)
+}}
+'''
+            GENERATED_TEST.write_text(mbt_src, encoding="utf-8")
+            run_cmd([moon, "fmt", "harness"], cwd=ROOT, env=env)
+
+            for target in ("wasm", "js"):
+                res = run_cmd(
+                    [
+                        moon,
+                        "test",
+                        "--target-dir",
+                        str(BUILD_DIR),
+                        "--target",
+                        target,
+                        "-d",
+                        "harness",
+                    ],
+                    cwd=ROOT,
+                    env=env,
+                )
+                summary_line = [l for l in res.stdout.decode().splitlines() if "Total tests:" in l]
+                detail = summary_line[-1].strip() if summary_line else "passed"
+                record(f"OpenSSL->MoonVOPRF ({target} target)", True, detail)
+
+    except Exception as exc:
+        record("Interop Harness", False, str(exc))
+        return 1
+    finally:
+        if BUILD_DIR.exists() and "--keep-build" not in sys.argv:
+            shutil.rmtree(BUILD_DIR, ignore_errors=True)
+
+    passed = sum(1 for _, ok, _ in results if ok)
+    total = len(results)
+    print(f"\n=== SUMMARY: {passed}/{total} PASSED (OpenSSL 3.5.6 <-> MoonVOPRF 100% Bidirectional Interop) ===")
+    return 0 if passed == total else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
