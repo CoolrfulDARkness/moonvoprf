@@ -303,7 +303,7 @@ pub fn Token::decode(
 /// In-memory spent-nonce registry preventing replay / double-spending of
 /// redeemed Privacy Pass anonymous tokens.
 pub struct NonceRegistry {
-  spent : Array[Bytes]
+  priv spent : Array[Bytes]
 }
 
 ///|
@@ -344,8 +344,8 @@ pub fn NonceRegistry::count(self : NonceRegistry) -> Int32 {
 ///|
 /// Privacy Pass Type `0x0001` Issuer holding a VOPRF key pair.
 pub struct Issuer {
-  key_pair : @voprf.KeyPair
-  key_id : Bytes
+  priv key_pair : @voprf.KeyPair
+  priv key_id : Bytes
 }
 
 ///|
@@ -419,6 +419,9 @@ pub fn Issuer::issue_batch(
 ) -> (Array[Bytes], @voprf.Proof) raise PrivacyPassError {
   if reqs.length() == 0 {
     raise EmptyBatch
+  }
+  if reqs.length() > 65535 {
+    raise InvalidLength(reqs.length())
   }
   let expected_trunc = self.truncated_token_key_id()
   let blinded : Array[Bytes] = Array(capacity=reqs.length())
@@ -498,20 +501,20 @@ pub fn Issuer::verify_and_redeem(
 /// Client-side state held between `create_request` and `finalize_token`.
 #derive(Debug, Eq)
 pub struct ClientRequestState {
-  suite : @voprf.CipherSuite
-  token_type : UInt32
-  nonce : Bytes
-  challenge_digest : Bytes
-  token_key_id : Bytes
-  blind_state : @voprf.BlindState
+  priv suite : @voprf.CipherSuite
+  priv token_type : UInt32
+  priv nonce : Bytes
+  priv challenge_digest : Bytes
+  priv token_key_id : Bytes
+  priv blind_state : @voprf.BlindState
 }
 
 ///|
 /// Privacy Pass Type `0x0001` Client.
 pub struct Client {
-  suite : @voprf.CipherSuite
-  issuer_pk : Bytes
-  key_id : Bytes
+  priv suite : @voprf.CipherSuite
+  priv issuer_pk : Bytes
+  priv key_id : Bytes
 }
 
 ///|
@@ -521,6 +524,9 @@ pub fn Client::new(
 ) -> Client raise PrivacyPassError {
   if issuer_pk.length() != suite.element_size() {
     raise InvalidLength(issuer_pk.length())
+  }
+  @voprf.validate_public_key(suite, issuer_pk) catch {
+    err => raise VoprfFailed(voprf_err_str(err))
   }
   { suite, issuer_pk, key_id: compute_token_key_id(issuer_pk), }
 }
@@ -593,6 +599,9 @@ pub fn Client::finalize_batch(
   if states.length() == 0 {
     raise EmptyBatch
   }
+  if states.length() > 65535 {
+    raise InvalidLength(states.length())
+  }
   if states.length() != evaluated_msgs.length() {
     raise InvalidLength(evaluated_msgs.length())
   }
@@ -601,6 +610,15 @@ pub fn Client::finalize_batch(
   }
   let blind_states : Array[@voprf.BlindState] = Array(capacity=states.length())
   for i = 0; i < states.length(); i = i + 1 {
+    if states[i].token_type != TOKEN_TYPE_VOPRF {
+      raise InvalidTokenType(states[i].token_type)
+    }
+    if states[i].suite != self.suite {
+      raise VoprfFailed("client request state suite mismatch")
+    }
+    if !@ct.ct_eq(states[i].token_key_id, self.key_id) {
+      raise KeyIdMismatch
+    }
     blind_states.push(states[i].blind_state)
   }
   let authenticators = @voprf.voprf_finalize_batch(

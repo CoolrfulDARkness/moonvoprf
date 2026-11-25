@@ -138,7 +138,7 @@ pub fn Scalar::to_bytes(self : Scalar) -> Bytes {
 pub fn Scalar::add(self : Scalar, other : Scalar) -> Scalar {
   let (sum, carry) = raw_add8(self.limbs, other.limbs)
   let (sub, borrow) = raw_sub8(sum, sc_l)
-  let use_sub = if carry != 0U || borrow == 0U { 1U } else { 0U }
+  let use_sub = carry | (1U - borrow)
   sc_ct_select(use_sub, { limbs: sub, }, { limbs: sum, })
 }
 
@@ -191,7 +191,7 @@ fn sc_mont_mul(a : Scalar, b : Scalar) -> Scalar {
     res[i] = t[i].to_uint()
   }
   let (sub, borrow) = raw_sub8(res, sc_l)
-  let use_sub = if t[8] != 0UL || borrow == 0U { 1U } else { 0U }
+  let use_sub = (1U - @ct.ct_is_zero_u64(t[8]).to_uint()) | (1U - borrow)
   sc_ct_select(use_sub, { limbs: sub, }, { limbs: res, })
 }
 

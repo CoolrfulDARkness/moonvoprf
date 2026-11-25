@@ -36,6 +36,8 @@ pub fn poprf_full_evaluate(CipherSuite, Bytes, Bytes, Bytes) -> Bytes raise Vopr
 
 pub fn public_key_from_sk(CipherSuite, Bytes) -> Bytes raise VoprfError
 
+pub fn validate_public_key(CipherSuite, Bytes) -> Unit raise VoprfError
+
 pub fn voprf_blind(CipherSuite, Bytes, Bytes) -> BlindState raise VoprfError
 
 pub fn voprf_blind_evaluate(CipherSuite, Bytes, Bytes, Array[Bytes], Bytes) -> (Array[Bytes], Proof) raise VoprfError

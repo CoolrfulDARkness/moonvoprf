@@ -19,13 +19,8 @@ pub suberror P256Error {
 
 // Types and methods
 #derive(@debug.Debug)
-type Fe
-
-#derive(@debug.Debug)
 pub struct Point {
-  x : Fe
-  y : Fe
-  z : Fe
+  // private fields
 }
 pub fn Point::add(Self, Self) -> Self
 pub fn Point::decode_compressed(Bytes) -> Self raise P256Error
@@ -43,7 +38,7 @@ pub impl Eq for Point
 
 #derive(@debug.Debug)
 pub struct Scalar {
-  v : U256
+  // private fields
 }
 pub fn Scalar::add(Self, Self) -> Self
 pub fn Scalar::from_bytes_canonical(Bytes) -> Self raise P256Error
@@ -58,9 +53,6 @@ pub fn Scalar::sub(Self, Self) -> Self
 pub fn Scalar::to_bytes(Self) -> Bytes
 pub fn Scalar::zero() -> Self
 pub impl Eq for Scalar
-
-#derive(@debug.Debug)
-type U256
 
 // Type aliases
 

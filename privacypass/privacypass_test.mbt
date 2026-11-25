@@ -300,3 +300,115 @@ test "Privacy Pass unlinkability: distinct blinds yield distinct blinded_msg but
   let tok_b = client.finalize_token(st_b, resp_b, issuer.public_key())
   assert_eq(tok_a.authenticator, tok_b.authenticator)
 }
+
+///|
+test "Privacy Pass Client::new rejects identity and invalid issuer public keys" {
+  // All-zero Ristretto255 identity (32B) and non-canonical point
+  let r_zero = try {
+    ignore(
+      @privacypass.Client::new(
+        @voprf.Ristretto255Sha512,
+        Bytes::make(32, b'\x00'),
+      ),
+    )
+    false
+  } catch {
+    @privacypass.VoprfFailed(_) => true
+    _ => false
+  }
+  assert_true(r_zero)
+  // All-zero P-256 (33B) and off-curve P-256 point
+  let p_zero = try {
+    ignore(
+      @privacypass.Client::new(@voprf.P256Sha256, Bytes::make(33, b'\x00')),
+    )
+    false
+  } catch {
+    @privacypass.VoprfFailed(_) => true
+    _ => false
+  }
+  assert_true(p_zero)
+  let off_curve = FixedArray::make(33, b'\x00')
+  off_curve[0] = b'\x02'
+  off_curve[32] = b'\x01'
+  let p_off = try {
+    ignore(
+      @privacypass.Client::new(@voprf.P256Sha256, Bytes::from_array(off_curve)),
+    )
+    false
+  } catch {
+    @privacypass.VoprfFailed(_) => true
+    _ => false
+  }
+  assert_true(p_off)
+}
+
+///|
+test "Privacy Pass Client::finalize_batch rejects mismatched ClientRequestState (key_id and suite)" {
+  let issuer1 = @privacypass.Issuer::from_seed(
+    @voprf.Ristretto255Sha512,
+    Bytes::make(32, b'\xa1'),
+    b"i1",
+  )
+  let issuer2 = @privacypass.Issuer::from_seed(
+    @voprf.Ristretto255Sha512,
+    Bytes::make(32, b'\xa2'),
+    b"i2",
+  )
+  let issuer_p256 = @privacypass.Issuer::from_seed(
+    @voprf.P256Sha256,
+    Bytes::make(32, b'\xa3'),
+    b"i3",
+  )
+  let c1 = @privacypass.Client::new(
+    @voprf.Ristretto255Sha512,
+    issuer1.public_key(),
+  )
+  let c2 = @privacypass.Client::new(
+    @voprf.Ristretto255Sha512,
+    issuer2.public_key(),
+  )
+  let c_p256 = @privacypass.Client::new(
+    @voprf.P256Sha256,
+    issuer_p256.public_key(),
+  )
+  let ch = @privacypass.TokenChallenge::new(b"issuer.ai", b"", b"api.ai")
+  let (req1, st1) = c1.create_request(ch, Bytes::make(32, b'\x11'), b"b1")
+  let (_, st2) = c2.create_request(ch, Bytes::make(32, b'\x12'), b"b2")
+  let (_, st_p256) = c_p256.create_request(ch, Bytes::make(32, b'\x13'), b"b3")
+  let resp1 = issuer1.issue(req1, b"r1")
+  // Passing c2's state (different key_id) to c1.finalize_batch MUST raise KeyIdMismatch
+  let key_mismatch = try {
+    ignore(
+      c1.finalize_batch(
+        [st2],
+        [resp1.evaluated_msg],
+        resp1.proof,
+        issuer1.public_key(),
+      ),
+    )
+    false
+  } catch {
+    @privacypass.KeyIdMismatch => true
+    _ => false
+  }
+  assert_true(key_mismatch)
+  // Passing P-256 state (different suite) to Ristretto255 c1.finalize_batch MUST raise VoprfFailed
+  let suite_mismatch = try {
+    ignore(
+      c1.finalize_batch(
+        [st_p256],
+        [resp1.evaluated_msg],
+        resp1.proof,
+        issuer1.public_key(),
+      ),
+    )
+    false
+  } catch {
+    @privacypass.VoprfFailed(_) => true
+    _ => false
+  }
+  assert_true(suite_mismatch)
+  // Valid st1 still finalizes cleanly
+  ignore(c1.finalize_token(st1, resp1, issuer1.public_key()))
+}

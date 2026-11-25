@@ -58,6 +58,16 @@ pub fn public_key_from_sk(
   serialize_element(elem_mul_base(sk_s))
 }
 
+///|
+/// Strictly validates that `pk` is a canonical, non-identity prime-order group
+/// element for `suite`.
+pub fn validate_public_key(
+  suite : CipherSuite,
+  pk : Bytes,
+) -> Unit raise VoprfError {
+  ignore(deserialize_element(suite, pk))
+}
+
 // ============================================================================
 // Shared Blinding & Finalize Hash Helpers
 // ============================================================================
@@ -88,28 +98,84 @@ fn blind_common(
 }
 
 ///|
+const MAX_BATCH_SIZE : Int32 = 65535
+
+///|
+fn i2osp4(v : Int32) -> Bytes {
+  Bytes::from_array([
+    ((v >> 24) & 0xFF).to_byte(),
+    ((v >> 16) & 0xFF).to_byte(),
+    ((v >> 8) & 0xFF).to_byte(),
+    (v & 0xFF).to_byte(),
+  ])
+}
+
+///|
 fn derive_blind_scalar(
   suite : CipherSuite,
   mode : Mode,
   input : Bytes,
   seed : Bytes,
 ) -> Bytes raise VoprfError {
+  if seed.length() == 0 {
+    raise InvalidInput
+  }
   let dst = concat_parts([b"BlindScalar-", create_context_string(mode, suite)])
-  let msg = concat_parts([seed, i2osp2(input.length()), input])
+  let msg = concat_parts([
+    i2osp4(seed.length()),
+    seed,
+    i2osp2(input.length()),
+    input,
+  ])
   let s = derive_nonzero_scalar(suite, msg, dst)
   serialize_scalar(s)
 }
 
 ///|
+/// Hedged deterministic DLEQ proof nonce derivation.
+/// Binds `seed`, `sk`, `info` (for POPRF), and all `blinded_elements` with
+/// unambiguous length prefixes so even accidental `seed` reuse across distinct
+/// evaluations produces independent nonces `r` and prevents Chaum-Pedersen
+/// private-key recovery attacks.
 fn derive_proof_r(
   suite : CipherSuite,
   mode : Mode,
   seed : Bytes,
   sk : Bytes,
+  blinded_elements : Array[Bytes],
+  info : Bytes,
 ) -> Bytes raise VoprfError {
-  let dst = concat_parts([b"ProofRandom-", create_context_string(mode, suite)])
-  let msg = concat_parts([seed, sk])
-  let r = derive_nonzero_scalar(suite, msg, dst)
+  if seed.length() == 0 {
+    raise InvalidInput
+  }
+  if blinded_elements.length() == 0 {
+    raise EmptyBatch
+  }
+  if blinded_elements.length() > MAX_BATCH_SIZE {
+    raise InvalidInput
+  }
+  let dst = concat_parts([
+    b"HedgedProofRandom-",
+    create_context_string(mode, suite),
+  ])
+  let parts : Array[Bytes] = Array(capacity=8 + blinded_elements.length() * 2)
+  parts.push(i2osp4(seed.length()))
+  parts.push(seed)
+  parts.push(i2osp2(sk.length()))
+  parts.push(sk)
+  parts.push(i2osp2(info.length()))
+  parts.push(info)
+  parts.push(i2osp2(blinded_elements.length()))
+  for i = 0; i < blinded_elements.length(); i = i + 1 {
+    parts.push(i2osp2(blinded_elements[i].length()))
+    parts.push(blinded_elements[i])
+  }
+  let views : Array[BytesView] = Array(capacity=parts.length())
+  for i = 0; i < parts.length(); i = i + 1 {
+    views.push(parts[i][:])
+  }
+  let hedged_seed = suite_hash(suite, views)
+  let r = derive_nonzero_scalar(suite, hedged_seed, dst)
   serialize_scalar(r)
 }
 
@@ -264,6 +330,9 @@ pub fn voprf_blind_evaluate_with_r(
   if blinded_elements.length() == 0 {
     raise EmptyBatch
   }
+  if blinded_elements.length() > MAX_BATCH_SIZE {
+    raise InvalidInput
+  }
   let sk_s = deserialize_nonzero_scalar(suite, sk)
   let pk_elem = deserialize_element(suite, pk)
   if !elem_equals(elem_mul_base(sk_s), pk_elem) {
@@ -302,7 +371,7 @@ pub fn voprf_blind_evaluate(
   blinded_elements : Array[Bytes],
   seed : Bytes,
 ) -> (Array[Bytes], Proof) raise VoprfError {
-  let r = derive_proof_r(suite, Voprf, seed, sk)
+  let r = derive_proof_r(suite, Voprf, seed, sk, blinded_elements, b"")
   voprf_blind_evaluate_with_r(suite, sk, pk, blinded_elements, r)
 }
 
@@ -315,6 +384,9 @@ pub fn voprf_finalize_batch(
 ) -> Array[Bytes] raise VoprfError {
   if states.length() == 0 {
     raise EmptyBatch
+  }
+  if states.length() > MAX_BATCH_SIZE {
+    raise InvalidInput
   }
   if states.length() != evaluated_elements.length() {
     raise LengthMismatch
@@ -427,6 +499,9 @@ pub fn poprf_blind_evaluate_with_r(
   if blinded_elements.length() == 0 {
     raise EmptyBatch
   }
+  if blinded_elements.length() > MAX_BATCH_SIZE {
+    raise InvalidInput
+  }
   let sk_s = deserialize_nonzero_scalar(suite, sk)
   let pk_elem = deserialize_element(suite, pk)
   if !elem_equals(elem_mul_base(sk_s), pk_elem) {
@@ -474,7 +549,7 @@ pub fn poprf_blind_evaluate(
   info : Bytes,
   seed : Bytes,
 ) -> (Array[Bytes], Proof) raise VoprfError {
-  let r = derive_proof_r(suite, Poprf, seed, sk)
+  let r = derive_proof_r(suite, Poprf, seed, sk, blinded_elements, info)
   poprf_blind_evaluate_with_r(suite, sk, pk, blinded_elements, info, r)
 }
 
@@ -488,6 +563,9 @@ pub fn poprf_finalize_batch(
 ) -> Array[Bytes] raise VoprfError {
   if states.length() == 0 {
     raise EmptyBatch
+  }
+  if states.length() > MAX_BATCH_SIZE {
+    raise InvalidInput
   }
   if states.length() != evaluated_elements.length() {
     raise LengthMismatch

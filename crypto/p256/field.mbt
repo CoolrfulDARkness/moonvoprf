@@ -15,7 +15,7 @@ pub suberror P256Error {
 ///|
 /// 256-bit unsigned integer represented as 8 little-endian 32-bit limbs.
 #derive(Debug)
-struct U256 {
+priv struct U256 {
   l0 : UInt32
   l1 : UInt32
   l2 : UInt32
@@ -29,7 +29,7 @@ struct U256 {
 ///|
 /// Field element in Montgomery representation modulo NIST P-256 prime p.
 #derive(Debug)
-struct Fe {
+priv struct Fe {
   v : U256
 }
 
@@ -37,7 +37,7 @@ struct Fe {
 /// Scalar modulo NIST P-256 prime group order n (stored in canonical form < n).
 #derive(Debug)
 pub struct Scalar {
-  v : U256
+  priv v : U256
 }
 
 // ============================================================================

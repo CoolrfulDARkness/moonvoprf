@@ -926,3 +926,172 @@ test "adversarial 22: blinding unlinkability and Finalize == FullEvaluate equiva
     assert_true(full1 != full2)
   }
 }
+
+///|
+test "adversarial 23: hedged DLEQ nonce prevents Chaum-Pedersen sk recovery under accidental seed reuse" {
+  let reused_seed = b"accidentally-reused-server-seed"
+  // 1. VOPRF on Ristretto255: evaluate two distinct blinded elements with the SAME seed
+  let kp_r = @voprf.derive_key_pair(
+    @voprf.Ristretto255Sha512,
+    Bytes::make(32, b'\x91'),
+    b"hedge-r",
+  )
+  let st_r1 = @voprf.voprf_blind(@voprf.Ristretto255Sha512, b"msg-1", b"b1")
+  let st_r2 = @voprf.voprf_blind(@voprf.Ristretto255Sha512, b"msg-2", b"b2")
+  let (ev_r1, pf_r1) = @voprf.voprf_blind_evaluate(
+    @voprf.Ristretto255Sha512,
+    kp_r.sk,
+    kp_r.pk,
+    [st_r1.blinded_element],
+    reused_seed,
+  )
+  let (ev_r2, pf_r2) = @voprf.voprf_blind_evaluate(
+    @voprf.Ristretto255Sha512,
+    kp_r.sk,
+    kp_r.pk,
+    [st_r2.blinded_element],
+    reused_seed,
+  )
+  assert_true(pf_r1 != pf_r2)
+  ignore(@voprf.voprf_finalize(st_r1, kp_r.pk, ev_r1[0], pf_r1))
+  ignore(@voprf.voprf_finalize(st_r2, kp_r.pk, ev_r2[0], pf_r2))
+  // Attempt Chaum-Pedersen nonce-reuse attack: k_guess = (s1 - s2) * (c2 - c1)^(-1)
+  let c1_r = @r255.Scalar::from_bytes_canonical(pf_r1.c)
+  let s1_r = @r255.Scalar::from_bytes_canonical(pf_r1.s)
+  let c2_r = @r255.Scalar::from_bytes_canonical(pf_r2.c)
+  let s2_r = @r255.Scalar::from_bytes_canonical(pf_r2.s)
+  let sk_r = @r255.Scalar::from_bytes_canonical(kp_r.sk)
+  let recovered_r = s1_r.sub(s2_r).mul(c2_r.sub(c1_r).invert())
+  assert_true(recovered_r != sk_r)
+  // 2. VOPRF & POPRF on P-256: same seed across distinct elements and distinct info
+  let kp_p = @voprf.derive_key_pair(
+    @voprf.P256Sha256,
+    Bytes::make(32, b'\x92'),
+    b"hedge-p",
+  )
+  let st_p1 = @voprf.voprf_blind(@voprf.P256Sha256, b"msg-1", b"b1")
+  let st_p2 = @voprf.voprf_blind(@voprf.P256Sha256, b"msg-2", b"b2")
+  let (ev_p1, pf_p1) = @voprf.voprf_blind_evaluate(
+    @voprf.P256Sha256,
+    kp_p.sk,
+    kp_p.pk,
+    [st_p1.blinded_element],
+    reused_seed,
+  )
+  let (ev_p2, pf_p2) = @voprf.voprf_blind_evaluate(
+    @voprf.P256Sha256,
+    kp_p.sk,
+    kp_p.pk,
+    [st_p2.blinded_element],
+    reused_seed,
+  )
+  assert_true(pf_p1 != pf_p2)
+  ignore(@voprf.voprf_finalize(st_p1, kp_p.pk, ev_p1[0], pf_p1))
+  ignore(@voprf.voprf_finalize(st_p2, kp_p.pk, ev_p2[0], pf_p2))
+  let c1_p = @p256.Scalar::from_bytes_canonical(pf_p1.c)
+  let s1_p = @p256.Scalar::from_bytes_canonical(pf_p1.s)
+  let c2_p = @p256.Scalar::from_bytes_canonical(pf_p2.c)
+  let s2_p = @p256.Scalar::from_bytes_canonical(pf_p2.s)
+  let sk_p = @p256.Scalar::from_bytes_canonical(kp_p.sk)
+  let recovered_p = s1_p.sub(s2_p).mul(c2_p.sub(c1_p).invert())
+  assert_true(recovered_p != sk_p)
+  // 3. POPRF with same blinded element, same seed, different public info -> distinct nonces
+  let st_pop = @voprf.poprf_blind(@voprf.P256Sha256, b"same-msg", b"b3")
+  let (ev_i1, pf_i1) = @voprf.poprf_blind_evaluate(
+    @voprf.P256Sha256,
+    kp_p.sk,
+    kp_p.pk,
+    [st_pop.blinded_element],
+    b"info-A",
+    reused_seed,
+  )
+  let (ev_i2, pf_i2) = @voprf.poprf_blind_evaluate(
+    @voprf.P256Sha256,
+    kp_p.sk,
+    kp_p.pk,
+    [st_pop.blinded_element],
+    b"info-B",
+    reused_seed,
+  )
+  assert_true(pf_i1 != pf_i2)
+  ignore(@voprf.poprf_finalize(st_pop, kp_p.pk, ev_i1[0], b"info-A", pf_i1))
+  ignore(@voprf.poprf_finalize(st_pop, kp_p.pk, ev_i2[0], b"info-B", pf_i2))
+}
+
+///|
+test "adversarial 24: empty seed rejected with InvalidInput and validate_public_key enforces group membership" {
+  for suite in [@voprf.Ristretto255Sha512, @voprf.P256Sha256] {
+    let kp = @voprf.derive_key_pair(suite, Bytes::make(32, b'\x93'), b"es")
+    @voprf.validate_public_key(suite, kp.pk)
+    let bad_pk_rej = try {
+      @voprf.validate_public_key(
+        suite,
+        Bytes::make(suite.element_size(), b'\x00'),
+      )
+      false
+    } catch {
+      @voprf.InvalidElement => true
+      _ => false
+    }
+    assert_true(bad_pk_rej)
+    let r1 = try {
+      ignore(@voprf.oprf_blind(suite, b"m", b""))
+      false
+    } catch {
+      @voprf.InvalidInput => true
+      _ => false
+    }
+    assert_true(r1)
+    let r2 = try {
+      ignore(@voprf.voprf_blind(suite, b"m", b""))
+      false
+    } catch {
+      @voprf.InvalidInput => true
+      _ => false
+    }
+    assert_true(r2)
+    let r3 = try {
+      ignore(@voprf.poprf_blind(suite, b"m", b""))
+      false
+    } catch {
+      @voprf.InvalidInput => true
+      _ => false
+    }
+    assert_true(r3)
+    let st_v = @voprf.voprf_blind(suite, b"m", b"non-empty")
+    let r4 = try {
+      ignore(
+        @voprf.voprf_blind_evaluate(
+          suite,
+          kp.sk,
+          kp.pk,
+          [st_v.blinded_element],
+          b"",
+        ),
+      )
+      false
+    } catch {
+      @voprf.InvalidInput => true
+      _ => false
+    }
+    assert_true(r4)
+    let st_p = @voprf.poprf_blind(suite, b"m", b"non-empty")
+    let r5 = try {
+      ignore(
+        @voprf.poprf_blind_evaluate(
+          suite,
+          kp.sk,
+          kp.pk,
+          [st_p.blinded_element],
+          b"info",
+          b"",
+        ),
+      )
+      false
+    } catch {
+      @voprf.InvalidInput => true
+      _ => false
+    }
+    assert_true(r5)
+  }
+}

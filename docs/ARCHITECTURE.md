@@ -74,10 +74,10 @@ flowchart TD
 | `crypto/ct` | 无 | `ct_eq`、`ct_eq_view`、`ct_is_zero_u32`、`ct_is_zero_u64`、`ct_eq_u32`、`ct_select_u32`、`ct_select_u64`、`ct_select_byte`、`zeroize` | 零依赖，为全库提供 32/64-bit 及字节级无分支恒定时间原语 |
 | `crypto/sha2` | 无 | `Sha256`、`Sha512`、`sha256`/`sha256_parts`、`sha512`/`sha512_parts`、`expand_message_xmd_sha256`、`expand_message_xmd_sha512`、`XmdError` | 流式 `clone()` 支撑不破坏状态的摘要快照；XMD 严格校验输出长度与 DST 超长折叠 |
 | `crypto/ristretto255` | `crypto/ct`, `crypto/sha2` | `Point`（`identity`/`generator`/`is_identity`/`equals`/`add`/`sub`/`neg`/`mul`/`mul_base`/`encode`/`decode`/`from_uniform_bytes`/`hash_to_group`）、`Scalar`（`zero`/`one`/`is_zero`/`add`/`sub`/`mul`/`neg`/`invert`/`from_bytes_canonical`/`from_bytes_mod_order_wide`/`hash_to_scalar`/`to_bytes`）、`RistrettoError` | `Point` 与 `Scalar` 内部扩展扭曲爱德华坐标与标量字完全私有（`// private fields`），所有外部构造入口强制规范解码 |
-| `crypto/p256` | `crypto/ct`, `crypto/sha2` | `Point`（`identity`/`generator`/`is_identity`/`equals`/`add`/`sub`/`neg`/`mul`/`mul_base`/`encode_compressed`/`decode_compressed`/`hash_to_group`）、`Scalar`（`zero`/`one`/`is_zero`/`add`/`sub`/`mul`/`neg`/`invert`/`from_bytes_canonical`/`from_bytes_mod_order_wide`/`hash_to_scalar`/`to_bytes`）、`P256Error` | 底层 `Fe`（Montgomery 域元素）与 `U256` 为包内不透明抽象类型（`type Fe` / `type U256`）；严格只接受 33B SEC1 压缩点并拒绝无穷远点与非曲线点 |
-| `voprf` | `crypto/ct`, `crypto/sha2`, `crypto/ristretto255`, `crypto/p256` | `CipherSuite`（`Ristretto255Sha512`/`P256Sha256`）、`Mode`（`Oprf`/`Voprf`/`Poprf`）、`VoprfError`、`KeyPair`、`BlindState`、`Proof`（`to_bytes`/`from_bytes`）、`derive_key_pair`/`derive_key_pair_for_mode`/`public_key_from_sk`、`oprf_*`、`voprf_*`（单条与批量）、`poprf_*`（单条与批量） | 内部通过私有 `GroupElem`/`GroupScalar` 统一双套件派发；`deserialize_element` 强制拒绝群单位元与非规范编码 |
-| `privacypass` | `voprf`, `crypto/sha2`, `crypto/ct` | RFC 9578 Type `0x0001` 盲令牌结构、Issuer 签发/核销引擎、Client 盲化/最终化流程、`NonceRegistry` 防双花重放登记表 | 将底层 VOPRF 密码原语封装为可直接落地的匿名配额/凭证协议组件 |
-| `moonvoprf`（根门面） | `voprf`, `privacypass`, `crypto/*` | 顶层便捷入口函数（`derive_key_pair`、`oprf_*`/`voprf_*`/`poprf_*`、`hash_to_group_ristretto255`、`hash_to_curve_p256`、`new_issuer`、`new_nonce_registry` 等） | 面向 `mooncakes.io` 用户的低门槛统一导入面 |
+| `crypto/p256` | `crypto/ct`, `crypto/sha2` | `Point`（`identity`/`generator`/`is_identity`/`equals`/`add`/`sub`/`neg`/`mul`/`mul_base`/`encode_compressed`/`decode_compressed`/`hash_to_group`）、`Scalar`（`zero`/`one`/`is_zero`/`add`/`sub`/`mul`/`neg`/`invert`/`from_bytes_canonical`/`from_bytes_mod_order_wide`/`hash_to_scalar`/`to_bytes`）、`P256Error` | `Point`（`x`/`y`/`z`）与 `Scalar`（`v`）内部字段均以 `priv` 严格封装；严格只接受 33B SEC1 压缩点并拒绝无穷远点与非曲线点 |
+| `voprf` | `crypto/ct`, `crypto/sha2`, `crypto/ristretto255`, `crypto/p256` | `CipherSuite`（`Ristretto255Sha512`/`P256Sha256`）、`Mode`（`Oprf`/`Voprf`/`Poprf`）、`VoprfError`、`KeyPair`、`BlindState`、`Proof`（`to_bytes`/`from_bytes`）、`derive_key_pair`/`derive_key_pair_for_mode`/`public_key_from_sk`/`validate_public_key`、`oprf_*`、`voprf_*`（单条与批量）、`poprf_*`（单条与批量） | 内部通过私有 `GroupElem`/`GroupScalar` 统一双套件派发；`deserialize_element` 强制拒绝群单位元与非规范编码，批量入口前置 `<= 65535` 校验 |
+| `privacypass` | `voprf`, `crypto/sha2`, `crypto/ct` | `TOKEN_TYPE_VOPRF`、`PrivacyPassError`、`TokenChallenge`、`TokenRequest`、`TokenResponse`、`Token`、`Issuer`（`new`/`from_seed`/`issue`/`issue_batch`/`verify_and_redeem`）、`Client`（`new`/`create_request`/`finalize_token`/`finalize_batch`）、`ClientRequestState`、`NonceRegistry`（`new`/`is_spent`/`mark_spent`/`count`） | `Issuer`（`priv key_pair`/`key_id`）、`NonceRegistry`（`priv spent`）与 `Client` 内部字段全部 `priv` 封装，阻断外部直读 `sk` 或 `.clear()` 绕过防双花；`Client::new` 强制 `validate_public_key` |
+| `moonvoprf`（根门面） | `voprf`, `privacypass`, `crypto/*` | 顶层便捷入口函数（`derive_key_pair`/`derive_key_pair_for_mode`/`public_key_from_sk`、`oprf_*`/`voprf_*`/`poprf_*`、`hash_to_group_ristretto255`、`hash_to_curve_p256`、`new_issuer`、`new_client`、`new_nonce_registry`） | 面向 `mooncakes.io` 用户的低门槛统一导入面 |
 
 ---
 
@@ -97,7 +97,7 @@ flowchart TD
 | **RFC 9497 §3.3.1** | Base OPRF（Mode `0x00`） | `voprf/protocol.mbt` | `oprf_blind` / `oprf_blind_with_scalar`、`oprf_blind_evaluate`、`oprf_finalize`、`oprf_full_evaluate` |
 | **RFC 9497 §3.3.2** | Verifiable OPRF（Mode `0x01`） | `voprf/protocol.mbt` | `voprf_blind`、单条与批量 `voprf_blind_evaluate`（含 `with_r` 确定性测试入口）、`voprf_finalize` / `voprf_finalize_batch`、`voprf_full_evaluate` |
 | **RFC 9497 §3.3.3** | Partially Oblivious PRF（Mode `0x02`） | `voprf/protocol.mbt` | 绑定公开元数据 `info`，派生 `m = HashToScalar(framedInfo)` 与 `t = sk + m`，严格防护 `t == 0`（`InverseError`）与 `tweakedKey == Identity`，按规范交换 DLEQ 基点顺序完成单条与批量证明验证 |
-| **RFC 9578** | Privacy Pass 公开可验证/私密可验证匿名令牌（Type `0x0001`） | `privacypass/` | 基于 VOPRF 实现客户端盲令牌请求、Issuer 盲签发与 DLEQ 验证、令牌核销及 `NonceRegistry` 一次性防双花重放机制 |
+| **RFC 9578 §5** | Privacy Pass 私密可验证匿名令牌（Privately Verifiable, Type `0x0001`） | `privacypass/` | 基于 VOPRF 实现客户端盲令牌请求、Issuer 盲签发与 DLEQ 验证、令牌核销及 `NonceRegistry` 一次性防双花重放机制 |
 
 ### 2.2 明确不在本期范围内的非目标边界（Scope Boundaries）
 
@@ -130,8 +130,9 @@ flowchart TD
 - **完备无分支 Jacobian 点加与 4-bit 固定窗口标量乘（`crypto/p256/curve.mbt`）**：`Point::add` 同时计算普通点加与倍点并通过 `point_ct_select` 在恒定时间内处理 $P = Q$、$P = \mathcal{O}$、$Q = \mathcal{O}$ 及 $P = -Q$ 边界；`Point::mul` 同样采用 4-bit 固定窗口 + 全 16 项线性扫描 `point_ct_select`，实现与 Ristretto255 同等级别的抗计时与抗缓存侧信道保障。
 - **恒定时间 Simplified SWU（`map_to_curve_sswu`）**：全路径无秘密分支——用 `fp_inv`（`inv0`）+ `fp_is_zero` + `fp_ct_select` 处理除零特例 $Z^2 u^4 + Z u^2 = 0$；同时计算 $g(x_1)$ 与 $g(x_2)$ 平方根并用 `fp_ct_select` 选择合法曲线点；最后以 `fp_sgn0(u) ^ fp_sgn0(y_raw)` 驱动 `fp_ct_select` 恒定时间对齐 $y$ 符号。
 
-### 3.4 协议层输入校验与 DLEQ 恒定时间验证（`voprf/`）
+### 3.4 协议层输入校验、Hedged Nonce 与 DLEQ 恒定时间验证（`voprf/`）
 
-- **严格拒绝单位元与非规范输入**：`voprf/types.mbt` 的 `deserialize_element` 在底层群解码通过后额外显式拒绝群单位元（`is_identity() == true`）；`deserialize_nonzero_scalar` 强制拒绝零标量与 $\ge \ell / n$ 的非规范标量；`Proof::from_bytes` 强制校验 `c` 与 `s` 均为合法规范标量。
+- **严格拒绝单位元与非规范输入**：`voprf/types.mbt` 的 `deserialize_element` 在底层群解码通过后额外显式拒绝群单位元（`is_identity() == true`）；`deserialize_nonzero_scalar` 强制拒绝零标量与 $\ge \ell / n$ 的非规范标量；`Proof::from_bytes` 强制校验 `c` 与 `s` 均为合法规范标量；批量入口前置校验长度 `1..=65535` 防止 RFC 9497 `I2OSP(i, 2)` 溢出与 CPU DoS。
+- **Hedged DLEQ Nonce 防私钥恢复（`voprf/protocol.mbt`）**：`derive_proof_r` 除 `seed` 与 `sk` 外，将全部 `blinded_elements`（逐项带长度前缀）与 POPRF `info` 一并域分离哈希派生随机数 `r`，并显式拒绝空 `seed`，确保即使调用方误复用同一 `seed` 也不会在两次不同求值中产生相同 `r`，彻底消除 Chaum-Pedersen 证明 $k = (s_1 - s_2)/(c_2 - c_1)$ 私钥恢复风险。
 - **DLEQ 恒定时间比对（`voprf/dleq.mbt`）**：`verify_proof` 统一校验单条与批量复合承诺，最终使用 `@ct.ct_eq(serialize_scalar(expected_c), serialize_scalar(c))` 进行恒定时间挑战值比对，并对外捕获一切解析异常统一返回 `false` / `InvalidProof`。
 - **POPRF 零逆元防护**：当公开 `info` 映射出的 `m` 恰好满足 `sk + m == 0` 时，立即通过 `InverseError` / `InvalidElement` Fail-Closed 中止，杜绝除零与弱密钥退化。

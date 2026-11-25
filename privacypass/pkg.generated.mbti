@@ -32,9 +32,7 @@ pub suberror PrivacyPassError {
 
 // Types and methods
 pub struct Client {
-  suite : @voprf.CipherSuite
-  issuer_pk : Bytes
-  key_id : Bytes
+  // private fields
 }
 pub fn Client::create_request(Self, TokenChallenge, Bytes, Bytes) -> (TokenRequest, ClientRequestState) raise PrivacyPassError
 pub fn Client::finalize_batch(Self, Array[ClientRequestState], Array[Bytes], @voprf.Proof, Bytes) -> Array[Token] raise PrivacyPassError
@@ -43,17 +41,11 @@ pub fn Client::new(@voprf.CipherSuite, Bytes) -> Self raise PrivacyPassError
 
 #derive(Eq, @debug.Debug)
 pub struct ClientRequestState {
-  suite : @voprf.CipherSuite
-  token_type : UInt32
-  nonce : Bytes
-  challenge_digest : Bytes
-  token_key_id : Bytes
-  blind_state : @voprf.BlindState
+  // private fields
 }
 
 pub struct Issuer {
-  key_pair : @voprf.KeyPair
-  key_id : Bytes
+  // private fields
 }
 pub fn Issuer::from_seed(@voprf.CipherSuite, Bytes, Bytes) -> Self raise PrivacyPassError
 pub fn Issuer::issue(Self, TokenRequest, Bytes) -> TokenResponse raise PrivacyPassError
@@ -66,7 +58,7 @@ pub fn Issuer::truncated_token_key_id(Self) -> Byte
 pub fn Issuer::verify_and_redeem(Self, Token, TokenChallenge, NonceRegistry) -> Unit raise PrivacyPassError
 
 pub struct NonceRegistry {
-  spent : Array[Bytes]
+  // private fields
 }
 pub fn NonceRegistry::count(Self) -> Int32
 pub fn NonceRegistry::is_spent(Self, Bytes) -> Bool
