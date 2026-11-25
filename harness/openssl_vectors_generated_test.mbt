@@ -39,15 +39,15 @@ fn slice_bytes(data : Bytes, start : Int32, end : Int32) -> Bytes {
 test "OpenSSL 3.5.6 -> MoonVOPRF: SHA-256 & SHA-512 match live OpenSSL output" {
   let msg = from_hex(
     "4f70656e53534c20332e352e36206c6976652072616e646f6d20766563746f72" +
-    "202d3e204d6f6f6e564f5052463a203839656233303836666135336435366534" +
-    "616265613037616537623065366431",
+    "202d3e204d6f6f6e564f5052463a206138356634396438396333623463336536" +
+    "396639333330306664316561313836",
   )
   let expected_sha256 = from_hex(
-    "35f365caa6933b41775a655cb7973c77d7a73afab7ceb6f174d4011c0d23eff3",
+    "74e4b38e33fa9cf5719d2b24b49befd114e2eb17b730aeaeef93685ce1639ef1",
   )
   let expected_sha512 = from_hex(
-    "92c9ab20ee03f1c79e3abb6950c381d8163029fae4128076faff4b42c024ac6f" +
-    "4e048c35a7ef8a5f6f0e9beab1f8e6a01cffde7e4cf38ca7c2c2e613ffc0fec3",
+    "77323b5d09ab0a0dda6364062b63e83b4fded372048f8a948c2c06693e0e0b4c" +
+    "49e1046939e9dfe0ca71af79fe2e026a1a06c247b6c7f79edf5012f6a45fccae",
   )
   assert_eq(@sha2.sha256(msg), expected_sha256)
   assert_eq(@sha2.sha512(msg), expected_sha512)
@@ -56,19 +56,19 @@ test "OpenSSL 3.5.6 -> MoonVOPRF: SHA-256 & SHA-512 match live OpenSSL output" {
 ///|
 test "OpenSSL 3.5.6 -> MoonVOPRF: live P-256 keypairs (33B compressed) & ECDH match" {
   let priv_a = @p256.Scalar::from_bytes_canonical(
-    from_hex("ee1c4e5c08e2e0a453aa0c9c10c0030374ba2590fe47dd7ca2815ea24c3e3906"),
+    from_hex("075e9c48c10cc1ad5bc193df0b739b93062d3f988c9f720624d50ac1a831ba0c"),
   )
   let pub_a_expected = from_hex(
-    "0218500c3cd87a95cbbddaadea0dd769773aa81688e7682bb86dfdbeb3637caf" + "a7",
+    "032f5c65c9d7d3e674163d968077feee388c53cffba1221f271bee9dce97b012" + "05",
   )
   let priv_b = @p256.Scalar::from_bytes_canonical(
-    from_hex("b72a3ecf3088aa39fa28e09111c2a107b3e4ccbf103bcba44e828a86fa483812"),
+    from_hex("17ed857be7a10b4fdab5be2dc8d0e7c67c8650fd3ccb4bab417a0e942bcff461"),
   )
   let pub_b_expected = from_hex(
-    "026c1a8478ca765e183f028a6e430786ea50acc65d480a6eabc768bc67d6b387" + "8c",
+    "03831f36741fd77865317836ae2c98f08484d74c34d63914fab27d325b53de5f" + "3e",
   )
   let ecdh_x_expected = from_hex(
-    "14e65eb3623392aa574c80163cdc1ef4c06df6fa774f1ae668309b2af685b2d1",
+    "27d795b743c69270bbd7220139a2321580cc69fccda715c4d62afb582c7a41a0",
   )
 
   let pt_a = @p256.Point::mul_base(priv_a)
