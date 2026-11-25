@@ -1,0 +1,114 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "CoolrfulDARkness/moonvoprf/voprf"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn derive_key_pair(CipherSuite, Bytes, Bytes) -> KeyPair raise VoprfError
+
+pub fn derive_key_pair_for_mode(CipherSuite, Mode, Bytes, Bytes) -> KeyPair raise VoprfError
+
+pub fn oprf_blind(CipherSuite, Bytes, Bytes) -> BlindState raise VoprfError
+
+pub fn oprf_blind_evaluate(CipherSuite, Bytes, Bytes) -> Bytes raise VoprfError
+
+pub fn oprf_blind_with_scalar(CipherSuite, Bytes, Bytes) -> BlindState raise VoprfError
+
+pub fn oprf_finalize(BlindState, Bytes) -> Bytes raise VoprfError
+
+pub fn oprf_full_evaluate(CipherSuite, Bytes, Bytes) -> Bytes raise VoprfError
+
+pub fn poprf_blind(CipherSuite, Bytes, Bytes) -> BlindState raise VoprfError
+
+pub fn poprf_blind_evaluate(CipherSuite, Bytes, Bytes, Array[Bytes], Bytes, Bytes) -> (Array[Bytes], Proof) raise VoprfError
+
+pub fn poprf_blind_evaluate_with_r(CipherSuite, Bytes, Bytes, Array[Bytes], Bytes, Bytes) -> (Array[Bytes], Proof) raise VoprfError
+
+pub fn poprf_blind_with_scalar(CipherSuite, Bytes, Bytes) -> BlindState raise VoprfError
+
+pub fn poprf_finalize(BlindState, Bytes, Bytes, Bytes, Proof) -> Bytes raise VoprfError
+
+pub fn poprf_finalize_batch(Array[BlindState], Bytes, Array[Bytes], Bytes, Proof) -> Array[Bytes] raise VoprfError
+
+pub fn poprf_full_evaluate(CipherSuite, Bytes, Bytes, Bytes) -> Bytes raise VoprfError
+
+pub fn public_key_from_sk(CipherSuite, Bytes) -> Bytes raise VoprfError
+
+pub fn voprf_blind(CipherSuite, Bytes, Bytes) -> BlindState raise VoprfError
+
+pub fn voprf_blind_evaluate(CipherSuite, Bytes, Bytes, Array[Bytes], Bytes) -> (Array[Bytes], Proof) raise VoprfError
+
+pub fn voprf_blind_evaluate_with_r(CipherSuite, Bytes, Bytes, Array[Bytes], Bytes) -> (Array[Bytes], Proof) raise VoprfError
+
+pub fn voprf_blind_with_scalar(CipherSuite, Bytes, Bytes) -> BlindState raise VoprfError
+
+pub fn voprf_finalize(BlindState, Bytes, Bytes, Proof) -> Bytes raise VoprfError
+
+pub fn voprf_finalize_batch(Array[BlindState], Bytes, Array[Bytes], Proof) -> Array[Bytes] raise VoprfError
+
+pub fn voprf_full_evaluate(CipherSuite, Bytes, Bytes) -> Bytes raise VoprfError
+
+// Errors
+#derive(Eq, @debug.Debug)
+pub suberror VoprfError {
+  InvalidElement
+  InvalidScalar
+  InvalidInput
+  InvalidProof
+  DeriveKeyPairError
+  InverseError
+  ModeMismatch
+  LengthMismatch
+  EmptyBatch
+  InternalError(String)
+}
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct BlindState {
+  suite : CipherSuite
+  mode : Mode
+  blind : Bytes
+  input : Bytes
+  blinded_element : Bytes
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum CipherSuite {
+  Ristretto255Sha512
+  P256Sha256
+}
+pub fn CipherSuite::element_size(Self) -> Int32
+pub fn CipherSuite::hash_size(Self) -> Int32
+pub fn CipherSuite::identifier(Self) -> Bytes
+pub fn CipherSuite::proof_size(Self) -> Int32
+pub fn CipherSuite::scalar_size(Self) -> Int32
+
+#derive(Eq, @debug.Debug)
+pub(all) struct KeyPair {
+  sk : Bytes
+  pk : Bytes
+  suite : CipherSuite
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Mode {
+  Oprf
+  Voprf
+  Poprf
+}
+pub fn Mode::to_byte(Self) -> Byte
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Proof {
+  c : Bytes
+  s : Bytes
+}
+pub fn Proof::from_bytes(CipherSuite, Bytes) -> Self raise VoprfError
+pub fn Proof::to_bytes(Self) -> Bytes
+
+// Type aliases
+
+// Traits
