@@ -1,0 +1,67 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "CoolrfulDARkness/moonvoprf/crypto/p256"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+
+// Errors
+#derive(Eq, @debug.Debug)
+pub suberror P256Error {
+  InvalidEncoding
+  InvalidScalar
+  InvalidLength(Int32)
+  ZeroScalar
+  IdentityElement
+}
+
+// Types and methods
+#derive(@debug.Debug)
+type Fe
+
+#derive(@debug.Debug)
+pub struct Point {
+  x : Fe
+  y : Fe
+  z : Fe
+}
+pub fn Point::add(Self, Self) -> Self
+pub fn Point::decode_compressed(Bytes) -> Self raise P256Error
+pub fn Point::encode_compressed(Self) -> Bytes raise P256Error
+pub fn Point::equals(Self, Self) -> Bool
+pub fn Point::generator() -> Self
+pub fn Point::hash_to_group(Bytes, Bytes) -> Self raise P256Error
+pub fn Point::identity() -> Self
+pub fn Point::is_identity(Self) -> Bool
+pub fn Point::mul(Self, Scalar) -> Self
+pub fn Point::mul_base(Scalar) -> Self
+pub fn Point::neg(Self) -> Self
+pub fn Point::sub(Self, Self) -> Self
+pub impl Eq for Point
+
+#derive(@debug.Debug)
+pub struct Scalar {
+  v : U256
+}
+pub fn Scalar::add(Self, Self) -> Self
+pub fn Scalar::from_bytes_canonical(Bytes) -> Self raise P256Error
+pub fn Scalar::from_bytes_mod_order_wide(Bytes) -> Self raise P256Error
+pub fn Scalar::hash_to_scalar(Bytes, Bytes) -> Self raise P256Error
+pub fn Scalar::invert(Self) -> Self raise P256Error
+pub fn Scalar::is_zero(Self) -> Bool
+pub fn Scalar::mul(Self, Self) -> Self
+pub fn Scalar::neg(Self) -> Self
+pub fn Scalar::one() -> Self
+pub fn Scalar::sub(Self, Self) -> Self
+pub fn Scalar::to_bytes(Self) -> Bytes
+pub fn Scalar::zero() -> Self
+pub impl Eq for Scalar
+
+#derive(@debug.Debug)
+type U256
+
+// Type aliases
+
+// Traits
