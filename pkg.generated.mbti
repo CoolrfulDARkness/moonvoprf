@@ -1,7 +1,67 @@
 // Generated using `moon info`, DON'T EDIT IT
 package "CoolrfulDARkness/moonvoprf"
 
+import {
+  "CoolrfulDARkness/moonvoprf/crypto/p256",
+  "CoolrfulDARkness/moonvoprf/crypto/ristretto255",
+  "CoolrfulDARkness/moonvoprf/privacypass",
+  "CoolrfulDARkness/moonvoprf/voprf",
+}
+
 // Values
+pub fn derive_key_pair(@voprf.CipherSuite, Bytes, Bytes) -> @voprf.KeyPair raise @voprf.VoprfError
+
+pub fn derive_key_pair_for_mode(@voprf.CipherSuite, @voprf.Mode, Bytes, Bytes) -> @voprf.KeyPair raise @voprf.VoprfError
+
+pub fn hash_to_curve_p256(Bytes, Bytes) -> Bytes raise @p256.P256Error
+
+pub fn hash_to_group_ristretto255(Bytes, Bytes) -> Bytes raise @ristretto255.RistrettoError
+
+pub fn new_client(@voprf.CipherSuite, Bytes) -> @privacypass.Client raise @privacypass.PrivacyPassError
+
+pub fn new_issuer(@voprf.CipherSuite, Bytes, Bytes) -> @privacypass.Issuer raise @privacypass.PrivacyPassError
+
+pub fn new_nonce_registry() -> @privacypass.NonceRegistry
+
+pub fn oprf_blind(@voprf.CipherSuite, Bytes, Bytes) -> @voprf.BlindState raise @voprf.VoprfError
+
+pub fn oprf_blind_evaluate(@voprf.CipherSuite, Bytes, Bytes) -> Bytes raise @voprf.VoprfError
+
+pub fn oprf_blind_with_scalar(@voprf.CipherSuite, Bytes, Bytes) -> @voprf.BlindState raise @voprf.VoprfError
+
+pub fn oprf_finalize(@voprf.BlindState, Bytes) -> Bytes raise @voprf.VoprfError
+
+pub fn oprf_full_evaluate(@voprf.CipherSuite, Bytes, Bytes) -> Bytes raise @voprf.VoprfError
+
+pub fn poprf_blind(@voprf.CipherSuite, Bytes, Bytes) -> @voprf.BlindState raise @voprf.VoprfError
+
+pub fn poprf_blind_evaluate(@voprf.CipherSuite, Bytes, Bytes, Array[Bytes], Bytes, Bytes) -> (Array[Bytes], @voprf.Proof) raise @voprf.VoprfError
+
+pub fn poprf_blind_evaluate_with_r(@voprf.CipherSuite, Bytes, Bytes, Array[Bytes], Bytes, Bytes) -> (Array[Bytes], @voprf.Proof) raise @voprf.VoprfError
+
+pub fn poprf_blind_with_scalar(@voprf.CipherSuite, Bytes, Bytes) -> @voprf.BlindState raise @voprf.VoprfError
+
+pub fn poprf_finalize(@voprf.BlindState, Bytes, Bytes, Bytes, @voprf.Proof) -> Bytes raise @voprf.VoprfError
+
+pub fn poprf_finalize_batch(Array[@voprf.BlindState], Bytes, Array[Bytes], Bytes, @voprf.Proof) -> Array[Bytes] raise @voprf.VoprfError
+
+pub fn poprf_full_evaluate(@voprf.CipherSuite, Bytes, Bytes, Bytes) -> Bytes raise @voprf.VoprfError
+
+pub fn public_key_from_sk(@voprf.CipherSuite, Bytes) -> Bytes raise @voprf.VoprfError
+
+pub fn voprf_blind(@voprf.CipherSuite, Bytes, Bytes) -> @voprf.BlindState raise @voprf.VoprfError
+
+pub fn voprf_blind_evaluate(@voprf.CipherSuite, Bytes, Bytes, Array[Bytes], Bytes) -> (Array[Bytes], @voprf.Proof) raise @voprf.VoprfError
+
+pub fn voprf_blind_evaluate_with_r(@voprf.CipherSuite, Bytes, Bytes, Array[Bytes], Bytes) -> (Array[Bytes], @voprf.Proof) raise @voprf.VoprfError
+
+pub fn voprf_blind_with_scalar(@voprf.CipherSuite, Bytes, Bytes) -> @voprf.BlindState raise @voprf.VoprfError
+
+pub fn voprf_finalize(@voprf.BlindState, Bytes, Bytes, @voprf.Proof) -> Bytes raise @voprf.VoprfError
+
+pub fn voprf_finalize_batch(Array[@voprf.BlindState], Bytes, Array[Bytes], @voprf.Proof) -> Array[Bytes] raise @voprf.VoprfError
+
+pub fn voprf_full_evaluate(@voprf.CipherSuite, Bytes, Bytes) -> Bytes raise @voprf.VoprfError
 
 // Errors
 
