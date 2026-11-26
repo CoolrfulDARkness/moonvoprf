@@ -237,3 +237,260 @@ test "14. Ristretto255 VOPRF Batch-4 evaluate + verify" (b : @bench.T) {
     b.keep(try! @voprf.voprf_finalize_batch(states, kp.pk, evs, proof))
   })
 }
+
+///|
+test "15. RFC 7748 X25519 scalar multiplication" (b : @bench.T) {
+  let sk = make_payload(32)
+  let pk = @x25519.x25519_base(make_payload(32)).unwrap()
+  b.bench(fn() { b.keep(@x25519.x25519_checked(sk, pk).unwrap()) })
+}
+
+///|
+fn bench_opaque_setup(
+  suite : @opaque.CipherSuite,
+) -> (@opaque.Config, @opaque.ServerSetup, @opaque.RegistrationRecord) {
+  let config = @opaque.Config::new(suite, b"moonvoprf-bench", Identity)
+  let setup = @opaque.ServerSetup::from_seed(suite, Bytes::make(32, b'\x11')).unwrap()
+  let (st, req) = @opaque.create_registration_request_with_random(
+    config,
+    b"CorrectHorseBatteryStaple",
+    Bytes::make(32, b'\x22'),
+  ).unwrap()
+  let resp = @opaque.create_registration_response(
+    config, setup, req, b"alice@example.com",
+  ).unwrap()
+  let (record, _) = @opaque.finalize_registration_request(
+    config,
+    st,
+    resp,
+    Some(b"alice@example.com"),
+    Some(b"auth.example.com"),
+    Bytes::make(32, b'\x33'),
+  ).unwrap()
+  (config, setup, record)
+}
+
+///|
+test "16. RFC 9807 OPAQUE-Ristretto255-SHA512 registration" (b : @bench.T) {
+  let (config, setup, _) = bench_opaque_setup(
+    @opaque.CipherSuite::Ristretto255Sha512,
+  )
+  let pw = b"CorrectHorseBatteryStaple"
+  let cid = b"alice@example.com"
+  let sid = Some(b"auth.example.com")
+  let r1 = Bytes::make(32, b'\x22')
+  let nonce = Bytes::make(32, b'\x33')
+  b.bench(fn() {
+    let (st, req) = @opaque.create_registration_request_with_random(
+      config, pw, r1,
+    ).unwrap()
+    let resp = @opaque.create_registration_response(config, setup, req, cid).unwrap()
+    b.keep(
+      @opaque.finalize_registration_request(
+        config,
+        st,
+        resp,
+        Some(cid),
+        sid,
+        nonce,
+      ).unwrap(),
+    )
+  })
+}
+
+///|
+test "17. RFC 9807 OPAQUE-Ristretto255-SHA512 3DH login" (b : @bench.T) {
+  let (config, setup, record) = bench_opaque_setup(
+    @opaque.CipherSuite::Ristretto255Sha512,
+  )
+  let pw = b"CorrectHorseBatteryStaple"
+  let cid = b"alice@example.com"
+  let sid = Some(b"auth.example.com")
+  let r1 = Bytes::make(32, b'\x44')
+  let mn = Bytes::make(32, b'\x55')
+  let sn = Bytes::make(32, b'\x66')
+  let ss = Bytes::make(32, b'\x77')
+  b.bench(fn() {
+    let (cst, ke1) = @opaque.generate_ke1_with_random(config, pw, r1).unwrap()
+    let (sst, ke2) = @opaque.generate_ke2(
+      config,
+      setup,
+      sid,
+      Some(cid),
+      record,
+      cid,
+      ke1,
+      mn,
+      sn,
+      ss,
+    ).unwrap()
+    let res = @opaque.generate_ke3(config, cst, Some(cid), sid, ke2).unwrap()
+    b.keep(@opaque.server_finish(sst, res.ke3()).unwrap())
+  })
+}
+
+///|
+test "18. RFC 9807 OPAQUE-Curve25519-SHA512 3DH login" (b : @bench.T) {
+  let (config, setup, record) = bench_opaque_setup(
+    @opaque.CipherSuite::Ristretto255Curve25519Sha512,
+  )
+  let pw = b"CorrectHorseBatteryStaple"
+  let cid = b"alice@example.com"
+  let sid = Some(b"auth.example.com")
+  let r1 = Bytes::make(32, b'\x44')
+  let mn = Bytes::make(32, b'\x55')
+  let sn = Bytes::make(32, b'\x66')
+  let ss = Bytes::make(32, b'\x77')
+  b.bench(fn() {
+    let (cst, ke1) = @opaque.generate_ke1_with_random(config, pw, r1).unwrap()
+    let (sst, ke2) = @opaque.generate_ke2(
+      config,
+      setup,
+      sid,
+      Some(cid),
+      record,
+      cid,
+      ke1,
+      mn,
+      sn,
+      ss,
+    ).unwrap()
+    let res = @opaque.generate_ke3(config, cst, Some(cid), sid, ke2).unwrap()
+    b.keep(@opaque.server_finish(sst, res.ke3()).unwrap())
+  })
+}
+
+///|
+test "19. RFC 9807 OPAQUE-P256-SHA256 3DH login" (b : @bench.T) {
+  let (config, setup, record) = bench_opaque_setup(
+    @opaque.CipherSuite::P256Sha256,
+  )
+  let pw = b"CorrectHorseBatteryStaple"
+  let cid = b"alice@example.com"
+  let sid = Some(b"auth.example.com")
+  let r1 = Bytes::make(32, b'\x44')
+  let mn = Bytes::make(32, b'\x55')
+  let sn = Bytes::make(32, b'\x66')
+  let ss = Bytes::make(32, b'\x77')
+  b.bench(fn() {
+    let (cst, ke1) = @opaque.generate_ke1_with_random(config, pw, r1).unwrap()
+    let (sst, ke2) = @opaque.generate_ke2(
+      config,
+      setup,
+      sid,
+      Some(cid),
+      record,
+      cid,
+      ke1,
+      mn,
+      sn,
+      ss,
+    ).unwrap()
+    let res = @opaque.generate_ke3(config, cst, Some(cid), sid, ke2).unwrap()
+    b.keep(@opaque.server_finish(sst, res.ke3()).unwrap())
+  })
+}
+
+///|
+fn[S, E] bench_frost_dkg_3of5(
+  ops : @frost.SuiteOps[S, E],
+  seed : Bytes,
+) -> (Array[@frost.KeyPackage[S, E]], @frost.PublicKeyPackage[E]) {
+  let drbg = @frost.drbg_from_seed(seed)
+  let r1_secs : Array[@frost.DkgRound1Secret[S]] = []
+  let r1_pkgs : Array[@frost.DkgRound1Package[S, E]] = []
+  for id = 1; id <= 5; id = id + 1 {
+    let (sec, pkg) = @frost.dkg_part1(ops, id, 5, 3, drbg).unwrap()
+    r1_secs.push(sec)
+    r1_pkgs.push(pkg)
+  }
+  let r2_secs : Array[@frost.DkgRound2Secret[S, E]] = []
+  let inboxes : Array[Array[@frost.DkgRound2Package[S]]] = [[], [], [], [], []]
+  for i = 0; i < 5; i = i + 1 {
+    let (sec, out) = @frost.dkg_part2(ops, r1_secs[i], r1_pkgs).unwrap()
+    r2_secs.push(sec)
+    for j = 0; j < out.length(); j = j + 1 {
+      inboxes[out[j].receiver - 1].push(out[j])
+    }
+  }
+  let kps : Array[@frost.KeyPackage[S, E]] = []
+  let mut pub_opt : @frost.PublicKeyPackage[E]? = None
+  for i = 0; i < 5; i = i + 1 {
+    let (kp, pub_pkg) = @frost.dkg_part3(ops, r2_secs[i], r1_pkgs, inboxes[i]).unwrap()
+    kps.push(kp)
+    pub_opt = Some(pub_pkg)
+  }
+  (kps, pub_opt.unwrap())
+}
+
+///|
+test "20. RFC 9591 FROST(ristretto255) 3-of-5 Pedersen DKG" (b : @bench.T) {
+  let ops = @frost.ristretto255_sha512()
+  let seed = @kdf.ascii_bytes("bench-frost-r255-dkg")
+  b.bench(fn() { b.keep(bench_frost_dkg_3of5(ops, seed)) })
+}
+
+///|
+test "21. RFC 9591 FROST(ristretto255) 3-of-5 sign+aggregate+verify" (
+  b : @bench.T,
+) {
+  let ops = @frost.ristretto255_sha512()
+  let (kps, pub_pkg) = bench_frost_dkg_3of5(
+    ops,
+    @kdf.ascii_bytes("bench-frost-r255-sign"),
+  )
+  let drbg = @frost.drbg_from_seed(@kdf.ascii_bytes("bench-frost-r255-run"))
+  let msg = b"moonvoprf-frost-bench-payload"
+  b.bench(fn() {
+    let (n1, c1) = @frost.commit(ops, kps[0].signing_share, drbg).unwrap()
+    let (n3, c3) = @frost.commit(ops, kps[2].signing_share, drbg).unwrap()
+    let (n5, c5) = @frost.commit(ops, kps[4].signing_share, drbg).unwrap()
+    let comms : Array[@frost.CommitmentEntry[@ristretto255.Point]] = [
+      @frost.CommitmentEntry::new(1, c1),
+      @frost.CommitmentEntry::new(3, c3),
+      @frost.CommitmentEntry::new(5, c5),
+    ]
+    let s1 = @frost.sign(ops, kps[0], n1, msg, comms).unwrap()
+    let s3 = @frost.sign(ops, kps[2], n3, msg, comms).unwrap()
+    let s5 = @frost.sign(ops, kps[4], n5, msg, comms).unwrap()
+    let sig = @frost.aggregate(ops, comms, msg, pub_pkg, [s1, s3, s5]).unwrap()
+    b.keep(
+      @frost.prime_order_verify(ops, msg, sig, pub_pkg.verifying_key).unwrap(),
+    )
+  })
+}
+
+///|
+test "22. RFC 9591 FROST(P-256) 3-of-5 Pedersen DKG" (b : @bench.T) {
+  let ops = @frost.p256_sha256()
+  let seed = @kdf.ascii_bytes("bench-frost-p256-dkg")
+  b.bench(fn() { b.keep(bench_frost_dkg_3of5(ops, seed)) })
+}
+
+///|
+test "23. RFC 9591 FROST(P-256) 3-of-5 sign+aggregate+verify" (b : @bench.T) {
+  let ops = @frost.p256_sha256()
+  let (kps, pub_pkg) = bench_frost_dkg_3of5(
+    ops,
+    @kdf.ascii_bytes("bench-frost-p256-sign"),
+  )
+  let drbg = @frost.drbg_from_seed(@kdf.ascii_bytes("bench-frost-p256-run"))
+  let msg = b"moonvoprf-frost-bench-payload"
+  b.bench(fn() {
+    let (n1, c1) = @frost.commit(ops, kps[0].signing_share, drbg).unwrap()
+    let (n3, c3) = @frost.commit(ops, kps[2].signing_share, drbg).unwrap()
+    let (n5, c5) = @frost.commit(ops, kps[4].signing_share, drbg).unwrap()
+    let comms : Array[@frost.CommitmentEntry[@p256.Point]] = [
+      @frost.CommitmentEntry::new(1, c1),
+      @frost.CommitmentEntry::new(3, c3),
+      @frost.CommitmentEntry::new(5, c5),
+    ]
+    let s1 = @frost.sign(ops, kps[0], n1, msg, comms).unwrap()
+    let s3 = @frost.sign(ops, kps[2], n3, msg, comms).unwrap()
+    let s5 = @frost.sign(ops, kps[4], n5, msg, comms).unwrap()
+    let sig = @frost.aggregate(ops, comms, msg, pub_pkg, [s1, s3, s5]).unwrap()
+    b.keep(
+      @frost.prime_order_verify(ops, msg, sig, pub_pkg.verifying_key).unwrap(),
+    )
+  })
+}

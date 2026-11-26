@@ -4,6 +4,8 @@ package "CoolrfulDARkness/moonvoprf/crypto/ct"
 // Values
 pub fn ct_eq(Bytes, Bytes) -> Bool
 
+pub fn ct_eq_fixed_bytes(FixedArray[Byte], FixedArray[Byte]) -> Bool
+
 pub fn ct_eq_u32(UInt32, UInt32) -> UInt32
 
 pub fn ct_eq_view(BytesView, BytesView) -> Bool
@@ -19,6 +21,10 @@ pub fn ct_select_u32(UInt32, UInt32, UInt32) -> UInt32
 pub fn ct_select_u64(UInt64, UInt64, UInt64) -> UInt64
 
 pub fn zeroize(FixedArray[Byte]) -> Unit
+
+pub fn zeroize_u32(FixedArray[UInt32]) -> Unit
+
+pub fn zeroize_u64(FixedArray[UInt64]) -> Unit
 
 // Errors
 

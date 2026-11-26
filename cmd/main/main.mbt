@@ -1,40 +1,23 @@
 ///|
-/// MoonVOPRF One-Click 5-Stage Live Verification & Security Demo CLI.
+/// Unified 7-Stage Live Verification & Security Demo CLI for:
+/// - RFC 9497 OPRF / VOPRF / POPRF + RFC 9578 Privacy Pass
+/// - RFC 9807 OPAQUE-3DH aPAKE (delegating OPRF to shared `voprf`)
+/// - RFC 9591 FROST Threshold Schnorr + Pedersen DKG (over shared `ristretto255` & `p256`)
 ///
 /// Run from repository root:
-///   `moon run cmd/main`
+///   `moon run --target wasm cmd/main`
 
 ///|
 fn to_hex(data : Bytes) -> String {
-  let digits = "0123456789abcdef"
-  let buf = StringBuilder()
-  for i = 0; i < data.length(); i = i + 1 {
-    let v = data[i].to_int()
-    buf.write_char(digits[(v >> 4) & 0xF].to_int().unsafe_to_char())
-    buf.write_char(digits[v & 0xF].to_int().unsafe_to_char())
-  }
-  buf.to_string()
+  @kdf.hex_encode(data)
 }
 
 ///|
 fn from_hex(s : String) -> Bytes {
-  let n = s.length() / 2
-  let buf = FixedArray::make(n, b'\x00')
-  fn nibble(c : Int32) -> Int32 {
-    if c >= 48 && c <= 57 {
-      c - 48
-    } else if c >= 97 && c <= 102 {
-      c - 87
-    } else {
-      c - 55
-    }
+  match @kdf.hex_decode(s) {
+    Some(b) => b
+    None => abort("invalid hex literal")
   }
-  for i = 0; i < n; i = i + 1 {
-    let hi = nibble(s[i * 2].to_int())
-    let lo = nibble(s[i * 2 + 1].to_int())
-    buf[i] = ((hi << 4) | lo).to_byte()
-  }
-  Bytes::from_array(buf)
 }
 
 ///|
@@ -61,7 +44,7 @@ fn stage1_primitives() -> Unit {
     "======================================================================",
   )
   println(
-    " [1/5] RFC 9380 XMD + RFC 9496 Ristretto255 + P-256 SSWU Self-Test    ",
+    " [1/7] Shared Primitives: XMD / Ristretto255 / P-256 / X25519 / KDF   ",
   )
   println(
     "======================================================================",
@@ -98,6 +81,28 @@ fn stage1_primitives() -> Unit {
   } catch {
     _ => println("  RFC 9380 P-256 SSWU      : [FAIL]")
   }
+  let x_sk = from_hex(
+    "77076d0a7318a57d3c16c17251b26645df4c2f87ebc0992ab177fba51db92c2a",
+  )
+  let x_ok = match @x25519.x25519_base(x_sk) {
+    Ok(pk) =>
+      to_hex(pk) ==
+      "8520f0098930a754748b7ddcb43ef75a0dbf3a0d26381af4eba4a98eaa9b4e6a"
+    Err(_) => false
+  }
+  let arg_tag = to_hex(@kdf.argon2id(b"password", b"somesalt", 2, 64, 1, 32))
+  let arg_ok = arg_tag ==
+    "16a1a498734609dd01456da406de9f3d9da93e6c86c300a12fc1465214ce4922"
+  let scr_tag = to_hex(@kdf.scrypt(b"", b"", 16, 1, 1, 16))
+  let scr_ok = scr_tag == "77d6576238657b203b19ca42c18a0497"
+  println(
+    "  RFC 7748 X25519=" +
+    (if x_ok { "PASS" } else { "FAIL" }) +
+    " | RFC 9106 Argon2id=" +
+    (if arg_ok { "PASS" } else { "FAIL" }) +
+    " | RFC 7914 scrypt=" +
+    (if scr_ok { "PASS" } else { "FAIL" }),
+  )
 }
 
 ///|
@@ -107,7 +112,7 @@ fn stage2_three_modes() -> Unit {
     "======================================================================",
   )
   println(
-    " [2/5] RFC 9497 All 3 Modes (OPRF / VOPRF / POPRF) x Both Suites      ",
+    " [2/7] RFC 9497 All 3 Modes (OPRF / VOPRF / POPRF) x Both Suites      ",
   )
   println(
     "======================================================================",
@@ -118,13 +123,11 @@ fn stage2_three_modes() -> Unit {
   for suite in [@voprf.Ristretto255Sha512, @voprf.P256Sha256] {
     let name = suite_label(suite)
     let _ = try {
-      // Base OPRF
       let kp0 = @lib.derive_key_pair_for_mode(suite, @voprf.Oprf, seed, b"k0")
       let st0 = @lib.oprf_blind(suite, input, b"b0")
       let ev0 = @lib.oprf_blind_evaluate(suite, kp0.sk, st0.blinded_element)
       let out0 = @lib.oprf_finalize(st0, ev0)
       let ok0 = out0 == @lib.oprf_full_evaluate(suite, kp0.sk, input)
-      // VOPRF
       let kp1 = @lib.derive_key_pair(suite, seed, b"k1")
       let st1 = @lib.voprf_blind(suite, input, b"b1")
       let (ev1, pf1) = @lib.voprf_blind_evaluate(
@@ -136,7 +139,6 @@ fn stage2_three_modes() -> Unit {
       )
       let out1 = @lib.voprf_finalize(st1, kp1.pk, ev1[0], pf1)
       let ok1 = out1 == @lib.voprf_full_evaluate(suite, kp1.sk, input)
-      // POPRF
       let kp2 = @lib.derive_key_pair_for_mode(suite, @voprf.Poprf, seed, b"k2")
       let st2 = @lib.poprf_blind(suite, input, b"b2")
       let (ev2, pf2) = @lib.poprf_blind_evaluate(
@@ -174,7 +176,7 @@ fn stage3_batch_dleq() -> Unit {
     "======================================================================",
   )
   println(
-    " [3/5] VOPRF & POPRF 4-Element Batched DLEQ Zero-Knowledge Proofs     ",
+    " [3/7] VOPRF & POPRF 4-Element Batched DLEQ Zero-Knowledge Proofs     ",
   )
   println(
     "======================================================================",
@@ -184,7 +186,6 @@ fn stage3_batch_dleq() -> Unit {
   for suite in [@voprf.Ristretto255Sha512, @voprf.P256Sha256] {
     let name = suite_label(suite)
     let _ = try {
-      // VOPRF Batch-4
       let kp_v = @lib.derive_key_pair(suite, seed, b"batch-v")
       let v_states : Array[@voprf.BlindState] = []
       let v_blinded : Array[Bytes] = []
@@ -215,7 +216,6 @@ fn stage3_batch_dleq() -> Unit {
         v_ok = v_ok &&
           v_outs[i] == @lib.voprf_full_evaluate(suite, kp_v.sk, inputs[i])
       }
-      // POPRF Batch-4
       let kp_p = @lib.derive_key_pair_for_mode(
         suite,
         @voprf.Poprf,
@@ -279,7 +279,7 @@ fn stage4_privacy_pass() -> Unit {
     "======================================================================",
   )
   println(
-    " [4/5] RFC 9578 Privacy Pass: AI API Anonymous Quota & Anti-DoubleSpend",
+    " [4/7] RFC 9578 Privacy Pass: AI API Anonymous Quota & Anti-DoubleSpend",
   )
   println(
     "======================================================================",
@@ -346,13 +346,237 @@ fn stage4_privacy_pass() -> Unit {
 }
 
 ///|
-fn stage5_adversarial_drill() -> Unit {
+fn run_opaque_suite_demo(label : String, config : @opaque.Config) -> Unit {
+  let suite = config.suite()
+  let setup = @opaque.ServerSetup::from_seed(suite, Bytes::make(32, b'\x31')).unwrap()
+  let cred_id = b"alice@example.com"
+  let server_id = Some(b"auth.moonvoprf.dev")
+  let client_id = Some(cred_id)
+  let pw = b"CorrectHorseBatteryStaple!"
+
+  // Registration (uses shared @voprf Base OPRF)
+  let (reg_st, reg_req) = @opaque.create_registration_request_with_random(
+    config,
+    pw,
+    Bytes::make(32, b'\x32'),
+  ).unwrap()
+  let reg_resp = @opaque.create_registration_response(
+    config, setup, reg_req, cred_id,
+  ).unwrap()
+  let (record, reg_export) = @opaque.finalize_registration_request(
+    config,
+    reg_st,
+    reg_resp,
+    client_id,
+    server_id,
+    Bytes::make(32, b'\x33'),
+  ).unwrap()
+
+  // 3-message OPAQUE-3DH Login (KE1 -> KE2 -> KE3 -> ServerFinish)
+  let (c_st, ke1) = @opaque.generate_ke1_with_random(
+    config,
+    pw,
+    Bytes::make(32, b'\x34'),
+  ).unwrap()
+  let (s_st, ke2) = @opaque.generate_ke2(
+    config,
+    setup,
+    server_id,
+    client_id,
+    record,
+    cred_id,
+    ke1,
+    Bytes::make(32, b'\x35'),
+    Bytes::make(32, b'\x36'),
+    Bytes::make(32, b'\x37'),
+  ).unwrap()
+  let login = @opaque.generate_ke3(config, c_st, client_id, server_id, ke2).unwrap()
+  let server_sk = @opaque.server_finish(s_st, login.ke3()).unwrap()
+  let login_ok = login.session_key() == server_sk &&
+    login.export_key() == reg_export
+
+  // Anti-enumeration Fake KE2 wire length match
+  let (g_st, g_ke1) = @opaque.generate_ke1_with_random(
+    config,
+    b"guess",
+    Bytes::make(32, b'\x38'),
+  ).unwrap()
+  let (_, fake_ke2) = @opaque.generate_ke2_for_unknown_user(
+    config,
+    setup,
+    server_id,
+    Some(b"ghost@example.com"),
+    b"ghost@example.com",
+    g_ke1,
+    Bytes::make(32, b'\x39'),
+  ).unwrap()
+  let fake_ok = fake_ke2.to_bytes().length() == ke2.to_bytes().length() &&
+    @opaque.generate_ke3(
+      config,
+      g_st,
+      Some(b"ghost@example.com"),
+      server_id,
+      fake_ke2,
+    ) ==
+    Err(@opaque.OpaqueError::InvalidEnvelopeTag)
+  println(
+    "  " +
+    label +
+    " | Reg+3DH(KE2=" +
+    ke2.to_bytes().length().to_string() +
+    "B)=" +
+    (if login_ok { "PASS" } else { "FAIL" }) +
+    " | FakeKE2=" +
+    (if fake_ok { "PASS" } else { "FAIL" }),
+  )
+}
+
+///|
+fn stage5_opaque_3dh() -> Unit {
   println("")
   println(
     "======================================================================",
   )
   println(
-    " [5/5] Live Security Adversarial Drill (DLEQ / Non-Canonical / POPRF) ",
+    " [5/7] RFC 9807 OPAQUE-3DH aPAKE (Shared voprf + Argon2id/scrypt)     ",
+  )
+  println(
+    "======================================================================",
+  )
+  run_opaque_suite_demo(
+    "Ristretto255+Argon2id",
+    @opaque.Config::new(
+      @opaque.CipherSuite::Ristretto255Sha512,
+      b"moonvoprf-demo",
+      @opaque.Ksf::Argon2id(1, 64, 1),
+    ),
+  )
+  run_opaque_suite_demo(
+    "Curve25519(X25519)   ",
+    @opaque.Config::ristretto255_curve25519_sha512(context=b"moonvoprf-demo"),
+  )
+  run_opaque_suite_demo(
+    "P256-SHA256+scrypt   ",
+    @opaque.Config::new(
+      @opaque.CipherSuite::P256Sha256,
+      b"moonvoprf-demo",
+      @opaque.Ksf::Scrypt(256, 4, 1),
+    ),
+  )
+}
+
+///|
+fn[S, E] run_frost_suite_demo(
+  label : String,
+  ops : @frost.SuiteOps[S, E],
+  seed_tag : String,
+) -> Unit {
+  // 2-of-3 Decentralized Pedersen DKG
+  let r1_secs : Array[@frost.DkgRound1Secret[S]] = []
+  let r1_pkgs : Array[@frost.DkgRound1Package[S, E]] = []
+  for id = 1; id <= 3; id = id + 1 {
+    let drbg = @frost.drbg_from_seed(@kdf.ascii_bytes("\{seed_tag}-dkg-\{id}"))
+    let (sec, pkg) = @frost.dkg_part1(ops, id, 3, 2, drbg).unwrap()
+    r1_secs.push(sec)
+    r1_pkgs.push(pkg)
+  }
+  let r2_secs : Array[@frost.DkgRound2Secret[S, E]] = []
+  let inboxes : Array[Array[@frost.DkgRound2Package[S]]] = [[], [], []]
+  for i = 0; i < 3; i = i + 1 {
+    let (sec, out) = @frost.dkg_part2(ops, r1_secs[i], r1_pkgs).unwrap()
+    r2_secs.push(sec)
+    for j = 0; j < out.length(); j = j + 1 {
+      inboxes[out[j].receiver - 1].push(out[j])
+    }
+  }
+  let kps : Array[@frost.KeyPackage[S, E]] = []
+  let mut pub_opt : @frost.PublicKeyPackage[E]? = None
+  for i = 0; i < 3; i = i + 1 {
+    let (kp, pub_pkg) = @frost.dkg_part3(ops, r2_secs[i], r1_pkgs, inboxes[i]).unwrap()
+    kps.push(kp)
+    pub_opt = Some(pub_pkg)
+  }
+  let pub_pkg = pub_opt.unwrap()
+
+  // 2-of-3 Threshold Signing (signers #1 and #3)
+  let sign_drbg = @frost.drbg_from_seed(@kdf.ascii_bytes("\{seed_tag}-sign"))
+  let msg = b"RFC 9591 FROST over shared moonvoprf groups"
+  let (n1, c1) = @frost.commit(ops, kps[0].signing_share, sign_drbg).unwrap()
+  let (n3, c3) = @frost.commit(ops, kps[2].signing_share, sign_drbg).unwrap()
+  let comms : Array[@frost.CommitmentEntry[E]] = [
+    @frost.CommitmentEntry::new(1, c1),
+    @frost.CommitmentEntry::new(3, c3),
+  ]
+  let s1 = @frost.sign(ops, kps[0], n1, msg, comms).unwrap()
+  let s3 = @frost.sign(ops, kps[2], n3, msg, comms).unwrap()
+  let sig = @frost.aggregate(ops, comms, msg, pub_pkg, [s1, s3]).unwrap()
+  let sig_bytes = @frost.serialize_signature(ops, sig).unwrap()
+  let sig_dec = @frost.deserialize_signature(ops, sig_bytes).unwrap()
+  let ver_ok = @frost.prime_order_verify(
+      ops,
+      msg,
+      sig_dec,
+      pub_pkg.verifying_key,
+    ) ==
+    Ok(true)
+
+  // Identifiable Abort: corrupt signer #3's share -> pinpoint cheater [3]
+  let bad_s3 : @frost.SignatureShare[S] = {
+    identifier: 3,
+    share: (ops.scalar_add)(s3.share, (ops.scalar_one)()),
+  }
+  let abort_ok = match
+    @frost.aggregate(ops, comms, msg, pub_pkg, [s1, bad_s3]) {
+    Err(@frost.FrostError::CheaterDetected(ids)) =>
+      ids.length() == 1 && ids[0] == 3
+    _ => false
+  }
+  let reuse_blocked = match @frost.sign(ops, kps[0], n1, msg, comms) {
+    Err(@frost.FrostError::NonceAlreadyUsed) => true
+    _ => false
+  }
+  println(
+    "  " +
+    label +
+    " | DKG+2-of-3(" +
+    sig_bytes.length().to_string() +
+    "B)=" +
+    (if ver_ok { "PASS" } else { "FAIL" }) +
+    " | Cheater=[3]:" +
+    (if abort_ok { "CAUGHT" } else { "FAIL" }) +
+    " | NonceReuse:" +
+    (if reuse_blocked { "BLOCKED" } else { "FAIL" }),
+  )
+}
+
+///|
+fn stage6_frost_threshold() -> Unit {
+  println("")
+  println(
+    "======================================================================",
+  )
+  println(
+    " [6/7] RFC 9591 FROST 2-of-3 Pedersen DKG & Threshold Signatures      ",
+  )
+  println(
+    "======================================================================",
+  )
+  run_frost_suite_demo(
+    "FROST-RISTRETTO255",
+    @frost.ristretto255_sha512(),
+    "cli-r255",
+  )
+  run_frost_suite_demo("FROST-P256-SHA256 ", @frost.p256_sha256(), "cli-p256")
+}
+
+///|
+fn stage7_adversarial_drill() -> Unit {
+  println("")
+  println(
+    "======================================================================",
+  )
+  println(
+    " [7/7] Live Security Adversarial Drill (VOPRF / OPAQUE / FROST)       ",
   )
   println(
     "======================================================================",
@@ -360,7 +584,7 @@ fn stage5_adversarial_drill() -> Unit {
   let _ = try {
     let suite = @voprf.Ristretto255Sha512
     let kp = @lib.derive_key_pair(suite, Bytes::make(32, b'\x91'), b"adv")
-    // Drill 1: Forged DLEQ proof
+    // Drill A: Forged DLEQ proof
     let st = @lib.voprf_blind(suite, b"msg", b"s1")
     let (ev, pf) = @lib.voprf_blind_evaluate(
       suite,
@@ -378,10 +602,10 @@ fn stage5_adversarial_drill() -> Unit {
       _ => false
     }
     println(
-      "  Drill A (Forged DLEQ Proof Bit-Flip) : " +
+      "  Drill A (VOPRF Forged DLEQ Bit-Flip) : " +
       (if d1 { "[BLOCKED - InvalidProof]" } else { "[FAIL]" }),
     )
-    // Drill 2: Non-canonical Ristretto255 element
+    // Drill B: Non-canonical Ristretto255 element
     let bad_r255 = from_hex(
       "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
     )
@@ -396,7 +620,7 @@ fn stage5_adversarial_drill() -> Unit {
       "  Drill B (Non-Canonical Ristretto255) : " +
       (if d2 { "[BLOCKED - InvalidElement]" } else { "[FAIL]" }),
     )
-    // Drill 3: POPRF public info substitution attack
+    // Drill C: POPRF public info substitution attack
     let st_p = @lib.poprf_blind(suite, b"cred", b"s2")
     let (ev_p, pf_p) = @lib.poprf_blind_evaluate(
       suite,
@@ -427,13 +651,20 @@ fn stage5_adversarial_drill() -> Unit {
 ///|
 fn main {
   println(
-    "MoonVOPRF v0.1.0 — Pure MoonBit RFC 9497 / RFC 9380 / RFC 9496 / RFC 9578 Stack",
+    "MoonVOPRF v0.1.0 — Unified Pure MoonBit IETF Privacy Auth & Threshold Crypto Stack",
+  )
+  println(
+    "  RFC 9497 VOPRF + RFC 9578 Privacy Pass + RFC 9807 OPAQUE-3DH + RFC 9591 FROST",
   )
   stage1_primitives()
   stage2_three_modes()
   stage3_batch_dleq()
   stage4_privacy_pass()
-  stage5_adversarial_drill()
+  stage5_opaque_3dh()
+  stage6_frost_threshold()
+  stage7_adversarial_drill()
   println("")
-  println("All MoonVOPRF live verification stages completed successfully.")
+  println(
+    "All 7 unified MoonVOPRF/OPAQUE/FROST live verification stages completed successfully.",
+  )
 }

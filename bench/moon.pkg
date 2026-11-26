@@ -1,7 +1,11 @@
 import {
+  "CoolrfulDARkness/moonvoprf/crypto/kdf",
   "CoolrfulDARkness/moonvoprf/crypto/p256",
   "CoolrfulDARkness/moonvoprf/crypto/ristretto255",
   "CoolrfulDARkness/moonvoprf/crypto/sha2",
+  "CoolrfulDARkness/moonvoprf/crypto/x25519",
+  "CoolrfulDARkness/moonvoprf/frost",
+  "CoolrfulDARkness/moonvoprf/opaque",
   "CoolrfulDARkness/moonvoprf/voprf",
   "moonbitlang/core/bench",
 } for "wbtest"

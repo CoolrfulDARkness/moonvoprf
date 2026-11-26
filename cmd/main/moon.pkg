@@ -1,9 +1,13 @@
 import {
   "CoolrfulDARkness/moonvoprf" @lib,
-  "CoolrfulDARkness/moonvoprf/crypto/sha2",
+  "CoolrfulDARkness/moonvoprf/crypto/kdf",
   "CoolrfulDARkness/moonvoprf/crypto/ristretto255" @r255,
-  "CoolrfulDARkness/moonvoprf/voprf",
+  "CoolrfulDARkness/moonvoprf/crypto/sha2",
+  "CoolrfulDARkness/moonvoprf/crypto/x25519",
+  "CoolrfulDARkness/moonvoprf/frost",
+  "CoolrfulDARkness/moonvoprf/opaque",
   "CoolrfulDARkness/moonvoprf/privacypass" @pp,
+  "CoolrfulDARkness/moonvoprf/voprf",
 }
 
 pkgtype(kind: "executable")

@@ -1,123 +1,85 @@
 # moonvoprf
 
-**纯 MoonBit、零 C/FFI 依赖、恒定时间防侧信道的 IETF RFC 9497（OPRF / VOPRF / POPRF）+ RFC 9380（Hash-to-Curve）+ RFC 9496（Ristretto255）+ RFC 9578 Privacy Pass 匿名凭证协议栈**
+**纯 MoonBit、零 C/FFI 依赖、恒定时间防侧信道的 IETF 现代隐私认证与门限密码协议栈（RFC 9497 VOPRF + RFC 9578 Privacy Pass + RFC 9807 OPAQUE-3DH + RFC 9591 FROST）**
 
-> MoonBit 生态首个完整覆盖 **Ristretto255（RFC 9496）+ NIST P-256 & Simplified SWU（RFC 9380）+ Base OPRF / VOPRF / POPRF 全模式与批量 DLEQ 零知识证明（RFC 9497）+ Privacy Pass 匿名配额令牌（RFC 9578 Type `0x0001`）** 的纯 MoonBit 密码协议库。一套核心代码原生运行于 **WebAssembly (Wasm) / JavaScript (JS) / Native** 三端，直接服务于 Privacy Pass、匿名防刷限流、**AI API 隐私配额凭证**与 OPAQUE 口令认证。
+> 在单一**零重复底层密码底座**之上完整构建 **RFC 9497（OPRF / VOPRF / POPRF）+ RFC 9578（Privacy Pass 匿名配额）+ RFC 9807（OPAQUE-3DH 增强口令认证密钥交换）+ RFC 9591（FROST 门限 Schnorr 签名 + Pedersen DKG + Feldman VSS）** 四大 IETF 现代隐私与门限密码标准。全仓 0 份重复 SHA-2、0 份重复 Ristretto255、0 份重复 P-256、0 份重复 OPRF 实现，一套纯 MoonBit 代码零修改运行于 **WebAssembly (Wasm) / JavaScript (JS / ESM) / Native (MSVC / Clang)** 三端。
 
 ---
 
-## 核心特性
+## 核心协议栈与零重复共享架构
 
-- **零外部依赖、零 FFI、零 `unsafe`**：所有素域算术、曲线群、哈希映射与零知识证明 100% 纯 MoonBit 实现。
-- **双标准素数阶密码群 + RFC 9380 Hash-to-Curve**：
-  - `crypto/ct`：恒定时间比较、选择与零化原语。
-  - `crypto/sha2`：FIPS 180-4 SHA-256 / SHA-512 + **RFC 9380 §5.3.1 / §5.3.3 `expand_message_xmd`**（含超长 DST 自动压缩）。
-  - `crypto/ristretto255`：**RFC 9496 Ristretto255** 完整实现——$\mathbb{F}_{2^{255}-19}$ 恒定时间约简、4-bit 固定窗口恒定时间标量乘、严格规范 32B 编解码与 Elligator-2 `from_uniform_bytes`。
-  - `crypto/p256`：**NIST P-256 (`secp256r1`)** CIOS Montgomery 恒定时间算术、完备无分支 Jacobian 点加、严格 33B SEC1 压缩编解码，以及完整 **RFC 9380 `P256_XMD:SHA-256_SSWU_RO_` Simplified SWU (`Z = -10`)**。
-- **完整 RFC 9497 三模式 + 批量 DLEQ 零知识证明（`voprf`）**：
-  - 支持 **`ristretto255-SHA512`** 与 **`P256-SHA256`** 两大标准套件；
-  - 覆盖 **Base OPRF (`Mode::Oprf`, 0x00)**、**VOPRF (`Mode::Voprf`, 0x01)**、**POPRF (`Mode::Poprf`, 0x02)** 全部 3 种模式；
-  - 支持单条与批量（Batch）`ComputeComposites` / `GenerateProof` / 恒定时间 `VerifyProof`，**逐字节 100% 通过官方 IETF `allVectors.json` 全部 16 组测试向量**！
-- **AI API 匿名配额 / Privacy Pass 应用层（`privacypass`）**：
-  - 完整实现 RFC 9578 Type `0x0001` 盲签发与匿名核销（`TokenChallenge` / `TokenRequest` / `TokenResponse` / `Token` / `Issuer` / `Client` / `NonceRegistry`）；
-  - 核销路径严格“先恒定时间验 `authenticator`、后登记 `nonce`”，既彻底阻断双花重放，又防止伪造令牌烧毁正常用户的 Nonce。
+- **单一共享密码底座（`crypto/*`，彻底消除 32 个文件 / 9,613 行重复原语）**：
+  - `crypto/ct`：无分支恒定时间比较、条件选择与防死代码消除内存清零（`zeroize` / `zeroize_u32` / `zeroize_u64`）。
+  - `crypto/sha2`：FIPS 180-4 SHA-256 / SHA-512 + **RFC 9380 `expand_message_xmd`**（含 >255B 超长 DST 自动折叠）。
+  - `crypto/kdf`：直接复用 `crypto/sha2` 的流式 `clone()` 构建 **RFC 2104 HMAC-SHA256/512**、**RFC 5869 HKDF-SHA256/512**、**RFC 8018 PBKDF2**、**RFC 7693 BLAKE2b**、**RFC 9106 Argon2id**、**RFC 7914 scrypt** 与带 DJB 快速密钥擦除棘轮的 **ChaCha20 DRBG**。
+  - `crypto/ristretto255`：**RFC 9496 Ristretto255** 恒定时间 4-bit 固定窗口标量乘、严格规范 32B 编解码与 Elligator-2 `from_uniform_bytes`。
+  - `crypto/p256`：**NIST P-256 (`secp256r1`)** CIOS Montgomery 恒定时间算术、完备无分支 Jacobian 点加、严格 33B SEC1 压缩编解码与 **RFC 9380 Simplified SWU (`Z = -10`)**。
+  - `crypto/x25519`：**RFC 7748 X25519** 恒定时间 Montgomery Ladder 与全 12 类小阶点拒收（`x25519_checked`）。
+- **RFC 9497 OPRF / VOPRF / POPRF + 批量 DLEQ 零知识证明（`voprf`）**：
+  - 支持 `ristretto255-SHA512` 与 `P256-SHA256` 双套件 × 全部 3 种模式（`Mode::Oprf` / `Mode::Voprf` / `Mode::Poprf`）；
+  - 逐字节 100% 通过官方 IETF `allVectors.json` **16/16 官方向量** + 22+ 项安全对抗测试。
+- **RFC 9578 Privacy Pass AI API 匿名配额令牌（`privacypass`）**：
+  - Type `0x0001` 盲签发与匿名核销（`Issuer` / `Client` / `NonceRegistry`），防双花重放且防止伪造令牌污染正常 Nonce。
+- **RFC 9807 OPAQUE-3DH 增强口令认证（`opaque` + `opaque/js_api` + `examples/web-demo`）**：
+  - **直接复用 `voprf` 包执行 RFC 9497 Base OPRF（Mode `0x00`）**，支持 `OPAQUE-Ristretto255-SHA512`、`OPAQUE-Ristretto255-Curve25519-SHA512`（X25519 AKE）与 `OPAQUE-P256-SHA256` 全部 3 套密码套件，内置 Argon2id / scrypt / PBKDF2 KSF 与抗用户枚举 Fake `KE2`；
+  - 逐字节 100% 通过 **RFC 9807 Appendix C 全部 9 组官方向量** + **27 项对抗安全测试**，并附带浏览器交互式 Web Demo（`opaque/js_api` 编译为 JS ESM，Node.js 冒烟 16/16 全绿）。
+- **RFC 9591 FROST 门限 Schnorr 签名 + Pedersen DKG + Feldman VSS（`frost`）**：
+  - 基于泛型 `SuiteOps[S, E]` **直接实例化于共享 `crypto/ristretto255` 与 `crypto/p256`**，提供可信分发者（Trusted Dealer）、去中心化 3 轮 Pedersen DKG（带 Schnorr PoK 与跨轮 Transcript 绑定）、一次性 Nonce 强制清零消费与 **Identifiable Abort 作弊者精准归因**；
+  - 逐字节 100% 通过 **RFC 9591 Appendix E.3 & E.4 全部官方向量** + **26 项安全对抗测试**。
 
 ---
 
 ## 快速体验（一键运行）
 
-### 1. 运行 5 阶段端到端 CLI 演示
+### 1. 运行 7 阶段端到端统一 CLI 演示
 ```bash
-moon run cmd/main
+moon run --target wasm cmd/main
 ```
-演示依次执行：
-1. RFC 9380 XMD + Ristretto255 (RFC 9496) + P-256 Simplified SWU 官方向量自检；
-2. RFC 9497 全部 3 种模式（Base OPRF / VOPRF / POPRF）× 双套件实测与 `Finalize == FullEvaluate` 校验；
-3. VOPRF & POPRF 4 元素批量 DLEQ 零知识证明生成与验证；
-4. AI API 匿名配额 Privacy Pass（RFC 9578）全流程：批量盲签 3 枚令牌 → 校验 DLEQ → 匿名核销 → 二次双花重放被 `NonceRegistry` 实时阻断；
-5. 安全对抗演练：伪造 DLEQ 证明、非规范 Ristretto255 点、POPRF 替换公开 `info` 实时拦截。
 
-### 2. 运行全量三端测试（0 警告）
+### 2. 运行全量三端零警告回归测试（171/171 PASS）
 ```bash
+moon info && moon fmt --check && moon check -d
 moon test --target wasm -d
 moon test --target js -d
 moon test --target native -d   # Windows 下需先加载 VS MSVC vcvars64.bat
 ```
 
-### 3. 运行 OpenSSL 3.5.6 ⇄ MoonVOPRF 实时双向跨语言对拍
+### 3. 运行 OpenSSL 3.5.6 ⇄ MoonVOPRF 实时双向跨语言对拍（7/7 PASS）
 ```bash
 python harness/interop_openssl.py
 ```
-使用本地真实 **OpenSSL 3.5.6** 与 Python `hashlib` 完成 **7/7 双向字节级验证**：交叉校验 SHA-256、SHA-512、RFC 9380 `expand_message_xmd`、NIST P-256 33B SEC1 压缩公钥推导（`openssl ec -pubout -conv_form compressed`）及 ECDH 标量乘（`openssl pkeyutl -derive`），并在 Wasm & JS 双端实测通过。
 
-### 4. 代码调用示例（VOPRF 可验证盲求值）
-```moonbit nocheck
-let suite = @voprf.CipherSuite::Ristretto255Sha512
-let kp = @moonvoprf.derive_key_pair_for_mode(
-  suite,
-  @voprf.Mode::Voprf,
-  b"0123456789abcdef0123456789abcdef",
-  b"ai-api-quota-issuer",
-)
-let st = @moonvoprf.voprf_blind(suite, b"user-secret-token-input", b"client-blind-seed")
-let (evals, proof) = @moonvoprf.voprf_blind_evaluate(
-  suite,
-  kp.sk,
-  kp.pk,
-  [st.blinded_element],
-  b"server-proof-seed",
-)
-let out = @moonvoprf.voprf_finalize(st, kp.pk, evals[0], proof)
-let expected = @moonvoprf.voprf_full_evaluate(suite, kp.sk, b"user-secret-token-input")
-assert_eq(out, expected)
+### 4. 构建并运行 OPAQUE JS ESM 浏览器演示与 Node.js 冒烟（16/16 PASS）
+```bash
+moon build opaque/js_api --target js --release
+node examples/web-demo/smoke.mjs
 ```
 
----
+### 5. 代码调用示例（统一协议栈）
+```moonbit nocheck
+// 1. RFC 9497 VOPRF 可验证盲求值
+let suite = @voprf.CipherSuite::Ristretto255Sha512
+let kp = @moonvoprf.derive_key_pair_for_mode(suite, @voprf.Mode::Voprf, seed32, b"issuer")
+let st = @moonvoprf.voprf_blind(suite, b"secret-token", b"blind-seed")
+let (evals, proof) = @moonvoprf.voprf_blind_evaluate(suite, kp.sk, kp.pk, [st.blinded_element], b"r")
+let out = @moonvoprf.voprf_finalize(st, kp.pk, evals[0], proof)
 
-## 三端实测性能基准（`moon bench`）
+// 2. RFC 9807 OPAQUE-3DH（底层直接委托给同一份 voprf Base OPRF）
+let cfg = @opaque.Config::recommended_ristretto255_argon2id(context=b"app-v1")
+let setup = @opaque.ServerSetup::from_seed(cfg.suite(), seed32).unwrap()
 
-以下为本机（Windows AMD64，MoonBit `v0.10.22`，MSVC `14.44`）14 项基准实测结果（可通过 `moon bench bench` 复现）：
-
-| # | 基准项 | Wasm (`mean ± σ`) | JS (`mean ± σ`) | Native MSVC (`mean ± σ`) |
-| :---: | :--- | ---: | ---: | ---: |
-| 1 | SHA-256 (1KB) | 8.86 µs (~115.6 MB/s) | 11.13 µs (~92.0 MB/s) | **6.40 µs (~160.0 MB/s)** |
-| 2 | SHA-512 (1KB) | 6.78 µs (~151.0 MB/s) | 333.04 µs ± 9.16 µs | **4.93 µs (~207.7 MB/s)** |
-| 3 | RFC 9380 XMD SHA-256 (96B) | 6.97 µs ± 198 ns | 9.81 µs ± 412 ns | **5.04 µs ± 141 ns** |
-| 4 | Ristretto255 `hash_to_group` | **191.14 µs ± 1.30 µs** | 2.82 ms ± 148 µs | 209.42 µs ± 3.98 µs |
-| 5 | Ristretto255 `mul` | **1.83 ms ± 18.20 µs** | 16.36 ms ± 887 µs | 1.89 ms ± 53.18 µs |
-| 6 | P-256 Simplified SWU `hash_to_curve` | 1.15 ms ± 6.60 µs | 38.53 ms ± 12.27 ms | **1.11 ms ± 42.43 µs** |
-| 7 | P-256 `mul` | 2.55 ms ± 32.54 µs | 50.86 ms ± 3.52 ms | **2.45 ms ± 72.95 µs** |
-| 8 | Ristretto255 Base OPRF 单次全流程 | **6.11 ms ± 32.69 µs** | 65.37 ms ± 5.97 ms | 6.44 ms ± 65.62 µs |
-| 9 | Ristretto255 VOPRF 单次全流程 | **27.56 ms ± 147 µs** | 234.82 ms ± 5.73 ms | 27.59 ms ± 1.19 ms |
-| 10 | Ristretto255 POPRF 单次全流程 | 31.46 ms ± 671 µs | 278.74 ms ± 41.48 ms | **30.10 ms ± 918 µs** |
-| 11 | P-256 Base OPRF 单次全流程 | 10.02 ms ± 209 µs | 118.68 ms ± 4.67 ms | **8.83 ms ± 356 µs** |
-| 12 | P-256 VOPRF 单次全流程 | 52.46 ms ± 2.52 ms | 1.31 s (min 439 ms) | **36.12 ms ± 1.65 ms** |
-| 13 | P-256 POPRF 单次全流程 | 97.27 ms (min 57.9 ms) | 1.43 s (min 425 ms) | **39.53 ms ± 681 µs** |
-| 14 | Ristretto255 VOPRF Batch-4 求值+证明验证 | 105.11 ms (min 79.0 ms) | 1.32 s (min 393 ms) | **52.71 ms (~13.2 ms/token)** |
+// 3. RFC 9591 FROST 2-of-3 门限签名（直接运行在共享 crypto/ristretto255 与 crypto/p256 之上）
+let ops = @frost.ristretto255_sha512()
+let drbg = @frost.drbg_from_seed(b"dkg-seed")
+let (r1_sec, r1_pkg) = @frost.dkg_part1(ops, 1, 3, 2, drbg).unwrap()
+```
 
 ---
 
 ## 仓库架构与文档导航
 
-```text
-moonvoprf/
-├── crypto/
-│   ├── ct/             # 恒定时间防侧信道原语
-│   ├── sha2/           # FIPS 180-4 SHA-256 / SHA-512 + RFC 9380 expand_message_xmd
-│   ├── ristretto255/   # RFC 9496 Ristretto255 素数阶群 + Elligator-2 hash_to_group
-│   └── p256/           # NIST P-256 + RFC 9380 Simplified SWU P256_XMD:SHA-256_SSWU_RO_
-├── voprf/              # RFC 9497 Base OPRF / VOPRF / POPRF + 批量 DLEQ + 16 组官方向量 + 22 项对抗测试
-├── privacypass/        # RFC 9578 Type 0x0001 Privacy Pass / AI API 匿名配额令牌（含防双花注册表）
-├── cmd/main/           # 5 阶段一键可运行实景演示 CLI
-├── bench/              # 14 项三端性能基准套件 (moon bench)
-├── harness/            # OpenSSL 3.5.6 ⇄ MoonVOPRF 双向实时跨语言对拍 Harness
-└── docs/
-    ├── ARCHITECTURE.md      # 分层架构、RFC 9497/9380/9496/9578 逐条款覆盖矩阵与范围边界
-    └── VERIFICATION_LOG.md  # 五层验证闭环与研发期真实核验/防错实录
-```
-
-- 详细架构设计、RFC 逐条款覆盖矩阵与非目标边界说明：见 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)。
-- 五层验证闭环、IETF 16 组官方向量与 OpenSSL 3.5.6 双向互验日志：见 [`docs/VERIFICATION_LOG.md`](docs/VERIFICATION_LOG.md)。
+- 详细分层架构、零重复去重审计与 RFC 9497/9578/9807/9591 逐条款覆盖矩阵：见 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)。
+- 171/171 三端零警告实测结果、OpenSSL 3.5.6 对拍与 JS ESM 冒烟日志：见 [`docs/VERIFICATION_LOG.md`](docs/VERIFICATION_LOG.md)。
 
 ---
 

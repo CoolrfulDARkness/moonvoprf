@@ -1,0 +1,64 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "CoolrfulDARkness/moonvoprf/crypto/kdf"
+
+// Values
+pub fn argon2id(Bytes, Bytes, Int32, Int32, Int32, Int32) -> Bytes
+
+pub fn argon2id_checked(Bytes, Bytes, Int32, Int32, Int32, Int32) -> Bytes?
+
+pub fn argon2id_full(Bytes, Bytes, Bytes, Bytes, Int32, Int32, Int32, Int32) -> Bytes
+
+pub fn argon2id_full_checked(Bytes, Bytes, Bytes, Bytes, Int32, Int32, Int32, Int32) -> Bytes?
+
+pub fn ascii_bytes(String) -> Bytes
+
+pub fn blake2b(Bytes, Int32) -> Bytes
+
+pub fn concat_bytes(Array[Bytes]) -> Bytes
+
+pub fn ct_equal(Bytes, Bytes) -> Bool
+
+pub fn hex_decode(String) -> Bytes?
+
+pub fn hex_encode(Bytes) -> String
+
+pub fn hex_to_bytes(String) -> Result[Bytes, String]
+
+pub fn hkdf_expand_sha256(Bytes, Bytes, Int32) -> Bytes
+
+pub fn hkdf_expand_sha512(Bytes, Bytes, Int32) -> Bytes
+
+pub fn hkdf_extract_sha256(Bytes, Bytes) -> Bytes
+
+pub fn hkdf_extract_sha512(Bytes, Bytes) -> Bytes
+
+pub fn hmac_sha256(Bytes, Bytes) -> Bytes
+
+pub fn hmac_sha512(Bytes, Bytes) -> Bytes
+
+pub fn i2osp(Int32, Int32) -> Bytes
+
+pub fn pbkdf2_hmac_sha256(Bytes, Bytes, Int32, Int32) -> Bytes
+
+pub fn pbkdf2_hmac_sha512(Bytes, Bytes, Int32, Int32) -> Bytes
+
+pub fn scrypt(Bytes, Bytes, Int32, Int32, Int32, Int32) -> Bytes
+
+pub fn scrypt_checked(Bytes, Bytes, Int32, Int32, Int32, Int32) -> Bytes?
+
+pub fn xor_bytes(Bytes, Bytes) -> Bytes
+
+// Errors
+
+// Types and methods
+pub struct Drbg {
+  // private fields
+}
+pub fn Drbg::from_seed(Bytes) -> Self
+pub fn Drbg::next_bytes(Self, Int32) -> Bytes
+pub fn Drbg::reseed(Self, Bytes) -> Unit
+pub fn Drbg::zeroize(Self) -> Unit
+
+// Type aliases
+
+// Traits

@@ -71,9 +71,57 @@ pub fn ct_select_byte(cond : UInt32, a : Byte, b : Byte) -> Byte {
 }
 
 ///|
+/// Internal sink preventing dead-store elimination of zeroization loops.
+let zeroize_sink : FixedArray[UInt64] = FixedArray::make(1, 0UL)
+
+///|
+/// Constant-time equality over two `FixedArray[Byte]` buffers.
+pub fn ct_eq_fixed_bytes(a : FixedArray[Byte], b : FixedArray[Byte]) -> Bool {
+  if a.length() != b.length() {
+    return false
+  }
+  let mut diff : UInt32 = 0U
+  for i = 0; i < a.length(); i = i + 1 {
+    diff = diff | (a[i].to_uint() ^ b[i].to_uint())
+  }
+  diff == 0U
+}
+
+///|
 /// Overwrites a mutable byte array with zeros.
 pub fn zeroize(buf : FixedArray[Byte]) -> Unit {
   for i = 0; i < buf.length(); i = i + 1 {
     buf[i] = b'\x00'
   }
+  let mut acc = 0UL
+  for i = 0; i < buf.length(); i = i + 1 {
+    acc = acc | buf[i].to_uint64()
+  }
+  zeroize_sink[0] = zeroize_sink[0] ^ acc
+}
+
+///|
+/// Overwrites a mutable `FixedArray[UInt32]` with `0U`.
+pub fn zeroize_u32(buf : FixedArray[UInt32]) -> Unit {
+  for i = 0; i < buf.length(); i = i + 1 {
+    buf[i] = 0U
+  }
+  let mut acc = 0UL
+  for i = 0; i < buf.length(); i = i + 1 {
+    acc = acc | buf[i].to_uint64()
+  }
+  zeroize_sink[0] = zeroize_sink[0] ^ acc
+}
+
+///|
+/// Overwrites a mutable `FixedArray[UInt64]` with `0UL`.
+pub fn zeroize_u64(buf : FixedArray[UInt64]) -> Unit {
+  for i = 0; i < buf.length(); i = i + 1 {
+    buf[i] = 0UL
+  }
+  let mut acc = 0UL
+  for i = 0; i < buf.length(); i = i + 1 {
+    acc = acc | buf[i]
+  }
+  zeroize_sink[0] = zeroize_sink[0] ^ acc
 }

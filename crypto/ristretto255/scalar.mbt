@@ -106,6 +106,21 @@ pub fn Scalar::one() -> Scalar {
 }
 
 ///|
+/// Constructs a canonical scalar from a 32-bit unsigned integer `n` (`n < 2^32 < l`).
+pub fn Scalar::from_u32(n : UInt32) -> Scalar {
+  { limbs: [n, 0U, 0U, 0U, 0U, 0U, 0U, 0U], }
+}
+
+///|
+/// Constant-time comparison of canonical scalars as integers in `[0, l - 1]`.
+/// Returns `-1` if `self < other`, `0` if `self == other`, `1` if `self > other`.
+pub fn Scalar::compare(self : Scalar, other : Scalar) -> Int32 {
+  let (_, lt) = raw_sub8(self.limbs, other.limbs)
+  let (_, gt) = raw_sub8(other.limbs, self.limbs)
+  gt.reinterpret_as_int() - lt.reinterpret_as_int()
+}
+
+///|
 /// Returns `true` iff `self == 0` (constant-time).
 pub fn Scalar::is_zero(self : Scalar) -> Bool {
   sc_is_zero_ct(self) == 1U

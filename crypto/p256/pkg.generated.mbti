@@ -41,8 +41,10 @@ pub struct Scalar {
   // private fields
 }
 pub fn Scalar::add(Self, Self) -> Self
+pub fn Scalar::compare(Self, Self) -> Int32
 pub fn Scalar::from_bytes_canonical(Bytes) -> Self raise P256Error
 pub fn Scalar::from_bytes_mod_order_wide(Bytes) -> Self raise P256Error
+pub fn Scalar::from_u32(UInt32) -> Self
 pub fn Scalar::hash_to_scalar(Bytes, Bytes) -> Self raise P256Error
 pub fn Scalar::invert(Self) -> Self raise P256Error
 pub fn Scalar::is_zero(Self) -> Bool
