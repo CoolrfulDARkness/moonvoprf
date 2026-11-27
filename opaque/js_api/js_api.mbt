@@ -1,10 +1,16 @@
 ///|
-/// JavaScript / ESM bridge for `CoolrfulDARkness/moonopaque`.
+/// JavaScript / ESM bridge for the unified `CoolrfulDARkness/moonvoprf` stack:
+/// - RFC 9807 OPAQUE-3DH (`server_setup_from_seed` .. `server_login_finish`)
+/// - RFC 9497 VOPRF + RFC 9578 Privacy Pass (`voprf_privacypass_demo`)
+/// - RFC 9591 FROST Threshold Signatures + Pedersen DKG (`frost_threshold_demo`)
 ///
-/// Every exported function takes and returns plain `String` values so browser
+/// Existing OPAQUE-3DH functions take and return plain `String` values so browser
 /// and Node.js callers need zero JS glue or memory-marshaling boilerplate:
 /// - Success: `"OK:<field1>|<field2>|..."` (all binary fields are lowercase hex)
 /// - Failure: `"ERR:<error_code>"`
+///
+/// The unified `voprf_privacypass_demo` and `frost_threshold_demo` exports return
+/// self-contained JSON strings for direct inspection in browsers and test harnesses.
 ///
 /// Ephemeral protocol states (`ClientRegistrationState`, `ClientLoginState`,
 /// `ServerLoginState`) remain encapsulated inside MoonBit via single-use
@@ -550,5 +556,764 @@ pub fn server_login_finish(handle : String, ke3_hex : String) -> String {
   match @opaque.server_finish(state, ke3) {
     Ok(session_key) => ok(@kdf.hex_encode(session_key))
     Err(e) => err(Show::to_string(e))
+  }
+}
+
+// ============================================================================
+// Unified Stack Demos: RFC 9497 VOPRF + RFC 9578 Privacy Pass & RFC 9591 FROST
+// ============================================================================
+
+///|
+let demo_counter : Ref[Int32] = Ref(1)
+
+///|
+fn next_demo_id() -> Int32 {
+  let id = demo_counter.val
+  demo_counter.val = id + 1
+  id
+}
+
+///|
+fn hex_digit_lower(n : Int32) -> Char {
+  if n < 10 {
+    (48 + n).unsafe_to_char()
+  } else {
+    (87 + n).unsafe_to_char()
+  }
+}
+
+///|
+fn json_quote(s : String) -> String {
+  let sb = StringBuilder()
+  sb.write_char('"')
+  for c in s {
+    let code = c.to_int()
+    if c == '"' {
+      sb.write_string("\\\"")
+    } else if c == '\\' {
+      sb.write_string("\\\\")
+    } else if c == '\n' {
+      sb.write_string("\\n")
+    } else if c == '\r' {
+      sb.write_string("\\r")
+    } else if c == '\t' {
+      sb.write_string("\\t")
+    } else if code < 0x20 {
+      sb.write_string("\\u00")
+      sb.write_char(hex_digit_lower((code >> 4) & 0x0F))
+      sb.write_char(hex_digit_lower(code & 0x0F))
+    } else {
+      sb.write_char(c)
+    }
+  }
+  sb.write_char('"')
+  sb.to_string()
+}
+
+///|
+fn json_bool(b : Bool) -> String {
+  if b {
+    "true"
+  } else {
+    "false"
+  }
+}
+
+///|
+fn json_int_array(ids : Array[Int32]) -> String {
+  let sb = StringBuilder()
+  sb.write_char('[')
+  for i = 0; i < ids.length(); i = i + 1 {
+    if i > 0 {
+      sb.write_char(',')
+    }
+    sb.write_string(ids[i].to_string())
+  }
+  sb.write_char(']')
+  sb.to_string()
+}
+
+///|
+fn derive_demo_bytes(
+  domain : Bytes,
+  call_id : Int32,
+  context : Bytes,
+  label : Bytes,
+) -> Bytes {
+  @sha2.sha256(
+    @kdf.concat_bytes([
+      domain,
+      b":",
+      @kdf.i2osp(call_id, 4),
+      b":",
+      context,
+      b":",
+      label,
+    ]),
+  )
+}
+
+///|
+fn flip_first_bit(data : Bytes) -> Bytes {
+  let n = data.length()
+  if n == 0 {
+    return data
+  }
+  Bytes::makei(n, fn(i) {
+    if i == 0 {
+      (data[i].to_uint() ^ 0x01U).to_byte()
+    } else {
+      data[i]
+    }
+  })
+}
+
+///|
+fn pp_error_code(err : @pp.PrivacyPassError) -> String {
+  match err {
+    @pp.InvalidTokenType(_) => "InvalidTokenType"
+    @pp.InvalidLength(_) => "InvalidLength"
+    @pp.InvalidChallenge(msg) => "InvalidChallenge:" + msg
+    @pp.KeyIdMismatch => "KeyIdMismatch"
+    @pp.DoubleSpend => "DuplicateToken"
+    @pp.InvalidAuthenticator => "InvalidAuthenticator"
+    @pp.ChallengeMismatch => "ChallengeMismatch"
+    @pp.InvalidProof => "InvalidProof"
+    @pp.EmptyBatch => "EmptyBatch"
+    @pp.VoprfFailed(msg) => "VoprfFailed:" + msg
+  }
+}
+
+///|
+fn build_voprf_pp_json(
+  ok_flag : Bool,
+  suite_label : String,
+  api_route : String,
+  token_request_hex : String,
+  dleq_proof_hex : String,
+  proof_verified : Bool,
+  tamper_blocked : Bool,
+  redeem_first_ok : Bool,
+  replay_blocked : Bool,
+  authenticator_hex : String,
+  error_msg : String,
+) -> String {
+  "{" +
+  "\"ok\":" +
+  json_bool(ok_flag) +
+  ",\"suite\":" +
+  json_quote(suite_label) +
+  ",\"api_route\":" +
+  json_quote(api_route) +
+  ",\"token_request_hex\":" +
+  json_quote(token_request_hex) +
+  ",\"dleq_proof_hex\":" +
+  json_quote(dleq_proof_hex) +
+  ",\"proof_verified\":" +
+  json_bool(proof_verified) +
+  ",\"tamper_blocked\":" +
+  json_bool(tamper_blocked) +
+  ",\"redeem_first_ok\":" +
+  json_bool(redeem_first_ok) +
+  ",\"replay_blocked\":" +
+  json_bool(replay_blocked) +
+  ",\"authenticator_hex\":" +
+  json_quote(authenticator_hex) +
+  ",\"error\":" +
+  json_quote(error_msg) +
+  "}"
+}
+
+///|
+/// Runs an end-to-end pure-MoonBit RFC 9497 VOPRF + RFC 9578 Privacy Pass
+/// Type `0x0001` anonymous quota issuance & redemption demo.
+///
+/// Supported `suite_name` values: `"ristretto255"` and `"p256"`.
+/// - When `tamper_proof` is `true`, flips 1 bit in the issuer DLEQ proof `c`
+///   to demonstrate client-side `InvalidProof` rejection before unblinding.
+/// - When `test_double_spend` is `true`, replays the redeemed token against the
+///   same `NonceRegistry` to demonstrate `DuplicateToken` (`DoubleSpend`) blocking.
+pub fn voprf_privacypass_demo(
+  suite_name : String,
+  api_route : String,
+  tamper_proof : Bool,
+  test_double_spend : Bool,
+) -> String {
+  let effective_route = if api_route.length() == 0 {
+    "/v1/chat/completions"
+  } else {
+    api_route
+  }
+  let (suite, suite_label) = match suite_name {
+    "ristretto255" | "Ristretto255Sha512" | "ristretto255-SHA512" =>
+      (@voprf.CipherSuite::Ristretto255Sha512, "ristretto255-SHA512")
+    "p256" | "P256" | "P256Sha256" | "P256-SHA256" =>
+      (@voprf.CipherSuite::P256Sha256, "P256-SHA256")
+    _ =>
+      return build_voprf_pp_json(
+        false, suite_name, effective_route, "", "", false, false, false, false, "",
+        "UnknownSuite",
+      )
+  }
+  let call_id = next_demo_id()
+  let route_bytes = utf8_bytes(effective_route)
+  let ctx_bytes = @kdf.concat_bytes([utf8_bytes(suite_label), b"|", route_bytes])
+  let issuer_seed = derive_demo_bytes(
+    b"voprf-pp", call_id, ctx_bytes, b"issuer",
+  )
+  let redemption_ctx = derive_demo_bytes(
+    b"voprf-pp", call_id, ctx_bytes, b"redemption-ctx",
+  )
+  let nonce = derive_demo_bytes(b"voprf-pp", call_id, ctx_bytes, b"nonce")
+  let blind_seed = derive_demo_bytes(b"voprf-pp", call_id, ctx_bytes, b"blind")
+  let issue_seed = derive_demo_bytes(b"voprf-pp", call_id, ctx_bytes, b"issue")
+
+  try {
+    let issuer = @pp.Issuer::from_seed(
+      suite, issuer_seed, b"moonvoprf-ai-quota-issuer",
+    )
+    let client = @pp.Client::new(suite, issuer.public_key())
+    let registry = @pp.NonceRegistry::new()
+    let challenge = @pp.TokenChallenge::new(
+      b"quota.moonvoprf.dev", redemption_ctx, route_bytes,
+    )
+    let (req, req_state) = client.create_request(challenge, nonce, blind_seed)
+    let token_request_hex = @kdf.hex_encode(req.encode())
+    let resp = issuer.issue(req, issue_seed)
+
+    if tamper_proof {
+      let tampered_proof : @voprf.Proof = {
+        c: flip_first_bit(resp.proof.c),
+        s: resp.proof.s,
+      }
+      let tampered_resp : @pp.TokenResponse = {
+        evaluated_msg: resp.evaluated_msg,
+        proof: tampered_proof,
+      }
+      let proof_hex = @kdf.hex_encode(tampered_proof.to_bytes())
+      let blocked = try {
+        ignore(
+          client.finalize_token(req_state, tampered_resp, issuer.public_key()),
+        )
+        false
+      } catch {
+        @pp.InvalidProof => true
+        err =>
+          return build_voprf_pp_json(
+            false,
+            suite_label,
+            effective_route,
+            token_request_hex,
+            proof_hex,
+            false,
+            false,
+            false,
+            false,
+            "",
+            pp_error_code(err),
+          )
+      }
+      return build_voprf_pp_json(
+        blocked,
+        suite_label,
+        effective_route,
+        token_request_hex,
+        proof_hex,
+        false,
+        blocked,
+        false,
+        false,
+        "",
+        if blocked {
+          "InvalidProof"
+        } else {
+          "TamperNotBlocked"
+        },
+      )
+    }
+
+    let proof_hex = @kdf.hex_encode(resp.proof.to_bytes())
+    let token = client.finalize_token(req_state, resp, issuer.public_key())
+    let auth_hex = @kdf.hex_encode(token.authenticator)
+    issuer.verify_and_redeem(token, challenge, registry)
+
+    if test_double_spend {
+      let replay_blocked = try {
+        issuer.verify_and_redeem(token, challenge, registry)
+        false
+      } catch {
+        @pp.DoubleSpend => true
+        err =>
+          return build_voprf_pp_json(
+            false,
+            suite_label,
+            effective_route,
+            token_request_hex,
+            proof_hex,
+            true,
+            false,
+            true,
+            false,
+            auth_hex,
+            pp_error_code(err),
+          )
+      }
+      return build_voprf_pp_json(
+        replay_blocked,
+        suite_label,
+        effective_route,
+        token_request_hex,
+        proof_hex,
+        true,
+        false,
+        true,
+        replay_blocked,
+        auth_hex,
+        if replay_blocked {
+          "DuplicateToken"
+        } else {
+          "ReplayNotBlocked"
+        },
+      )
+    }
+
+    build_voprf_pp_json(
+      true, suite_label, effective_route, token_request_hex, proof_hex, true, false,
+      true, false, auth_hex, "",
+    )
+  } catch {
+    err =>
+      build_voprf_pp_json(
+        false,
+        suite_label,
+        effective_route,
+        "",
+        "",
+        false,
+        false,
+        false,
+        false,
+        "",
+        pp_error_code(err),
+      )
+  }
+}
+
+///|
+fn build_frost_json(
+  ok_flag : Bool,
+  suite_label : String,
+  threshold : Int32,
+  max_signers : Int32,
+  group_pk_hex : String,
+  signature_hex : String,
+  signature_verified : Bool,
+  inject_cheater : Bool,
+  cheater_detected_ids : Array[Int32],
+  error_msg : String,
+) -> String {
+  "{" +
+  "\"ok\":" +
+  json_bool(ok_flag) +
+  ",\"suite\":" +
+  json_quote(suite_label) +
+  ",\"threshold\":" +
+  threshold.to_string() +
+  ",\"max_signers\":" +
+  max_signers.to_string() +
+  ",\"group_pk_hex\":" +
+  json_quote(group_pk_hex) +
+  ",\"signature_hex\":" +
+  json_quote(signature_hex) +
+  ",\"signature_verified\":" +
+  json_bool(signature_verified) +
+  ",\"inject_cheater\":" +
+  json_bool(inject_cheater) +
+  ",\"cheater_detected_ids\":" +
+  json_int_array(cheater_detected_ids) +
+  ",\"error\":" +
+  json_quote(error_msg) +
+  "}"
+}
+
+///|
+fn[S, E] run_frost_threshold_suite(
+  suite_label : String,
+  ops : @frost.SuiteOps[S, E],
+  message : String,
+  inject_cheater : Bool,
+  call_id : Int32,
+) -> String {
+  let threshold = 2
+  let max_signers = 3
+  let msg_bytes = utf8_bytes(message)
+  let ctx_bytes = @kdf.concat_bytes([utf8_bytes(suite_label), b"|", msg_bytes])
+
+  // 1. 3-Round Decentralized Pedersen DKG + Feldman VSS (2-of-3)
+  let r1_secs : Array[@frost.DkgRound1Secret[S]] = []
+  let r1_pkgs : Array[@frost.DkgRound1Package[S, E]] = []
+  for id = 1; id <= max_signers; id = id + 1 {
+    let seed = derive_demo_bytes(
+      b"frost-dkg",
+      call_id,
+      ctx_bytes,
+      @kdf.i2osp(id, 4),
+    )
+    let drbg = @frost.drbg_from_seed(seed)
+    match @frost.dkg_part1(ops, id, max_signers, threshold, drbg) {
+      Ok((sec, pkg)) => {
+        r1_secs.push(sec)
+        r1_pkgs.push(pkg)
+      }
+      Err(e) =>
+        return build_frost_json(
+          false,
+          suite_label,
+          threshold,
+          max_signers,
+          "",
+          "",
+          false,
+          inject_cheater,
+          [],
+          Show::to_string(e),
+        )
+    }
+  }
+
+  let r2_secs : Array[@frost.DkgRound2Secret[S, E]] = []
+  let inboxes : Array[Array[@frost.DkgRound2Package[S]]] = [[], [], []]
+  for i = 0; i < max_signers; i = i + 1 {
+    match @frost.dkg_part2(ops, r1_secs[i], r1_pkgs) {
+      Ok((sec, out_pkgs)) => {
+        r2_secs.push(sec)
+        for j = 0; j < out_pkgs.length(); j = j + 1 {
+          inboxes[out_pkgs[j].receiver - 1].push(out_pkgs[j])
+        }
+      }
+      Err(e) =>
+        return build_frost_json(
+          false,
+          suite_label,
+          threshold,
+          max_signers,
+          "",
+          "",
+          false,
+          inject_cheater,
+          [],
+          Show::to_string(e),
+        )
+    }
+  }
+
+  let kps : Array[@frost.KeyPackage[S, E]] = []
+  let mut pub_opt : @frost.PublicKeyPackage[E]? = None
+  for i = 0; i < max_signers; i = i + 1 {
+    match @frost.dkg_part3(ops, r2_secs[i], r1_pkgs, inboxes[i]) {
+      Ok((kp, pub_pkg)) => {
+        kps.push(kp)
+        pub_opt = Some(pub_pkg)
+      }
+      Err(e) =>
+        return build_frost_json(
+          false,
+          suite_label,
+          threshold,
+          max_signers,
+          "",
+          "",
+          false,
+          inject_cheater,
+          [],
+          Show::to_string(e),
+        )
+    }
+  }
+  let pub_pkg = match pub_opt {
+    Some(p) => p
+    None =>
+      return build_frost_json(
+        false,
+        suite_label,
+        threshold,
+        max_signers,
+        "",
+        "",
+        false,
+        inject_cheater,
+        [],
+        "DkgMissingPublicKeyPackage",
+      )
+  }
+  let group_pk_hex = match (ops.serialize_element)(pub_pkg.verifying_key) {
+    Ok(b) => @kdf.hex_encode(b)
+    Err(e) =>
+      return build_frost_json(
+        false,
+        suite_label,
+        threshold,
+        max_signers,
+        "",
+        "",
+        false,
+        inject_cheater,
+        [],
+        e,
+      )
+  }
+
+  // 2. 2-Round Threshold Signing (Signers #1 and #2)
+  let sign_drbg = @frost.drbg_from_seed(
+    derive_demo_bytes(b"frost-sign", call_id, ctx_bytes, b"round1"),
+  )
+  let (n1, c1) = match @frost.commit(ops, kps[0].signing_share, sign_drbg) {
+    Ok(v) => v
+    Err(e) =>
+      return build_frost_json(
+        false,
+        suite_label,
+        threshold,
+        max_signers,
+        group_pk_hex,
+        "",
+        false,
+        inject_cheater,
+        [],
+        Show::to_string(e),
+      )
+  }
+  let (n2, c2) = match @frost.commit(ops, kps[1].signing_share, sign_drbg) {
+    Ok(v) => v
+    Err(e) =>
+      return build_frost_json(
+        false,
+        suite_label,
+        threshold,
+        max_signers,
+        group_pk_hex,
+        "",
+        false,
+        inject_cheater,
+        [],
+        Show::to_string(e),
+      )
+  }
+  let comms : Array[@frost.CommitmentEntry[E]] = [
+    @frost.CommitmentEntry::new(1, c1),
+    @frost.CommitmentEntry::new(2, c2),
+  ]
+  let s1 = match @frost.sign(ops, kps[0], n1, msg_bytes, comms) {
+    Ok(v) => v
+    Err(e) =>
+      return build_frost_json(
+        false,
+        suite_label,
+        threshold,
+        max_signers,
+        group_pk_hex,
+        "",
+        false,
+        inject_cheater,
+        [],
+        Show::to_string(e),
+      )
+  }
+  let s2 = match @frost.sign(ops, kps[1], n2, msg_bytes, comms) {
+    Ok(v) => v
+    Err(e) =>
+      return build_frost_json(
+        false,
+        suite_label,
+        threshold,
+        max_signers,
+        group_pk_hex,
+        "",
+        false,
+        inject_cheater,
+        [],
+        Show::to_string(e),
+      )
+  }
+
+  if inject_cheater {
+    let bad_s2 : @frost.SignatureShare[S] = {
+      identifier: 2,
+      share: (ops.scalar_add)(s2.share, (ops.scalar_one)()),
+    }
+    return match
+      @frost.aggregate(ops, comms, msg_bytes, pub_pkg, [s1, bad_s2]) {
+      Err(@frost.FrostError::CheaterDetected(ids)) =>
+        build_frost_json(
+          true,
+          suite_label,
+          threshold,
+          max_signers,
+          group_pk_hex,
+          "",
+          false,
+          true,
+          ids,
+          "CheaterDetected(" + json_int_array(ids) + ")",
+        )
+      Err(e) =>
+        build_frost_json(
+          false,
+          suite_label,
+          threshold,
+          max_signers,
+          group_pk_hex,
+          "",
+          false,
+          true,
+          [],
+          Show::to_string(e),
+        )
+      Ok(_) =>
+        build_frost_json(
+          false,
+          suite_label,
+          threshold,
+          max_signers,
+          group_pk_hex,
+          "",
+          false,
+          true,
+          [],
+          "CheaterNotDetected",
+        )
+    }
+  }
+
+  let sig = match @frost.aggregate(ops, comms, msg_bytes, pub_pkg, [s1, s2]) {
+    Ok(v) => v
+    Err(e) =>
+      return build_frost_json(
+        false,
+        suite_label,
+        threshold,
+        max_signers,
+        group_pk_hex,
+        "",
+        false,
+        false,
+        [],
+        Show::to_string(e),
+      )
+  }
+  let sig_bytes = match @frost.serialize_signature(ops, sig) {
+    Ok(v) => v
+    Err(e) =>
+      return build_frost_json(
+        false,
+        suite_label,
+        threshold,
+        max_signers,
+        group_pk_hex,
+        "",
+        false,
+        false,
+        [],
+        Show::to_string(e),
+      )
+  }
+  let sig_dec = match @frost.deserialize_signature(ops, sig_bytes) {
+    Ok(v) => v
+    Err(e) =>
+      return build_frost_json(
+        false,
+        suite_label,
+        threshold,
+        max_signers,
+        group_pk_hex,
+        @kdf.hex_encode(sig_bytes),
+        false,
+        false,
+        [],
+        Show::to_string(e),
+      )
+  }
+  let verified = match
+    @frost.prime_order_verify(ops, msg_bytes, sig_dec, pub_pkg.verifying_key) {
+    Ok(v) => v
+    Err(e) =>
+      return build_frost_json(
+        false,
+        suite_label,
+        threshold,
+        max_signers,
+        group_pk_hex,
+        @kdf.hex_encode(sig_bytes),
+        false,
+        false,
+        [],
+        Show::to_string(e),
+      )
+  }
+  build_frost_json(
+    verified,
+    suite_label,
+    threshold,
+    max_signers,
+    group_pk_hex,
+    @kdf.hex_encode(sig_bytes),
+    verified,
+    false,
+    [],
+    if verified {
+      ""
+    } else {
+      "SignatureVerificationFailed"
+    },
+  )
+}
+
+///|
+/// Runs an end-to-end pure-MoonBit RFC 9591 FROST 2-of-3 decentralized
+/// 3-round Pedersen DKG + Feldman VSS + 2-round threshold signing (signers 1 & 2)
+/// + signature aggregation + `prime_order_verify` demo.
+///
+/// Supported `suite_name` values: `"ristretto255"` and `"p256"`.
+/// When `inject_cheater` is `true`, corrupts signer 2's signature share so
+/// aggregation triggers RFC 9591 §5.4 Identifiable Abort (`CheaterDetected([2])`).
+pub fn frost_threshold_demo(
+  suite_name : String,
+  message : String,
+  inject_cheater : Bool,
+) -> String {
+  let call_id = next_demo_id()
+  match suite_name {
+    "ristretto255"
+    | "FROST-RISTRETTO255-SHA512"
+    | "Ristretto255Sha512"
+    | "ristretto255-SHA512" =>
+      run_frost_threshold_suite(
+        "FROST-RISTRETTO255-SHA512",
+        @frost.ristretto255_sha512(),
+        message,
+        inject_cheater,
+        call_id,
+      )
+    "p256" | "P256" | "FROST-P256-SHA256" | "P256Sha256" | "P256-SHA256" =>
+      run_frost_threshold_suite(
+        "FROST-P256-SHA256",
+        @frost.p256_sha256(),
+        message,
+        inject_cheater,
+        call_id,
+      )
+    _ =>
+      build_frost_json(
+        false,
+        suite_name,
+        2,
+        3,
+        "",
+        "",
+        false,
+        inject_cheater,
+        [],
+        "UnknownSuite",
+      )
   }
 }

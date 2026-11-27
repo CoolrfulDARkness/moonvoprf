@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>moonopaque — Pure MoonBit RFC 9807 OPAQUE-3DH Web Lab</title>
+    <title>moonvoprf — Pure MoonBit IETF Privacy &amp; Threshold Crypto Lab</title>
     <style>
       :root {
         --bg: #0b1020;
@@ -54,9 +54,9 @@
         align-items: flex-start;
         justify-content: space-between;
         gap: 16px;
-        padding-bottom: 20px;
+        padding-bottom: 18px;
         border-bottom: 1px solid var(--border);
-        margin-bottom: 22px;
+        margin-bottom: 18px;
       }
 
       h1 {
@@ -65,7 +65,7 @@
         letter-spacing: -0.02em;
         display: flex;
         align-items: center;
-        gap: 10px;
+        gap: 8px;
         flex-wrap: wrap;
       }
 
@@ -73,7 +73,7 @@
         margin: 0;
         color: var(--muted);
         font-size: 0.94rem;
-        max-width: 720px;
+        max-width: 780px;
       }
 
       .badges {
@@ -122,6 +122,72 @@
         background: currentColor;
       }
 
+      /* Top-level Protocol Tabs */
+      .tab-bar {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 10px;
+        margin-bottom: 20px;
+      }
+
+      @media (max-width: 820px) {
+        .tab-bar {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .tab-btn {
+        appearance: none;
+        text-align: left;
+        background: rgba(22, 32, 58, 0.72);
+        border: 1px solid var(--border);
+        border-radius: 13px;
+        padding: 13px 16px;
+        color: var(--text);
+        cursor: pointer;
+        transition: border-color 0.15s ease, background 0.15s ease, transform 0.08s ease;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+
+      .tab-btn:hover {
+        border-color: var(--border-bright);
+        background: rgba(28, 41, 74, 0.85);
+      }
+
+      .tab-btn.active {
+        border-color: var(--accent);
+        background: linear-gradient(135deg, rgba(59, 130, 246, 0.2), rgba(139, 92, 246, 0.18));
+        box-shadow: 0 0 0 1px rgba(106, 166, 255, 0.35);
+      }
+
+      .tab-btn .tab-rfc {
+        font-family: var(--mono);
+        font-size: 0.72rem;
+        color: var(--accent);
+        font-weight: 700;
+        letter-spacing: 0.03em;
+      }
+
+      .tab-btn .tab-name {
+        font-size: 0.96rem;
+        font-weight: 700;
+      }
+
+      .tab-btn .tab-desc {
+        font-size: 0.78rem;
+        color: var(--muted);
+      }
+
+      .tab-panel {
+        display: none;
+      }
+
+      .tab-panel.active {
+        display: block;
+      }
+
       .banner {
         display: none;
         padding: 14px 16px;
@@ -146,6 +212,45 @@
         font-family: var(--mono);
         font-size: 0.82rem;
         color: var(--text);
+      }
+
+      .verdict-box {
+        padding: 14px 16px;
+        border-radius: 12px;
+        border: 1px solid var(--border);
+        background: var(--bg-inset);
+        margin-bottom: 16px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      .verdict-box.ok {
+        border-color: rgba(52, 211, 153, 0.5);
+        background: var(--ok-bg);
+      }
+
+      .verdict-box.err {
+        border-color: rgba(251, 113, 133, 0.55);
+        background: var(--err-bg);
+      }
+
+      .verdict-box.warn {
+        border-color: rgba(251, 191, 36, 0.55);
+        background: var(--warn-bg);
+      }
+
+      .verdict-title {
+        font-weight: 700;
+        font-size: 0.96rem;
+      }
+
+      .verdict-sub {
+        color: var(--muted);
+        font-size: 0.83rem;
+        margin-top: 2px;
       }
 
       .grid-top {
@@ -208,7 +313,7 @@
         letter-spacing: 0.02em;
       }
 
-      input,
+      input:not([type="checkbox"]),
       select {
         width: 100%;
         padding: 9px 11px;
@@ -222,14 +327,63 @@
         transition: border-color 0.15s ease;
       }
 
-      input:focus,
+      input:not([type="checkbox"]):focus,
       select:focus {
         border-color: var(--accent);
+      }
+
+      .toggle-list {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        margin-top: 12px;
+      }
+
+      .toggle-item {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        padding: 10px 12px;
+        border-radius: 10px;
+        border: 1px solid var(--border);
+        background: var(--bg-inset);
+        cursor: pointer;
+        user-select: none;
+      }
+
+      .toggle-item:hover {
+        border-color: var(--border-bright);
+      }
+
+      .toggle-item input[type="checkbox"] {
+        margin-top: 3px;
+        width: 16px;
+        height: 16px;
+        accent-color: var(--err);
+        cursor: pointer;
+      }
+
+      .toggle-title {
+        font-size: 0.86rem;
+        font-weight: 600;
+        color: var(--text);
+      }
+
+      .toggle-desc {
+        font-size: 0.78rem;
+        color: var(--muted);
       }
 
       .input-row {
         display: flex;
         gap: 8px;
+      }
+
+      .btn-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 14px;
       }
 
       .btn {
@@ -341,6 +495,49 @@
         font-size: 0.82rem;
       }
 
+      .signer-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 10px;
+        margin-top: 10px;
+      }
+
+      @media (max-width: 620px) {
+        .signer-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .signer-node {
+        background: var(--bg-inset);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 11px 12px;
+      }
+
+      .signer-node.ok {
+        border-color: rgba(52, 211, 153, 0.45);
+      }
+
+      .signer-node.err {
+        border-color: rgba(251, 113, 133, 0.65);
+        background: var(--err-bg);
+      }
+
+      .signer-node .sn-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-weight: 700;
+        font-size: 0.85rem;
+        margin-bottom: 4px;
+      }
+
+      .signer-node .sn-meta {
+        font-size: 0.76rem;
+        color: var(--muted);
+      }
+
       .kv {
         display: grid;
         grid-template-columns: auto 1fr;
@@ -427,6 +624,18 @@
         font-family: var(--mono);
         font-size: 0.9rem;
         font-weight: 700;
+      }
+
+      .metric .m-val.ok {
+        color: var(--ok);
+      }
+
+      .metric .m-val.err {
+        color: var(--err);
+      }
+
+      .metric .m-val.warn {
+        color: var(--warn);
       }
 
       .timeline {
@@ -558,6 +767,15 @@
         font-size: 0.8rem;
       }
 
+      footer a {
+        color: var(--accent);
+        text-decoration: none;
+      }
+
+      footer a:hover {
+        text-decoration: underline;
+      }
+
       code {
         font-family: var(--mono);
         font-size: 0.84em;
@@ -573,14 +791,17 @@
       <header>
         <div>
           <h1>
-            moonopaque Web Playground
-            <span class="pill">IETF RFC 9807 OPAQUE-3DH</span>
-            <span class="pill">Pure MoonBit &rarr; JS ESM</span>
+            moonvoprf Interactive Crypto Lab
+            <span class="pill">RFC 9807 OPAQUE</span>
+            <span class="pill">RFC 9497 VOPRF</span>
+            <span class="pill">RFC 9578 Privacy Pass</span>
+            <span class="pill">RFC 9591 FROST</span>
           </h1>
           <p class="subtitle">
-            Zero-dependency interactive cryptography laboratory running pure MoonBit compiled to
-            native ES Modules in your browser, powered by real WebCrypto
-            <code>crypto.getRandomValues</code> entropy. Plaintext passwords never leave the client.
+            Unified zero-FFI pure MoonBit cryptography stack compiled to native JavaScript ES
+            Modules. Explore password-hardened 3DH authentication, unlinkable anonymous AI quota
+            tokens with DLEQ proofs, and 2-of-3 decentralized Pedersen DKG threshold signatures live
+            in your browser.
           </p>
         </div>
         <div class="badges">
@@ -598,207 +819,525 @@ python -m http.server 8080
 # Then open: http://localhost:8080/examples/web-demo/</pre>
       </div>
 
-      <section class="grid-top">
-        <div class="card">
-          <h2>
-            <span>Protocol Configuration &amp; Credentials</span>
-            <span class="pill" id="entropyPill">CSPRNG: WebCrypto</span>
-          </h2>
-          <div class="field-grid">
-            <div class="field full">
-              <label for="suiteSelect">RFC 9807 Ciphersuite</label>
-              <select id="suiteSelect">
-                <option value="ristretto255">
-                  OPAQUE-Ristretto255-SHA512 (OPRF: ristretto255, AKE: ristretto255, SHA-512)
-                </option>
-                <option value="curve25519">
-                  OPAQUE-Ristretto255-Curve25519-SHA512 (OPRF: ristretto255, AKE: X25519, SHA-512)
-                </option>
-                <option value="p256">
-                  OPAQUE-P256-SHA256 (OPRF: NIST P-256, AKE: NIST P-256, SHA-256)
-                </option>
-              </select>
-            </div>
-            <div class="field">
-              <label for="contextInput">Application Context</label>
-              <input id="contextInput" value="moonopaque-web-demo-v1" />
-            </div>
-            <div class="field">
-              <label for="serverIdInput">Server Identity</label>
-              <input id="serverIdInput" value="auth.moonopaque.dev" />
-            </div>
-            <div class="field">
-              <label for="usernameInput">Username / Credential ID</label>
-              <input id="usernameInput" value="alice@example.com" />
-            </div>
-            <div class="field">
-              <label for="passwordInput">Client Password (stays local!)</label>
-              <div class="input-row">
-                <input id="passwordInput" type="password" value="correct-horse-battery-staple" />
-                <button class="btn sm" id="togglePwBtn" type="button">Show</button>
+      <nav class="tab-bar" role="tablist" aria-label="Cryptographic Protocol Labs">
+        <button
+          class="tab-btn active"
+          id="tabBtnOpaque"
+          data-tab="opaque"
+          type="button"
+          role="tab"
+          aria-selected="true"
+        >
+          <span class="tab-rfc">LAB 1 &middot; IETF RFC 9807</span>
+          <span class="tab-name">OPAQUE-3DH aPAKE</span>
+          <span class="tab-desc">
+            Zero-knowledge registration, 3DH mutual login, Anti-Enumeration Fake KE2 &amp; MITM tamper
+          </span>
+        </button>
+
+        <button
+          class="tab-btn"
+          id="tabBtnVoprf"
+          data-tab="voprf"
+          type="button"
+          role="tab"
+          aria-selected="false"
+        >
+          <span class="tab-rfc">LAB 2 &middot; IETF RFC 9497 + RFC 9578</span>
+          <span class="tab-name">VOPRF + Privacy Pass AI Quota Gateway</span>
+          <span class="tab-desc">
+            Blind Type 0x0001 issuance, Chaum-Pedersen DLEQ tamper defense &amp; Double-Spend blocking
+          </span>
+        </button>
+
+        <button
+          class="tab-btn"
+          id="tabBtnFrost"
+          data-tab="frost"
+          type="button"
+          role="tab"
+          aria-selected="false"
+        >
+          <span class="tab-rfc">LAB 3 &middot; IETF RFC 9591</span>
+          <span class="tab-name">FROST 2-of-3 Threshold Signatures + DKG</span>
+          <span class="tab-desc">
+            3-round Pedersen DKG, Feldman VSS, 2-round Schnorr signing &amp; Identifiable Abort
+          </span>
+        </button>
+      </nav>
+
+      <!-- ================================================================== -->
+      <!-- TAB 1: RFC 9807 OPAQUE-3DH (Full existing lab preserved intact)    -->
+      <!-- ================================================================== -->
+      <div id="tab-opaque" class="tab-panel active" role="tabpanel">
+        <section class="grid-top">
+          <div class="card">
+            <h2>
+              <span>Protocol Configuration &amp; Credentials</span>
+              <span class="pill" id="entropyPill">CSPRNG: WebCrypto</span>
+            </h2>
+            <div class="field-grid">
+              <div class="field full">
+                <label for="suiteSelect">RFC 9807 Ciphersuite</label>
+                <select id="suiteSelect">
+                  <option value="ristretto255">
+                    OPAQUE-Ristretto255-SHA512 (OPRF: ristretto255, AKE: ristretto255, SHA-512)
+                  </option>
+                  <option value="curve25519">
+                    OPAQUE-Ristretto255-Curve25519-SHA512 (OPRF: ristretto255, AKE: X25519, SHA-512)
+                  </option>
+                  <option value="p256">
+                    OPAQUE-P256-SHA256 (OPRF: NIST P-256, AKE: NIST P-256, SHA-256)
+                  </option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="contextInput">Application Context</label>
+                <input id="contextInput" value="moonopaque-web-demo-v1" />
+              </div>
+              <div class="field">
+                <label for="serverIdInput">Server Identity</label>
+                <input id="serverIdInput" value="auth.moonvoprf.dev" />
+              </div>
+              <div class="field">
+                <label for="usernameInput">Username / Credential ID</label>
+                <input id="usernameInput" value="alice@example.com" />
+              </div>
+              <div class="field">
+                <label for="passwordInput">Client Password (stays local!)</label>
+                <div class="input-row">
+                  <input id="passwordInput" type="password" value="correct-horse-battery-staple" />
+                  <button class="btn sm" id="togglePwBtn" type="button">Show</button>
+                </div>
               </div>
             </div>
           </div>
-        </div>
 
-        <div class="card">
-          <h2>
-            <span>Simulated Server State (Zero Password Material)</span>
-            <button class="btn sm" id="reinitServerBtn" type="button" disabled>
-              Rotate Server Keys
-            </button>
-          </h2>
-          <div class="kv">
-            <span class="k">Active Suite</span>
-            <span class="v" id="srvSuiteVal">—</span>
-            <span class="k">Server PK</span>
-            <span class="v" id="srvPkVal">—</span>
-            <span class="k">OPRF Seed</span>
-            <span class="v" id="srvSeedVal">—</span>
-          </div>
-          <div class="db-box" id="serverDbBox">
-            <div class="db-empty">
-              No registered users yet. Run <strong>Phase 1: Registration</strong> to store a sealed
-              <code>RegistrationRecord</code>.
+          <div class="card">
+            <h2>
+              <span>Simulated Server State (Zero Password Material)</span>
+              <button class="btn sm" id="reinitServerBtn" type="button" disabled>
+                Rotate Server Keys
+              </button>
+            </h2>
+            <div class="kv">
+              <span class="k">Active Suite</span>
+              <span class="v" id="srvSuiteVal">—</span>
+              <span class="k">Server PK</span>
+              <span class="v" id="srvPkVal">—</span>
+              <span class="k">OPRF Seed</span>
+              <span class="v" id="srvSeedVal">—</span>
+            </div>
+            <div class="db-box" id="serverDbBox">
+              <div class="db-empty">
+                No registered users yet. Run <strong>Phase 1: Registration</strong> to store a sealed
+                <code>RegistrationRecord</code>.
+              </div>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      <section class="actions-grid">
-        <div class="scenario-card">
+        <section class="actions-grid">
+          <div class="scenario-card">
+            <div>
+              <h3>
+                <span>1. Zero-Knowledge Registration</span>
+                <span class="pill" id="badgeReg">Idle</span>
+              </h3>
+              <p>
+                Blinds password via shared <code>voprf</code> OPRF, derives sealed
+                <code>Envelope</code> and client-only <code>export_key</code>. Server stores only
+                <code>RegistrationRecord</code>.
+              </p>
+            </div>
+            <button class="btn primary" id="btnRegister" type="button" disabled>
+              Run Registration
+            </button>
+          </div>
+
+          <div class="scenario-card">
+            <div>
+              <h3>
+                <span>2. Mutual-Auth 3DH Login</span>
+                <span class="pill" id="badgeLogin">Idle</span>
+              </h3>
+              <p>
+                Runs full <code>KE1 &rarr; KE2 &rarr; KE3 &rarr; ServerFinish</code>. Verifies both
+                parties derive identical <code>session_key</code> and recovers
+                <code>export_key</code>.
+              </p>
+            </div>
+            <button class="btn ok" id="btnLogin" type="button" disabled>
+              Run Honest 3DH Login
+            </button>
+          </div>
+
+          <div class="scenario-card">
+            <div>
+              <h3>
+                <span>3. Anti-Enumeration Fake KE2</span>
+                <span class="pill" id="badgeFake">Idle</span>
+              </h3>
+              <p>
+                Probes unregistered user <code>ghost@example.com</code>. Server emits a wire-identical
+                Fake <code>KE2</code>; client rejects with <code>InvalidEnvelopeTag</code>.
+              </p>
+            </div>
+            <button class="btn warn" id="btnFake" type="button" disabled>
+              Probe Unknown User
+            </button>
+          </div>
+
+          <div class="scenario-card">
+            <div>
+              <h3>
+                <span>4. Wrong Password Rejection</span>
+                <span class="pill" id="badgeWrongPw">Idle</span>
+              </h3>
+              <p>
+                Attempts login for the registered user with a wrong password. Constant-time envelope
+                tag check blocks recovery with <code>InvalidEnvelopeTag</code>.
+              </p>
+            </div>
+            <button class="btn warn" id="btnWrongPw" type="button" disabled>
+              Test Wrong Password
+            </button>
+          </div>
+
+          <div class="scenario-card">
+            <div>
+              <h3>
+                <span>5. MITM 1-Bit MAC Tampering</span>
+                <span class="pill" id="badgeMitm">Idle</span>
+              </h3>
+              <p>
+                Flips 1 bit in <code>KE2.server_mac</code> (<code>InvalidServerMac</code>) and 1 bit
+                in <code>KE3.client_mac</code> (<code>InvalidClientMac</code>).
+              </p>
+            </div>
+            <button class="btn danger" id="btnMitm" type="button" disabled>
+              Simulate MITM Flip
+            </button>
+          </div>
+
+          <div class="scenario-card">
+            <div>
+              <h3>
+                <span>Full Security Tour</span>
+                <span class="pill" id="badgeAll">Ready</span>
+              </h3>
+              <p>
+                Executes all 5 OPAQUE-3DH scenarios back-to-back with fresh WebCrypto entropy and logs
+                every wire frame below.
+              </p>
+            </div>
+            <button class="btn primary" id="btnRunAll" type="button" disabled>
+              Run All 5 Scenarios
+            </button>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="wire-header">
+            <h2 style="margin: 0">Live Wire Protocol Inspector &amp; Cryptographic Trace</h2>
+            <button class="btn sm" id="btnClearLog" type="button">Clear Trace</button>
+          </div>
+
+          <div class="summary-strip">
+            <div class="metric">
+              <div class="m-label">Registered Record</div>
+              <div class="m-val" id="metricRecord">—</div>
+            </div>
+            <div class="metric">
+              <div class="m-label">Real KE2 Wire Size</div>
+              <div class="m-val" id="metricRealKe2">—</div>
+            </div>
+            <div class="metric">
+              <div class="m-label">Fake KE2 Wire Size</div>
+              <div class="m-val" id="metricFakeKe2">—</div>
+            </div>
+            <div class="metric">
+              <div class="m-label">Last Session Key Match</div>
+              <div class="m-val" id="metricSession">—</div>
+            </div>
+          </div>
+
+          <div class="timeline" id="timeline">
+            <div class="db-empty" style="padding: 12px 4px">
+              Waiting for protocol execution. Click <strong>Run All 5 Scenarios</strong> or step
+              through Registration &amp; 3DH Login above.
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- ================================================================== -->
+      <!-- TAB 2: RFC 9497 VOPRF + RFC 9578 Privacy Pass AI Quota Gateway     -->
+      <!-- ================================================================== -->
+      <div id="tab-voprf" class="tab-panel" role="tabpanel">
+        <section class="grid-top">
+          <div class="card">
+            <h2>
+              <span>AI API Anonymous Quota Gateway Configuration</span>
+              <span class="pill">Type 0x0001 VOPRF</span>
+            </h2>
+            <div class="field-grid">
+              <div class="field">
+                <label for="ppSuiteSelect">RFC 9497 VOPRF Ciphersuite</label>
+                <select id="ppSuiteSelect">
+                  <option value="ristretto255">ristretto255-SHA512 (RFC 9496 + SHA-512)</option>
+                  <option value="p256">P256-SHA256 (NIST P-256 SSWU + SHA-256)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="ppRouteInput">Protected AI API Route (TokenChallenge origin_info)</label>
+                <input id="ppRouteInput" value="/v1/chat/completions" />
+              </div>
+            </div>
+
+            <div class="toggle-list">
+              <label class="toggle-item" for="ppTamperToggle">
+                <input id="ppTamperToggle" type="checkbox" />
+                <div>
+                  <div class="toggle-title">Tamper DLEQ Proof (Flip 1 Bit in Challenge Scalar)</div>
+                  <div class="toggle-desc">
+                    Simulates a malicious issuer forging a VOPRF response; client DLEQ verification
+                    aborts before unblinding with <code>InvalidProof</code>.
+                  </div>
+                </div>
+              </label>
+
+              <label class="toggle-item" for="ppReplayToggle">
+                <input id="ppReplayToggle" type="checkbox" />
+                <div>
+                  <div class="toggle-title">Replay Double-Spend (Redeem Exact Token Twice)</div>
+                  <div class="toggle-desc">
+                    Redeems the finalized anonymous token once (HTTP 200), then replays the identical
+                    token against <code>NonceRegistry</code> to trigger <code>DuplicateToken</code>.
+                  </div>
+                </div>
+              </label>
+            </div>
+
+            <div class="btn-row">
+              <button class="btn primary" id="btnPpRun" type="button" disabled>
+                Run Issuance &amp; Redemption
+              </button>
+              <button class="btn ok sm" id="btnPpPresetHonest" type="button" disabled>
+                Preset: Honest Flow
+              </button>
+              <button class="btn danger sm" id="btnPpPresetTamper" type="button" disabled>
+                Preset: Tamper DLEQ
+              </button>
+              <button class="btn warn sm" id="btnPpPresetReplay" type="button" disabled>
+                Preset: Double-Spend
+              </button>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2>
+              <span>Protocol Security Properties</span>
+              <span class="pill" id="ppBadgeVerdict">Idle</span>
+            </h2>
+            <div class="kv">
+              <span class="k">Unlinkability</span>
+              <span class="v">Issuer signs blinded point B = r &middot; H2G(token_input); cannot correlate issuance with redemption.</span>
+              <span class="k">Verifiability</span>
+              <span class="v">Chaum-Pedersen DLEQ proof (64 B) proves issuer used committed public key pkS with hedged nonce.</span>
+              <span class="k">Anti-Double-Spend</span>
+              <span class="v">Authenticator verified in constant time BEFORE recording nonce in NonceRegistry (no nonce poisoning).</span>
+            </div>
+            <div class="db-box" id="ppLatestBox">
+              <div class="db-empty">
+                Click <strong>Run Issuance &amp; Redemption</strong> to generate live RFC 9578
+                <code>TokenRequest</code>, <code>Proof</code>, and <code>Token.authenticator</code>
+                frames in pure MoonBit.
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <div id="ppVerdictBanner" class="verdict-box">
           <div>
-            <h3>
-              <span>1. Zero-Knowledge Registration</span>
-              <span class="pill" id="badgeReg">Idle</span>
-            </h3>
-            <p>
-              Blinds password via OPRF, derives sealed <code>Envelope</code> and client-only
-              <code>export_key</code>. Server stores only <code>RegistrationRecord</code>.
-            </p>
+            <div class="verdict-title" id="ppVerdictTitle">Awaiting VOPRF + Privacy Pass execution</div>
+            <div class="verdict-sub" id="ppVerdictSub">
+              Select a suite and optional attack toggles above to run live pure-MoonBit verification.
+            </div>
           </div>
-          <button class="btn primary" id="btnRegister" type="button" disabled>
-            Run Registration
-          </button>
+          <span class="pill" id="ppVerdictPill">Ready</span>
         </div>
 
-        <div class="scenario-card">
+        <section class="card">
+          <div class="wire-header">
+            <h2 style="margin: 0">Privacy Pass Token &amp; DLEQ Proof Inspector</h2>
+            <button class="btn sm" id="btnPpClear" type="button">Clear Trace</button>
+          </div>
+
+          <div class="summary-strip">
+            <div class="metric">
+              <div class="m-label">DLEQ Proof Check</div>
+              <div class="m-val" id="ppMetricProof">—</div>
+            </div>
+            <div class="metric">
+              <div class="m-label">Tamper Defense</div>
+              <div class="m-val" id="ppMetricTamper">—</div>
+            </div>
+            <div class="metric">
+              <div class="m-label">1st API Redeem</div>
+              <div class="m-val" id="ppMetricRedeem">—</div>
+            </div>
+            <div class="metric">
+              <div class="m-label">Replay Defense</div>
+              <div class="m-val" id="ppMetricReplay">—</div>
+            </div>
+          </div>
+
+          <div class="timeline" id="ppTimeline">
+            <div class="db-empty" style="padding: 12px 4px">
+              No VOPRF / Privacy Pass frames captured yet.
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- ================================================================== -->
+      <!-- TAB 3: RFC 9591 FROST 2-of-3 Threshold Signatures + Pedersen DKG   -->
+      <!-- ================================================================== -->
+      <div id="tab-frost" class="tab-panel" role="tabpanel">
+        <section class="grid-top">
+          <div class="card">
+            <h2>
+              <span>FROST 2-of-3 Pedersen DKG &amp; Signing Controls</span>
+              <span class="pill">Threshold t=2 / n=3</span>
+            </h2>
+            <div class="field-grid">
+              <div class="field">
+                <label for="frostSuiteSelect">RFC 9591 FROST Ciphersuite</label>
+                <select id="frostSuiteSelect">
+                  <option value="ristretto255">FROST(ristretto255, SHA-512) — 64 B Signature</option>
+                  <option value="p256">FROST(P-256, SHA-256) — 65 B Signature</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="frostMsgInput">Message to Threshold-Sign</label>
+                <input id="frostMsgInput" value="Authorize 2-of-3 treasury transfer #2026-01" />
+              </div>
+            </div>
+
+            <div class="toggle-list">
+              <label class="toggle-item" for="frostCheaterToggle">
+                <input id="frostCheaterToggle" type="checkbox" />
+                <div>
+                  <div class="toggle-title">Inject Malicious Signer #2 Share (Identifiable Abort)</div>
+                  <div class="toggle-desc">
+                    Corrupts Signer #2's Round-2 signature share (<code>z_2' = z_2 + 1</code>).
+                    Coordinator runs RFC 9591 &sect;5.4 per-share verification and pinpoints
+                    <code>CheaterDetected([2])</code>.
+                  </div>
+                </div>
+              </label>
+            </div>
+
+            <div class="btn-row">
+              <button class="btn primary" id="btnFrostRun" type="button" disabled>
+                Run 3-Round Pedersen DKG + 2-of-3 Sign
+              </button>
+              <button class="btn ok sm" id="btnFrostPresetHonest" type="button" disabled>
+                Preset: Honest 2-of-3 Sign
+              </button>
+              <button class="btn danger sm" id="btnFrostPresetCheater" type="button" disabled>
+                Preset: Catch Cheater #2
+              </button>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2>
+              <span>3-Participant Quorum Status (No Trusted Dealer)</span>
+              <span class="pill" id="frostBadgeVerdict">Idle</span>
+            </h2>
+            <p style="margin: 0 0 8px; font-size: 0.82rem; color: var(--muted)">
+              Every run executes full 3-round decentralized Pedersen DKG with Feldman VSS &amp;
+              Schnorr Proofs of Knowledge, then runs 2-round threshold signing between Signers #1
+              &amp; #2 with single-use zeroized nonces.
+            </p>
+            <div class="signer-grid">
+              <div class="signer-node" id="frostNode1">
+                <div class="sn-head">
+                  <span>Signer #1</span>
+                  <span class="pill" id="frostNode1Pill">Idle</span>
+                </div>
+                <div class="sn-meta" id="frostNode1Meta">DKG + Active Quorum Signer</div>
+              </div>
+              <div class="signer-node" id="frostNode2">
+                <div class="sn-head">
+                  <span>Signer #2</span>
+                  <span class="pill" id="frostNode2Pill">Idle</span>
+                </div>
+                <div class="sn-meta" id="frostNode2Meta">DKG + Active Quorum Signer</div>
+              </div>
+              <div class="signer-node" id="frostNode3">
+                <div class="sn-head">
+                  <span>Signer #3</span>
+                  <span class="pill" id="frostNode3Pill">Standby</span>
+                </div>
+                <div class="sn-meta" id="frostNode3Meta">DKG Participant (Offline in 2-of-3)</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <div id="frostVerdictBanner" class="verdict-box">
           <div>
-            <h3>
-              <span>2. Mutual-Auth 3DH Login</span>
-              <span class="pill" id="badgeLogin">Idle</span>
-            </h3>
-            <p>
-              Runs full <code>KE1 &rarr; KE2 &rarr; KE3 &rarr; ServerFinish</code>. Verifies both
-              parties derive identical <code>session_key</code> and recovers <code>export_key</code>.
-            </p>
+            <div class="verdict-title" id="frostVerdictTitle">Awaiting FROST 2-of-3 execution</div>
+            <div class="verdict-sub" id="frostVerdictSub">
+              Run Pedersen DKG + threshold signing above to verify a standard prime-order Schnorr
+              signature or trigger Identifiable Abort.
+            </div>
           </div>
-          <button class="btn ok" id="btnLogin" type="button" disabled>
-            Run Honest 3DH Login
-          </button>
+          <span class="pill" id="frostVerdictPill">Ready</span>
         </div>
 
-        <div class="scenario-card">
-          <div>
-            <h3>
-              <span>3. Anti-Enumeration Fake KE2</span>
-              <span class="pill" id="badgeFake">Idle</span>
-            </h3>
-            <p>
-              Probes unregistered user <code>ghost@example.com</code>. Server emits a wire-identical
-              Fake <code>KE2</code>; client rejects with <code>InvalidEnvelopeTag</code>.
-            </p>
+        <section class="card">
+          <div class="wire-header">
+            <h2 style="margin: 0">FROST Group Public Key &amp; Signature Inspector</h2>
+            <button class="btn sm" id="btnFrostClear" type="button">Clear Trace</button>
           </div>
-          <button class="btn warn" id="btnFake" type="button" disabled>
-            Probe Unknown User
-          </button>
-        </div>
 
-        <div class="scenario-card">
-          <div>
-            <h3>
-              <span>4. Wrong Password Rejection</span>
-              <span class="pill" id="badgeWrongPw">Idle</span>
-            </h3>
-            <p>
-              Attempts login for the registered user with a wrong password. Constant-time envelope
-              tag check blocks recovery with <code>InvalidEnvelopeTag</code>.
-            </p>
+          <div class="summary-strip">
+            <div class="metric">
+              <div class="m-label">Threshold Scheme</div>
+              <div class="m-val" id="frostMetricScheme">2-of-3 DKG</div>
+            </div>
+            <div class="metric">
+              <div class="m-label">Group Public Key</div>
+              <div class="m-val" id="frostMetricPk">—</div>
+            </div>
+            <div class="metric">
+              <div class="m-label">Schnorr Verify</div>
+              <div class="m-val" id="frostMetricVerify">—</div>
+            </div>
+            <div class="metric">
+              <div class="m-label">Cheater Attribution</div>
+              <div class="m-val" id="frostMetricCheater">—</div>
+            </div>
           </div>
-          <button class="btn warn" id="btnWrongPw" type="button" disabled>
-            Test Wrong Password
-          </button>
-        </div>
 
-        <div class="scenario-card">
-          <div>
-            <h3>
-              <span>5. MITM 1-Bit MAC Tampering</span>
-              <span class="pill" id="badgeMitm">Idle</span>
-            </h3>
-            <p>
-              Flips 1 bit in <code>KE2.server_mac</code> (<code>InvalidServerMac</code>) and 1 bit
-              in <code>KE3.client_mac</code> (<code>InvalidClientMac</code>).
-            </p>
+          <div class="timeline" id="frostTimeline">
+            <div class="db-empty" style="padding: 12px 4px">
+              No FROST threshold signing traces captured yet.
+            </div>
           </div>
-          <button class="btn danger" id="btnMitm" type="button" disabled>
-            Simulate MITM Flip
-          </button>
-        </div>
-
-        <div class="scenario-card">
-          <div>
-            <h3>
-              <span>Full Security Tour</span>
-              <span class="pill" id="badgeAll">Ready</span>
-            </h3>
-            <p>
-              Executes all 5 OPAQUE-3DH scenarios back-to-back with fresh WebCrypto entropy and logs
-              every wire frame below.
-            </p>
-          </div>
-          <button class="btn primary" id="btnRunAll" type="button" disabled>
-            Run All 5 Scenarios
-          </button>
-        </div>
-      </section>
-
-      <section class="card">
-        <div class="wire-header">
-          <h2 style="margin: 0">Live Wire Protocol Inspector &amp; Cryptographic Trace</h2>
-          <button class="btn sm" id="btnClearLog" type="button">Clear Trace</button>
-        </div>
-
-        <div class="summary-strip">
-          <div class="metric">
-            <div class="m-label">Registered Record</div>
-            <div class="m-val" id="metricRecord">—</div>
-          </div>
-          <div class="metric">
-            <div class="m-label">Real KE2 Wire Size</div>
-            <div class="m-val" id="metricRealKe2">—</div>
-          </div>
-          <div class="metric">
-            <div class="m-label">Fake KE2 Wire Size</div>
-            <div class="m-val" id="metricFakeKe2">—</div>
-          </div>
-          <div class="metric">
-            <div class="m-label">Last Session Key Match</div>
-            <div class="m-val" id="metricSession">—</div>
-          </div>
-        </div>
-
-        <div class="timeline" id="timeline">
-          <div class="db-empty" style="padding: 12px 4px">
-            Waiting for protocol execution. Click <strong>Run All 5 Scenarios</strong> or step
-            through Registration &amp; 3DH Login above.
-          </div>
-        </div>
-      </section>
+        </section>
+      </div>
 
       <footer>
-        <code>CoolrfulDARkness/moonvoprf/opaque</code> &middot; Pure MoonBit Zero-FFI RFC 9807 OPAQUE-3DH
-        &middot; Compiled via <code>moon build opaque/js_api --target js --release</code>
+        <code>CoolrfulDARkness/moonvoprf</code> &middot; Pure MoonBit Zero-FFI Unified Stack
+        (RFC 9497 VOPRF + RFC 9578 Privacy Pass + RFC 9807 OPAQUE-3DH + RFC 9591 FROST) &middot;
+        <a href="https://github.com/CoolrfulDARkness/moonvoprf" target="_blank" rel="noreferrer">
+          GitHub Repository
+        </a>
       </footer>
     </div>
 
@@ -827,10 +1366,11 @@ python -m http.server 8080
       }
 
       function hexBytes(hex) {
-        return Math.floor(hex.length / 2);
+        return Math.floor((hex || "").length / 2);
       }
 
       function shortHex(hex, head = 16, tail = 10) {
+        if (!hex) return "—";
         if (hex.length <= head + tail + 3) return hex;
         return `${hex.slice(0, head)}...${hex.slice(-tail)}`;
       }
@@ -862,10 +1402,100 @@ python -m http.server 8080
 
       function setBadge(id, text, cls) {
         const el = $(id);
+        if (!el) return;
         el.textContent = text;
         el.className = "pill" + (cls ? " " + cls : "");
       }
 
+      function setMetric(id, text, cls = "") {
+        const el = $(id);
+        if (!el) return;
+        el.textContent = text;
+        el.className = "m-val" + (cls ? " " + cls : "");
+      }
+
+      function appendTimelineCard(timelineId, { title, status, note, elapsedMs, rows }) {
+        const timeline = $(timelineId);
+        if (timeline.querySelector(".db-empty")) {
+          timeline.innerHTML = "";
+        }
+        const card = document.createElement("div");
+        card.className = `event ${status}`;
+
+        const tableRows = rows
+          .map((r) => {
+            const dirCls = r.dir === "S -> C" ? "s2c" : r.dir === "LOCAL" ? "local" : "";
+            let hexHtml;
+            if (r.hex) {
+              let preview;
+              if (r.highlightLastByte) {
+                preview = `${escapeHtml(shortHex(r.hex, 20, 12).slice(0, -2))}<span class="diff-byte">${escapeHtml(r.hex.slice(-2))}</span>`;
+              } else if (r.highlightFirstByte) {
+                preview = `<span class="diff-byte">${escapeHtml(r.hex.slice(0, 2))}</span>${escapeHtml(shortHex(r.hex, 20, 12).slice(2))}`;
+              } else {
+                preview = escapeHtml(shortHex(r.hex, 20, 12));
+              }
+              hexHtml = `<div class="hex-preview">${preview}</div>
+                 <details>
+                   <summary>Inspect full ${hexBytes(r.hex)}-byte hex</summary>
+                   <div class="full-hex">${escapeHtml(r.hex)}</div>
+                 </details>`;
+            } else {
+              hexHtml = `<span class="hex-preview">${escapeHtml(r.value || "")}</span>`;
+            }
+            return `
+              <tr>
+                <td class="dir ${dirCls}">${escapeHtml(r.dir)}</td>
+                <td><strong>${escapeHtml(r.name)}</strong></td>
+                <td style="font-family:var(--mono);white-space:nowrap">${escapeHtml(r.size)}</td>
+                <td>${hexHtml}</td>
+              </tr>`;
+          })
+          .join("");
+
+        card.innerHTML = `
+          <div class="event-head">
+            <span class="event-title">${escapeHtml(title)}</span>
+            <span class="event-meta">${elapsedMs.toFixed(1)} ms &middot; ${new Date().toLocaleTimeString()}</span>
+          </div>
+          <div class="event-note">${escapeHtml(note)}</div>
+          <table class="wire-table">
+            <thead>
+              <tr>
+                <th>Direction</th>
+                <th>Message / Artifact</th>
+                <th>Size</th>
+                <th>Hex Preview / Verification</th>
+              </tr>
+            </thead>
+            <tbody>${tableRows}</tbody>
+          </table>`;
+
+        timeline.prepend(card);
+      }
+
+      // =====================================================================
+      // Tab Navigation
+      // =====================================================================
+      function switchTab(tabKey) {
+        const tabs = ["opaque", "voprf", "frost"];
+        tabs.forEach((k) => {
+          const panel = $(`tab-${k}`);
+          const btn = document.querySelector(`.tab-btn[data-tab="${k}"]`);
+          const active = k === tabKey;
+          panel.classList.toggle("active", active);
+          btn.classList.toggle("active", active);
+          btn.setAttribute("aria-selected", active ? "true" : "false");
+        });
+      }
+
+      document.querySelectorAll(".tab-btn").forEach((btn) => {
+        btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+      });
+
+      // =====================================================================
+      // TAB 1: RFC 9807 OPAQUE-3DH
+      // =====================================================================
       function getConfig() {
         return {
           suite: $("suiteSelect").value,
@@ -912,57 +1542,8 @@ python -m http.server 8080
         $("metricRecord").textContent = activeUser ? `${hexBytes(activeUser.recordHex)} B` : "—";
       }
 
-      function appendEvent({ title, status, note, elapsedMs, rows }) {
-        const timeline = $("timeline");
-        if (timeline.querySelector(".db-empty")) {
-          timeline.innerHTML = "";
-        }
-        const card = document.createElement("div");
-        card.className = `event ${status}`;
-
-        const tableRows = rows
-          .map((r) => {
-            const dirCls = r.dir === "S -> C" ? "s2c" : r.dir === "LOCAL" ? "local" : "";
-            const hexHtml = r.hex
-              ? `<div class="hex-preview">${
-                  r.highlightLastByte
-                    ? `${escapeHtml(shortHex(r.hex, 20, 12).slice(0, -2))}<span class="diff-byte">${escapeHtml(r.hex.slice(-2))}</span>`
-                    : escapeHtml(shortHex(r.hex, 20, 12))
-                }</div>
-                 <details>
-                   <summary>Inspect full ${hexBytes(r.hex)}-byte hex</summary>
-                   <div class="full-hex">${escapeHtml(r.hex)}</div>
-                 </details>`
-              : `<span class="hex-preview">${escapeHtml(r.value || "")}</span>`;
-            return `
-              <tr>
-                <td class="dir ${dirCls}">${escapeHtml(r.dir)}</td>
-                <td><strong>${escapeHtml(r.name)}</strong></td>
-                <td style="font-family:var(--mono);white-space:nowrap">${escapeHtml(r.size)}</td>
-                <td>${hexHtml}</td>
-              </tr>`;
-          })
-          .join("");
-
-        card.innerHTML = `
-          <div class="event-head">
-            <span class="event-title">${escapeHtml(title)}</span>
-            <span class="event-meta">${elapsedMs.toFixed(1)} ms &middot; ${new Date().toLocaleTimeString()}</span>
-          </div>
-          <div class="event-note">${escapeHtml(note)}</div>
-          <table class="wire-table">
-            <thead>
-              <tr>
-                <th>Direction</th>
-                <th>Message / Artifact</th>
-                <th>Size</th>
-                <th>Hex Preview / Verification</th>
-              </tr>
-            </thead>
-            <tbody>${tableRows}</tbody>
-          </table>`;
-
-        timeline.prepend(card);
+      function appendEvent(payload) {
+        appendTimelineCard("timeline", payload);
       }
 
       function initServer(logEvent = true) {
@@ -1181,7 +1762,6 @@ python -m http.server 8080
           cfg.serverId,
           fakeKe2Hex,
         );
-        // Consume server handle cleanly
         opaque.server_login_finish(sHandle, "00");
         const dt = performance.now() - t0;
 
@@ -1271,7 +1851,6 @@ python -m http.server 8080
         const rec = ensureRegistered();
         const t0 = performance.now();
 
-        // 5a: Flip 1 bit in KE2.server_mac
         const [c1, ke1a] = parseOk(
           opaque.client_login_start(cfg.suite, cfg.context, cfg.password, randomHex(32)),
           2,
@@ -1307,7 +1886,6 @@ python -m http.server 8080
         );
         opaque.server_login_finish(s1, "00");
 
-        // 5b: Flip 1 bit in KE3.client_mac
         const [c2, ke1b] = parseOk(
           opaque.client_login_start(cfg.suite, cfg.context, cfg.password, randomHex(32)),
           2,
@@ -1399,10 +1977,302 @@ python -m http.server 8080
         }
       }
 
-      async function loadMoonOpaqueBundle() {
+      // =====================================================================
+      // TAB 2: RFC 9497 VOPRF + RFC 9578 Privacy Pass AI Quota Gateway
+      // =====================================================================
+      function runVoprfPrivacyPassDemo() {
+        if (!opaque) return;
+        const suite = $("ppSuiteSelect").value;
+        const route = $("ppRouteInput").value.trim() || "/v1/chat/completions";
+        const tamper = $("ppTamperToggle").checked;
+        const replay = $("ppReplayToggle").checked;
+
+        const t0 = performance.now();
+        const raw = opaque.voprf_privacypass_demo(suite, route, tamper, replay);
+        const dt = performance.now() - t0;
+        const res = JSON.parse(raw);
+
+        const banner = $("ppVerdictBanner");
+        let bannerClass = "ok";
+        let title = "";
+        let sub = "";
+        let pillText = "";
+        let pillCls = "ok";
+
+        if (!res.ok) {
+          bannerClass = "err";
+          title = `Execution Error: ${res.error || "Unknown error"}`;
+          sub = `Suite: ${res.suite} | Route: ${res.api_route}`;
+          pillText = "ERROR";
+          pillCls = "err";
+        } else if (res.tamper_blocked) {
+          bannerClass = "err";
+          title = "FORGED DLEQ PROOF DETECTED & BLOCKED (InvalidProof)";
+          sub =
+            "1 bit was flipped in the issuer Chaum-Pedersen DLEQ proof. Client verification failed in constant time and aborted BEFORE unblinding or redeeming.";
+          pillText = "TAMPER BLOCKED";
+          pillCls = "err";
+        } else if (res.replay_blocked) {
+          bannerClass = "warn";
+          title = "DOUBLE-SPEND REPLAY BLOCKED BY GATEWAY (DuplicateToken)";
+          sub =
+            "First anonymous redemption succeeded and marked the 32-byte nonce spent. Replaying the exact same token was immediately rejected by NonceRegistry.";
+          pillText = "REPLAY BLOCKED";
+          pillCls = "warn";
+        } else {
+          bannerClass = "ok";
+          title = "ANONYMOUS QUOTA TOKEN ISSUED, DLEQ-VERIFIED & REDEEMED";
+          sub =
+            "Client blinded request, verified issuer's hedged DLEQ proof, unblinded authenticator, and redeemed unlinkably at the AI API gateway.";
+          pillText = "VERIFIED & REDEEMED";
+          pillCls = "ok";
+        }
+
+        banner.className = `verdict-box ${bannerClass}`;
+        $("ppVerdictTitle").textContent = title;
+        $("ppVerdictSub").textContent = sub;
+        setBadge("ppVerdictPill", pillText, pillCls);
+        setBadge("ppBadgeVerdict", pillText, pillCls);
+
+        setMetric(
+          "ppMetricProof",
+          res.proof_verified ? "VALID (PASS)" : "REJECTED (InvalidProof)",
+          res.proof_verified ? "ok" : "err",
+        );
+        setMetric(
+          "ppMetricTamper",
+          tamper ? (res.tamper_blocked ? "BLOCKED" : "FAILED") : "Not Injected",
+          tamper ? (res.tamper_blocked ? "ok" : "err") : "",
+        );
+        setMetric(
+          "ppMetricRedeem",
+          res.redeem_first_ok ? "200 OK (Spent)" : "Aborted Pre-Redeem",
+          res.redeem_first_ok ? "ok" : "warn",
+        );
+        setMetric(
+          "ppMetricReplay",
+          replay
+            ? res.replay_blocked
+              ? "BLOCKED (DuplicateToken)"
+              : res.tamper_blocked
+                ? "Skipped (DLEQ Aborted)"
+                : "FAILED"
+            : "Not Injected",
+          replay ? (res.replay_blocked ? "ok" : "warn") : "",
+        );
+
+        $("ppLatestBox").innerHTML = `
+          <div><strong>${escapeHtml(res.suite)}</strong> &middot; Route <code>${escapeHtml(res.api_route)}</code> &middot; ${dt.toFixed(1)} ms</div>
+          <div class="hex-preview" style="margin-top:6px">
+            Req (${hexBytes(res.token_request_hex)} B): ${escapeHtml(shortHex(res.token_request_hex, 20, 12))}
+          </div>
+          <div class="hex-preview" style="margin-top:3px">
+            DLEQ (${hexBytes(res.dleq_proof_hex)} B): ${escapeHtml(shortHex(res.dleq_proof_hex, 20, 12))}
+          </div>`;
+
+        const rows = [
+          {
+            dir: "C -> S",
+            name: "RFC 9578 TokenRequest (Type 0x0001)",
+            size: `${hexBytes(res.token_request_hex)} B`,
+            hex: res.token_request_hex,
+          },
+          {
+            dir: "S -> C",
+            name: tamper ? "Tampered DLEQ Proof (bit 0 flipped)" : "Issuer Chaum-Pedersen DLEQ Proof",
+            size: `${hexBytes(res.dleq_proof_hex)} B`,
+            hex: res.dleq_proof_hex,
+            highlightFirstByte: tamper,
+          },
+          {
+            dir: "LOCAL",
+            name: "Client DLEQ Verification",
+            size: "VOPRF",
+            value: res.proof_verified ? "VALID — Unblinded Token" : `REJECTED — ${res.error}`,
+          },
+        ];
+
+        if (res.authenticator_hex) {
+          rows.push({
+            dir: "C -> S",
+            name: "Anonymous Token Authenticator",
+            size: `${hexBytes(res.authenticator_hex)} B`,
+            hex: res.authenticator_hex,
+          });
+        }
+        rows.push({
+          dir: "LOCAL",
+          name: "Gateway Redemption & Replay Verdict",
+          size: "RFC 9578",
+          value: res.tamper_blocked
+            ? "Redemption skipped (tampered proof blocked client-side)"
+            : res.replay_blocked
+              ? "1st Redeem: OK | 2nd Replay: BLOCKED (DuplicateToken)"
+              : res.redeem_first_ok
+                ? "1st Redeem: 200 OK (Nonce marked spent)"
+                : res.error || "Failed",
+        });
+
+        appendTimelineCard("ppTimeline", {
+          title: `Privacy Pass (${res.suite}) — ${res.api_route}`,
+          status: res.tamper_blocked ? "err" : res.replay_blocked ? "warn" : res.ok ? "ok" : "err",
+          note: sub,
+          elapsedMs: dt,
+          rows,
+        });
+      }
+
+      // =====================================================================
+      // TAB 3: RFC 9591 FROST 2-of-3 Threshold Signatures + Pedersen DKG
+      // =====================================================================
+      function runFrostThresholdDemo() {
+        if (!opaque) return;
+        const suite = $("frostSuiteSelect").value;
+        const message = $("frostMsgInput").value || "Authorize 2-of-3 treasury transfer #2026-01";
+        const injectCheater = $("frostCheaterToggle").checked;
+
+        const t0 = performance.now();
+        const raw = opaque.frost_threshold_demo(suite, message, injectCheater);
+        const dt = performance.now() - t0;
+        const res = JSON.parse(raw);
+
+        const cheaters = Array.isArray(res.cheater_detected_ids) ? res.cheater_detected_ids : [];
+        const caughtSigner2 = injectCheater && cheaters.includes(2);
+
+        // Update 3-participant node cards
+        const n1 = $("frostNode1");
+        const n2 = $("frostNode2");
+        const n3 = $("frostNode3");
+        n1.className = "signer-node ok";
+        setBadge("frostNode1Pill", "HONEST", "ok");
+        $("frostNode1Meta").textContent = "DKG verified · Valid Round-2 share z_1";
+
+        if (caughtSigner2) {
+          n2.className = "signer-node err";
+          setBadge("frostNode2Pill", "CHEATER #2", "err");
+          $("frostNode2Meta").textContent = "Corrupted share z_2' caught by RFC 9591 §5.4";
+        } else if (res.signature_verified) {
+          n2.className = "signer-node ok";
+          setBadge("frostNode2Pill", "HONEST", "ok");
+          $("frostNode2Meta").textContent = "DKG verified · Valid Round-2 share z_2";
+        } else {
+          n2.className = "signer-node";
+          setBadge("frostNode2Pill", "ERROR", "err");
+          $("frostNode2Meta").textContent = res.error || "Unexpected error";
+        }
+
+        n3.className = "signer-node";
+        setBadge("frostNode3Pill", "STANDBY", "");
+        $("frostNode3Meta").textContent = "Completed 3-round DKG · Offline during 2-of-3 sign";
+
+        const banner = $("frostVerdictBanner");
+        let bannerCls = "ok";
+        let title = "";
+        let sub = "";
+        let pillText = "";
+        let pillCls = "ok";
+
+        if (!res.ok) {
+          bannerCls = "err";
+          title = `FROST Execution Error: ${res.error || "Unknown error"}`;
+          sub = `Suite: ${res.suite}`;
+          pillText = "ERROR";
+          pillCls = "err";
+        } else if (caughtSigner2) {
+          bannerCls = "err";
+          title = `IDENTIFIABLE ABORT TRIGGERED — CHEATER PINPOINTED: Signer [${cheaters.join(", ")}]`;
+          sub =
+            "3-round Pedersen DKG succeeded, then Signer #2 submitted a corrupted Round-2 share. Per-share verification pinpointed Cheater #2 and aborted aggregation cleanly.";
+          pillText = `CHEATER [${cheaters.join(",")}] CAUGHT`;
+          pillCls = "err";
+        } else {
+          bannerCls = "ok";
+          title = `2-OF-3 THRESHOLD SCHNORR SIGNATURE VERIFIED (${hexBytes(res.signature_hex)} B)`;
+          sub =
+            "Decentralized 3-round Pedersen DKG + Feldman VSS derived group public key with zero trusted dealer; Signers #1 & #2 produced a standard prime-order Schnorr signature passing prime_order_verify.";
+          pillText = "SIGNATURE VALID";
+          pillCls = "ok";
+        }
+
+        banner.className = `verdict-box ${bannerCls}`;
+        $("frostVerdictTitle").textContent = title;
+        $("frostVerdictSub").textContent = sub;
+        setBadge("frostVerdictPill", pillText, pillCls);
+        setBadge("frostBadgeVerdict", pillText, pillCls);
+
+        setMetric("frostMetricScheme", `${res.threshold}-of-${res.max_signers} Pedersen DKG`, "");
+        setMetric(
+          "frostMetricPk",
+          res.group_pk_hex ? `${hexBytes(res.group_pk_hex)} B` : "—",
+          res.group_pk_hex ? "ok" : "",
+        );
+        setMetric(
+          "frostMetricVerify",
+          res.signature_verified
+            ? `VALID (${hexBytes(res.signature_hex)} B)`
+            : caughtSigner2
+              ? "ABORTED (Protected)"
+              : "FAILED",
+          res.signature_verified ? "ok" : "err",
+        );
+        setMetric(
+          "frostMetricCheater",
+          cheaters.length > 0 ? `Cheater IDs: [${cheaters.join(", ")}]` : "None (All Honest)",
+          cheaters.length > 0 ? "err" : "ok",
+        );
+
+        const rows = [
+          {
+            dir: "LOCAL",
+            name: "Pedersen DKG Group Public Key (PK)",
+            size: `${hexBytes(res.group_pk_hex)} B`,
+            hex: res.group_pk_hex,
+          },
+          {
+            dir: "LOCAL",
+            name: "Signed Message",
+            size: `${new TextEncoder().encode(message).length} B`,
+            value: message,
+          },
+        ];
+
+        if (res.signature_hex) {
+          rows.push({
+            dir: "C -> S",
+            name: "Aggregated Schnorr Signature (R || z)",
+            size: `${hexBytes(res.signature_hex)} B`,
+            hex: res.signature_hex,
+          });
+        }
+
+        rows.push({
+          dir: "LOCAL",
+          name: "Coordinator Aggregation & Verification",
+          size: "RFC 9591",
+          value: caughtSigner2
+            ? `ERR: ${res.error} — Malicious Signer #2 isolated before output`
+            : res.signature_verified
+              ? "prime_order_verify(msg, sig, PK) === true"
+              : res.error || "Failed",
+        });
+
+        appendTimelineCard("frostTimeline", {
+          title: `FROST ${res.threshold}-of-${res.max_signers} (${res.suite})`,
+          status: caughtSigner2 ? "err" : res.signature_verified ? "ok" : "err",
+          note: sub,
+          elapsedMs: dt,
+          rows,
+        });
+      }
+
+      // =====================================================================
+      // ESM Loader (GitHub Pages ./js_api.js first, then local _build paths)
+      // =====================================================================
+      async function loadMoonVoprfBundle() {
         const params = new URLSearchParams(window.location.search);
         const customUrl = params.get("module");
         let candidates = [
+          "./js_api.js",
           "../../_build/js/release/build/opaque/js_api/js_api.js",
           "../../_build/js/debug/build/opaque/js_api/js_api.js",
         ];
@@ -1423,10 +2293,14 @@ python -m http.server 8080
         for (const url of candidates) {
           try {
             const mod = await import(url);
-            if (typeof mod.server_setup_from_seed === "function") {
+            if (
+              typeof mod.server_setup_from_seed === "function" &&
+              typeof mod.voprf_privacypass_demo === "function" &&
+              typeof mod.frost_threshold_demo === "function"
+            ) {
               return { mod, url };
             }
-            errors.push(`${url}: loaded, but missing server_setup_from_seed export`);
+            errors.push(`${url}: loaded, but missing required unified stack exports`);
           } catch (e) {
             errors.push(`${url}: ${e instanceof Error ? e.message : String(e)}`);
           }
@@ -1443,18 +2317,26 @@ python -m http.server 8080
           "btnWrongPw",
           "btnMitm",
           "btnRunAll",
+          "btnPpRun",
+          "btnPpPresetHonest",
+          "btnPpPresetTamper",
+          "btnPpPresetReplay",
+          "btnFrostRun",
+          "btnFrostPresetHonest",
+          "btnFrostPresetCheater",
         ].forEach((id) => {
-          $(id).disabled = false;
+          const el = $(id);
+          if (el) el.disabled = false;
         });
       }
 
+      // OPAQUE listeners
       $("togglePwBtn").addEventListener("click", () => {
         const input = $("passwordInput");
         const showing = input.type === "text";
         input.type = showing ? "password" : "text";
         $("togglePwBtn").textContent = showing ? "Show" : "Hide";
       });
-
       $("suiteSelect").addEventListener("change", () => {
         if (opaque) initServer(true);
       });
@@ -1470,12 +2352,50 @@ python -m http.server 8080
           '<div class="db-empty" style="padding:12px 4px">Trace cleared. Run any scenario above to inspect live wire frames.</div>';
       });
 
+      // VOPRF + Privacy Pass listeners
+      $("btnPpRun").addEventListener("click", () => runVoprfPrivacyPassDemo());
+      $("btnPpPresetHonest").addEventListener("click", () => {
+        $("ppTamperToggle").checked = false;
+        $("ppReplayToggle").checked = false;
+        runVoprfPrivacyPassDemo();
+      });
+      $("btnPpPresetTamper").addEventListener("click", () => {
+        $("ppTamperToggle").checked = true;
+        $("ppReplayToggle").checked = false;
+        runVoprfPrivacyPassDemo();
+      });
+      $("btnPpPresetReplay").addEventListener("click", () => {
+        $("ppTamperToggle").checked = false;
+        $("ppReplayToggle").checked = true;
+        runVoprfPrivacyPassDemo();
+      });
+      $("btnPpClear").addEventListener("click", () => {
+        $("ppTimeline").innerHTML =
+          '<div class="db-empty" style="padding:12px 4px">Trace cleared. Run the Privacy Pass gateway demo above.</div>';
+      });
+
+      // FROST listeners
+      $("btnFrostRun").addEventListener("click", () => runFrostThresholdDemo());
+      $("btnFrostPresetHonest").addEventListener("click", () => {
+        $("frostCheaterToggle").checked = false;
+        runFrostThresholdDemo();
+      });
+      $("btnFrostPresetCheater").addEventListener("click", () => {
+        $("frostCheaterToggle").checked = true;
+        runFrostThresholdDemo();
+      });
+      $("btnFrostClear").addEventListener("click", () => {
+        $("frostTimeline").innerHTML =
+          '<div class="db-empty" style="padding:12px 4px">Trace cleared. Run FROST 2-of-3 DKG + signing above.</div>';
+      });
+
       try {
-        const { mod, url } = await loadMoonOpaqueBundle();
+        const { mod, url } = await loadMoonVoprfBundle();
         opaque = mod;
         const status = $("engineStatus");
         status.className = "pill ok";
-        status.innerHTML = `<span class="dot"></span>Loaded: ${escapeHtml(url.split("/").slice(-3).join("/"))}`;
+        const shortUrl = url.startsWith("./") ? url : url.split("/").slice(-3).join("/");
+        status.innerHTML = `<span class="dot"></span>Loaded: ${escapeHtml(shortUrl)}`;
         enableControls();
         initServer(true);
       } catch (err) {
@@ -1485,7 +2405,7 @@ python -m http.server 8080
         $("loadError").classList.add("show");
         $("loadErrorDetail").textContent =
           (err instanceof Error ? err.message : String(err)) +
-          " — Build the MoonBit JS ESM bundle and serve the repository root over HTTP (ES modules require HTTP, not file://).";
+          " — Build the MoonBit JS ESM bundle and serve over HTTP (ES modules require HTTP, not file://).";
       }
     </script>
   </body>

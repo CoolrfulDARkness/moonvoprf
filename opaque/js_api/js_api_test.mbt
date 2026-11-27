@@ -419,3 +419,172 @@ test "js_api: unicode UTF-8 password, context, and identities roundtrip" {
   assert_eq(login_c_fin[1], login_s_fin[0])
   assert_eq(login_c_fin[2], reg_fin[1])
 }
+
+///|
+fn json_extract_string(json : String, key : String) -> String {
+  let needle = "\"" + key + "\":\""
+  let n = json.length()
+  let m = needle.length()
+  for i = 0; i <= n - m; i = i + 1 {
+    let mut matched = true
+    for j = 0; j < m; j = j + 1 {
+      if json.code_unit_at(i + j) != needle.code_unit_at(j) {
+        matched = false
+        break
+      }
+    }
+    if matched {
+      let sb = StringBuilder()
+      let mut k = i + m
+      while k < n {
+        let cu = json.code_unit_at(k)
+        if cu == '"'.to_int().to_uint16() {
+          return sb.to_string()
+        }
+        if cu == '\\'.to_int().to_uint16() && k + 1 < n {
+          sb.write_char(json.code_unit_at(k).to_int().unsafe_to_char())
+          sb.write_char(json.code_unit_at(k + 1).to_int().unsafe_to_char())
+          k = k + 2
+        } else {
+          sb.write_char(cu.to_int().unsafe_to_char())
+          k = k + 1
+        }
+      }
+    }
+  }
+  abort("JSON key not found: " + key + " in " + json)
+}
+
+///|
+fn check_voprf_pp_suite(
+  suite : String,
+  expected_suite_label : String,
+  expected_req_hex_len : Int32,
+  expected_proof_hex_len : Int32,
+  expected_auth_hex_len : Int32,
+) -> Unit raise {
+  let route = "/v1/chat/completions"
+
+  // 1. Honest issuance + redemption
+  let normal = @js_api.voprf_privacypass_demo(suite, route, false, false)
+  assert_true(normal.contains("\"ok\":true"))
+  assert_eq(json_extract_string(normal, "suite"), expected_suite_label)
+  assert_eq(json_extract_string(normal, "api_route"), route)
+  assert_true(normal.contains("\"proof_verified\":true"))
+  assert_true(normal.contains("\"tamper_blocked\":false"))
+  assert_true(normal.contains("\"redeem_first_ok\":true"))
+  assert_true(normal.contains("\"replay_blocked\":false"))
+  assert_eq(json_extract_string(normal, "error"), "")
+  assert_eq(
+    json_extract_string(normal, "token_request_hex").length(),
+    expected_req_hex_len,
+  )
+  assert_eq(
+    json_extract_string(normal, "dleq_proof_hex").length(),
+    expected_proof_hex_len,
+  )
+  assert_eq(
+    json_extract_string(normal, "authenticator_hex").length(),
+    expected_auth_hex_len,
+  )
+
+  // 2. Tampered DLEQ proof -> InvalidProof rejection
+  let tampered = @js_api.voprf_privacypass_demo(suite, route, true, false)
+  assert_true(tampered.contains("\"ok\":true"))
+  assert_true(tampered.contains("\"proof_verified\":false"))
+  assert_true(tampered.contains("\"tamper_blocked\":true"))
+  assert_true(tampered.contains("\"redeem_first_ok\":false"))
+  assert_true(tampered.contains("\"replay_blocked\":false"))
+  assert_eq(json_extract_string(tampered, "authenticator_hex"), "")
+  assert_eq(json_extract_string(tampered, "error"), "InvalidProof")
+
+  // 3. Double-spend replay -> DuplicateToken rejection
+  let replay = @js_api.voprf_privacypass_demo(suite, route, false, true)
+  assert_true(replay.contains("\"ok\":true"))
+  assert_true(replay.contains("\"proof_verified\":true"))
+  assert_true(replay.contains("\"tamper_blocked\":false"))
+  assert_true(replay.contains("\"redeem_first_ok\":true"))
+  assert_true(replay.contains("\"replay_blocked\":true"))
+  assert_eq(json_extract_string(replay, "error"), "DuplicateToken")
+}
+
+///|
+fn check_frost_suite(
+  suite : String,
+  expected_suite_label : String,
+  expected_pk_hex_len : Int32,
+  expected_sig_hex_len : Int32,
+) -> Unit raise {
+  let msg = "Authorize 2-of-3 FROST treasury transfer #2026"
+
+  // 1. Honest 3-round Pedersen DKG + 2-of-3 signing + verification
+  let honest = @js_api.frost_threshold_demo(suite, msg, false)
+  assert_true(honest.contains("\"ok\":true"))
+  assert_eq(json_extract_string(honest, "suite"), expected_suite_label)
+  assert_true(honest.contains("\"threshold\":2"))
+  assert_true(honest.contains("\"max_signers\":3"))
+  assert_true(honest.contains("\"signature_verified\":true"))
+  assert_true(honest.contains("\"inject_cheater\":false"))
+  assert_true(honest.contains("\"cheater_detected_ids\":[]"))
+  assert_eq(json_extract_string(honest, "error"), "")
+  assert_eq(
+    json_extract_string(honest, "group_pk_hex").length(),
+    expected_pk_hex_len,
+  )
+  assert_eq(
+    json_extract_string(honest, "signature_hex").length(),
+    expected_sig_hex_len,
+  )
+
+  // 2. Malicious Signer #2 share corruption -> Identifiable Abort CheaterDetected([2])
+  let cheated = @js_api.frost_threshold_demo(suite, msg, true)
+  assert_true(cheated.contains("\"ok\":true"))
+  assert_true(cheated.contains("\"signature_verified\":false"))
+  assert_true(cheated.contains("\"inject_cheater\":true"))
+  assert_true(cheated.contains("\"cheater_detected_ids\":[2]"))
+  assert_eq(json_extract_string(cheated, "signature_hex"), "")
+  assert_eq(json_extract_string(cheated, "error"), "CheaterDetected([2])")
+}
+
+///|
+test "js_api: voprf_privacypass_demo ristretto255 normal, tamper & double-spend" {
+  // TokenRequest = 3 + 32 = 35B (70 hex), Proof = 64B (128 hex), Auth = 64B (128 hex)
+  check_voprf_pp_suite("ristretto255", "ristretto255-SHA512", 70, 128, 128)
+}
+
+///|
+test "js_api: voprf_privacypass_demo p256 normal, tamper & double-spend" {
+  // TokenRequest = 3 + 33 = 36B (72 hex), Proof = 64B (128 hex), Auth = 32B (64 hex)
+  check_voprf_pp_suite("p256", "P256-SHA256", 72, 128, 64)
+}
+
+///|
+test "js_api: frost_threshold_demo ristretto255 DKG+sign & cheater detection" {
+  // Ristretto255 PK = 32B (64 hex), Signature = 64B (128 hex)
+  check_frost_suite("ristretto255", "FROST-RISTRETTO255-SHA512", 64, 128)
+}
+
+///|
+test "js_api: frost_threshold_demo p256 DKG+sign & cheater detection" {
+  // P-256 compressed PK = 33B (66 hex), Signature = 33 + 32 = 65B (130 hex)
+  check_frost_suite("p256", "FROST-P256-SHA256", 66, 130)
+}
+
+///|
+test "js_api: unified demos unknown suite and JSON string escaping" {
+  let bad_pp = @js_api.voprf_privacypass_demo(
+    "invalid-suite", "/api", false, false,
+  )
+  assert_true(bad_pp.contains("\"ok\":false"))
+  assert_eq(json_extract_string(bad_pp, "error"), "UnknownSuite")
+
+  let bad_frost = @js_api.frost_threshold_demo("invalid-suite", "msg", false)
+  assert_true(bad_frost.contains("\"ok\":false"))
+  assert_eq(json_extract_string(bad_frost, "error"), "UnknownSuite")
+
+  let escaped_pp = @js_api.voprf_privacypass_demo(
+    "ristretto255", "/v1/\"quoted\"\\path", false, false,
+  )
+  assert_true(escaped_pp.contains("\"ok\":true"))
+  assert_true(escaped_pp.contains("\\\"quoted\\\"\\\\path"))
+}

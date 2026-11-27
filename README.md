@@ -1,8 +1,22 @@
 # moonvoprf
 
-**纯 MoonBit、零 C/FFI 依赖、恒定时间防侧信道的 IETF 现代隐私认证与门限密码协议栈（RFC 9497 VOPRF + RFC 9578 Privacy Pass + RFC 9807 OPAQUE-3DH + RFC 9591 FROST）**
+**纯 MoonBit、零 C/FFI 依赖、算法级恒定时间的 IETF 现代隐私认证与门限密码协议栈（RFC 9497 VOPRF + RFC 9578 Privacy Pass + RFC 9807 OPAQUE-3DH + RFC 9591 FROST）**
 
-> 在单一**零重复底层密码底座**之上完整构建 **RFC 9497（OPRF / VOPRF / POPRF）+ RFC 9578（Privacy Pass 匿名配额）+ RFC 9807（OPAQUE-3DH 增强口令认证密钥交换）+ RFC 9591（FROST 门限 Schnorr 签名 + Pedersen DKG + Feldman VSS）** 四大 IETF 现代隐私与门限密码标准。全仓 0 份重复 SHA-2、0 份重复 Ristretto255、0 份重复 P-256、0 份重复 OPRF 实现，一套纯 MoonBit 代码零修改运行于 **WebAssembly (Wasm) / JavaScript (JS / ESM) / Native (MSVC / Clang)** 三端。
+> 在单一**零重复底层密码底座**之上完整构建 **RFC 9497（OPRF / VOPRF / POPRF）+ RFC 9578（Privacy Pass 匿名配额）+ RFC 9807（OPAQUE-3DH 增强口令认证密钥交换）+ RFC 9591（FROST 门限 Schnorr 签名 + Pedersen DKG + Feldman VSS）** 四大 IETF 现代隐私与门限密码标准。全仓 0 份重复 SHA-2、0 份重复 Ristretto255、0 份重复 P-256、0 份重复 OPRF 实现，零外部依赖（`moon.mod` 0 deps），一套纯 MoonBit 代码零修改运行于 **WebAssembly (Wasm) / JavaScript (JS / ESM) / Native (MSVC / Clang)** 三端。
+
+- **在线交互式四协议浏览器实验室（GitHub Pages）**：<https://coolrfuldarkness.github.io/moonvoprf/>  
+  无需安装即可在浏览器中实时体验纯 MoonBit 编译的 JS ESM 密码实验室：
+  1. **RFC 9807 OPAQUE-3DH**：零知识注册、3DH 双向登录、抗用户枚举 Fake `KE2`、错口令与 MITM 1-bit MAC 篡改阻断；
+  2. **RFC 9497 VOPRF + RFC 9578 Privacy Pass**：AI API 匿名配额签发、DLEQ 1-bit 篡改拦截（`InvalidProof`）与双花重放阻断（`DuplicateToken`）；
+  3. **RFC 9591 FROST 2-of-3**：3 轮去中心化 Pedersen DKG + Feldman VSS + 2 轮门限签名 + 作弊者 `#2` 精准归因（`CheaterDetected([2])`）。
+
+---
+
+## 安装（mooncakes.io）
+
+```bash
+moon add CoolrfulDARkness/moonvoprf
+```
 
 ---
 
@@ -12,17 +26,17 @@
   - `crypto/ct`：无分支恒定时间比较、条件选择与防死代码消除内存清零（`zeroize` / `zeroize_u32` / `zeroize_u64`）。
   - `crypto/sha2`：FIPS 180-4 SHA-256 / SHA-512 + **RFC 9380 `expand_message_xmd`**（含 >255B 超长 DST 自动折叠）。
   - `crypto/kdf`：直接复用 `crypto/sha2` 的流式 `clone()` 构建 **RFC 2104 HMAC-SHA256/512**、**RFC 5869 HKDF-SHA256/512**、**RFC 8018 PBKDF2**、**RFC 7693 BLAKE2b**、**RFC 9106 Argon2id**、**RFC 7914 scrypt** 与带 DJB 快速密钥擦除棘轮的 **ChaCha20 DRBG**。
-  - `crypto/ristretto255`：**RFC 9496 Ristretto255** 恒定时间 4-bit 固定窗口标量乘、严格规范 32B 编解码与 Elligator-2 `from_uniform_bytes`。
+  - `crypto/ristretto255`：**RFC 9496 Ristretto255** 恒定时间 4-bit 固定窗口标量乘、无分支标量算术、严格规范 32B 编解码与 Elligator-2 `from_uniform_bytes`。
   - `crypto/p256`：**NIST P-256 (`secp256r1`)** CIOS Montgomery 恒定时间算术、完备无分支 Jacobian 点加、严格 33B SEC1 压缩编解码与 **RFC 9380 Simplified SWU (`Z = -10`)**。
   - `crypto/x25519`：**RFC 7748 X25519** 恒定时间 Montgomery Ladder 与全 12 类小阶点拒收（`x25519_checked`）。
 - **RFC 9497 OPRF / VOPRF / POPRF + 批量 DLEQ 零知识证明（`voprf`）**：
-  - 支持 `ristretto255-SHA512` 与 `P256-SHA256` 双套件 × 全部 3 种模式（`Mode::Oprf` / `Mode::Voprf` / `Mode::Poprf`）；
+  - 支持 `ristretto255-SHA512` 与 `P256-SHA256` 双套件 × 全部 3 种模式（`Mode::Oprf` / `Mode::Voprf` / `Mode::Poprf`），采用绑定输入与 `info` 的 Hedged DLEQ Nonce 防私钥恢复；
   - 逐字节 100% 通过官方 IETF `allVectors.json` **16/16 官方向量** + 22+ 项安全对抗测试。
 - **RFC 9578 Privacy Pass AI API 匿名配额令牌（`privacypass`）**：
-  - Type `0x0001` 盲签发与匿名核销（`Issuer` / `Client` / `NonceRegistry`），防双花重放且防止伪造令牌污染正常 Nonce。
+  - Type `0x0001` 盲签发与匿名核销（`Issuer` / `Client` / `NonceRegistry`），先恒定时间验签后标记 Nonce，防双花重放且防止伪造令牌污染正常 Nonce。
 - **RFC 9807 OPAQUE-3DH 增强口令认证（`opaque` + `opaque/js_api` + `examples/web-demo`）**：
   - **直接复用 `voprf` 包执行 RFC 9497 Base OPRF（Mode `0x00`）**，支持 `OPAQUE-Ristretto255-SHA512`、`OPAQUE-Ristretto255-Curve25519-SHA512`（X25519 AKE）与 `OPAQUE-P256-SHA256` 全部 3 套密码套件，内置 Argon2id / scrypt / PBKDF2 KSF 与抗用户枚举 Fake `KE2`；
-  - 逐字节 100% 通过 **RFC 9807 Appendix C 全部 9 组官方向量** + **27 项对抗安全测试**，并附带浏览器交互式 Web Demo（`opaque/js_api` 编译为 JS ESM，Node.js 冒烟 16/16 全绿）。
+  - 逐字节 100% 通过 **RFC 9807 Appendix C 全部 9 组官方向量** + **27 项对抗安全测试**；`opaque/js_api` 编译为零依赖 JS ESM，完整导出四协议交互演示，Node.js 冒烟 **28/28 全绿**。
 - **RFC 9591 FROST 门限 Schnorr 签名 + Pedersen DKG + Feldman VSS（`frost`）**：
   - 基于泛型 `SuiteOps[S, E]` **直接实例化于共享 `crypto/ristretto255` 与 `crypto/p256`**，提供可信分发者（Trusted Dealer）、去中心化 3 轮 Pedersen DKG（带 Schnorr PoK 与跨轮 Transcript 绑定）、一次性 Nonce 强制清零消费与 **Identifiable Abort 作弊者精准归因**；
   - 逐字节 100% 通过 **RFC 9591 Appendix E.3 & E.4 全部官方向量** + **26 项安全对抗测试**。
@@ -44,7 +58,7 @@ moon run --target wasm cmd/main
 6. RFC 9591 FROST 2-of-3 Pedersen DKG + 门限签名 + Identifiable Abort 捕获作弊节点 `[3]` + Nonce 复用拦截；
 7. 综合对抗安全演练（伪造 DLEQ / 非规范 Ristretto255 / POPRF `info` 替换）。
 
-### 2. 运行全量三端零警告回归测试（171/171 PASS）
+### 2. 运行全量三端零警告回归测试（176/176 PASS）
 ```bash
 moon info && moon fmt --check && moon check -d
 moon test --target wasm -d
@@ -57,11 +71,11 @@ moon test --target native -d   # Windows 下需先加载 VS MSVC vcvars64.bat
 python harness/interop_openssl.py
 ```
 
-### 4. 构建并运行 OPAQUE JS ESM 浏览器演示与 Node.js 冒烟（16/16 PASS）
+### 4. 构建并运行四协议统一 JS ESM 浏览器实验室与 Node.js 冒烟（28/28 PASS）
 ```bash
 moon build opaque/js_api --target js --release
 node examples/web-demo/smoke.mjs
-# 交互式浏览器实验室（需 HTTP 服务）：
+# 本地交互式浏览器实验室（需 HTTP 服务）：
 python -m http.server 8080
 # 打开 http://localhost:8080/examples/web-demo/
 ```
@@ -87,10 +101,21 @@ let (r1_sec, r1_pkg) = @frost.dkg_part1(ops, 1, 3, 2, drbg).unwrap()
 
 ---
 
+## 威胁模型与非目标（Threat Model & Non-Goals）
+
+本库致力于在纯 MoonBit 源码层实现严格的密码学规范与算法级恒定时间防护，但明确声明以下安全边界与非目标（详见 [`docs/SECURITY_AUDIT.md`](docs/SECURITY_AUDIT.md)）：
+
+- **算法级恒定时间 vs. 宿主运行时侧信道**：源码采用无分支 `crypto/ct`、4-bit 固定窗口标量乘、完备无分支 P-256 Jacobian 加法、无分支 Ristretto255 标量规约以及防死代码消除内存清零；但编译运行于 JavaScript JIT、WebAssembly VM 或带 GC 的托管堆时，运行时优化与 GC 搬移不在本库控制范围内，**不承诺硬件 CPU 周期级防微架构/缓存侧信道或物理内存零残留**。
+- **外部 CSPRNG 熵源责任**：为保持 100% Zero-FFI 与 Wasm/JS/Native 三端零依赖，本库不内置操作系统熵源调用；生产环境**必须**由宿主密码学安全随机源（浏览器 `crypto.getRandomValues`、Node.js `node:crypto.randomBytes`、OS `getrandom`/`BCryptGenRandom`）提供所有随机种子与 Nonce。
+- **防双花持久化责任**：`privacypass::NonceRegistry` 是内存参考实现；多副本生产网关须将已消费 Nonce 原子写入外部共享持久化存储（如 Redis `SET NX` 或唯一键数据库）。
+- **第三方审计状态**：全栈已通过全部 IETF 官方向量、OpenSSL 3.5.6 实时互验与内部红队审计（见 [`docs/SECURITY_AUDIT.md`](docs/SECURITY_AUDIT.md)），但**尚未经过独立第三方商业密码机构正式审计**。
+
+---
+
 ## 仓库架构与文档导航
 
 ```text
-moonvoprf/                          # 16 packages · 65 .mbt files · 24,819 LOC · 171/171 tests (3 targets)
+moonvoprf/                          # 16 packages · Zero external deps · 176/176 tests (3 targets)
 ├── crypto/                         # 单一共享密码底座（ZERO duplicate SHA-2 / Ristretto255 / P-256 / OPRF）
 │   ├── ct/                         # 无分支恒定时间原语与防 DSE 内存清零
 │   ├── sha2/                       # FIPS 180-4 SHA-256 / SHA-512 + RFC 9380 expand_message_xmd
@@ -101,19 +126,25 @@ moonvoprf/                          # 16 packages · 65 .mbt files · 24,819 LOC
 ├── voprf/                          # RFC 9497 Base OPRF / VOPRF / POPRF + 批量 DLEQ (16 官方向量 + 对抗测试)
 ├── privacypass/                    # RFC 9578 Type 0x0001 Privacy Pass / AI API 匿名配额令牌
 ├── opaque/                         # RFC 9807 OPAQUE-3DH aPAKE（直接委托 voprf + 9 官方向量 + 27 对抗测试）
-│   └── js_api/                     # 纯 String 协议桥接，编译为零依赖 JS ES Module
+│   └── js_api/                     # 纯 String / JSON 协议桥接，编译为零依赖 JS ES Module（覆盖全部 4 协议）
 ├── frost/                          # RFC 9591 FROST 门限 Schnorr + Pedersen DKG + Feldman VSS (44 项测试)
-├── examples/web-demo/              # 浏览器零依赖 OPAQUE-3DH 交互式实验室 + Node.js 冒烟脚本
+├── examples/web-demo/              # 浏览器四协议交互式实验室 (GitHub Pages) + Node.js 28/28 冒烟脚本
 ├── cmd/main/                       # 7 阶段一键可运行统一实景演示 CLI
 ├── bench/                          # 23 项三端性能基准套件 (VOPRF + X25519 + OPAQUE + FROST)
 ├── harness/                        # OpenSSL 3.5.6 ⇄ MoonVOPRF 双向实时跨语言对拍 Harness (7/7 PASS)
+├── THIRD_PARTY_NOTICES.md          # IETF RFC / FIPS 官方向量与 OpenSSL 对拍来源声明
 └── docs/
     ├── ARCHITECTURE.md             # 零重复分层架构、共享依赖拓扑、RFC 逐条款覆盖矩阵与去重审计
-    └── VERIFICATION_LOG.md         # 六层验证闭环、171/171 三端实测数据与研发防错实录
+    ├── VERIFICATION_LOG.md         # 六层验证闭环、三端实测数据与研发防错实录
+    ├── SECURITY_AUDIT.md           # P0/P1 安全审计修复实录、零重复收敛核验与残余威胁模型
+    └── DEFENSE_QA.md               # 密码学核心原理与评审答辩白板速查表
 ```
 
 - 详细分层架构、零重复去重审计与 RFC 9497/9578/9807/9591 逐条款覆盖矩阵：见 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)。
-- 171/171 三端零警告实测结果、OpenSSL 3.5.6 对拍与 JS ESM 冒烟日志：见 [`docs/VERIFICATION_LOG.md`](docs/VERIFICATION_LOG.md)。
+- 内部红队 P0/P1 安全审计修复实录与威胁模型：见 [`docs/SECURITY_AUDIT.md`](docs/SECURITY_AUDIT.md)。
+- 六层验证闭环、三端零警告实测结果与 OpenSSL 3.5.6 对拍实录：见 [`docs/VERIFICATION_LOG.md`](docs/VERIFICATION_LOG.md)。
+- 评审答辩白板 Q&A 速查表：见 [`docs/DEFENSE_QA.md`](docs/DEFENSE_QA.md)。
+- IETF / FIPS 官方向量与跨语言对拍基准声明：见 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)。
 
 ---
 

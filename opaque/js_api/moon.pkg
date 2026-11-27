@@ -1,12 +1,12 @@
 import {
   "CoolrfulDARkness/moonvoprf/crypto/kdf",
+  "CoolrfulDARkness/moonvoprf/crypto/sha2",
+  "CoolrfulDARkness/moonvoprf/frost",
   "CoolrfulDARkness/moonvoprf/opaque",
+  "CoolrfulDARkness/moonvoprf/privacypass" @pp,
+  "CoolrfulDARkness/moonvoprf/voprf",
   "moonbitlang/core/encoding/utf8",
 }
-
-import {
-  "CoolrfulDARkness/moonvoprf/crypto/sha2",
-} for "test"
 
 options(
   link: {
@@ -21,6 +21,8 @@ options(
         "server_login_fake",
         "client_login_finish",
         "server_login_finish",
+        "voprf_privacypass_demo",
+        "frost_threshold_demo",
       ],
       "format": "esm",
     },

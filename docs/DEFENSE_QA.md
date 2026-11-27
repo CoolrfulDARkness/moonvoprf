@@ -1,0 +1,68 @@
+# MoonVOPRF 评审答辩白板速查表（Judge Defense Q&A）
+
+> 面向密码学与系统安全评审的 5 个最高频硬核追问，附代码精确锚点与关键公式，便于 60 秒内精准作答。
+
+---
+
+## Q1：VOPRF 批量 DLEQ 证明的健全性（Soundness）如何保证？为什么 `derive_proof_r` 必须用 Hedged Nonce？
+
+**核心原理**：
+1. **批量压缩健全性（RFC 9497 §2.2，`voprf/dleq.mbt`）**：
+   - 直接对 $m$ 对 $(C_i, D_i)$ 逐个做 Chaum-Pedersen 证明开销为 $O(m)$ 证明体积；RFC 9497 先用 `compute_seed` 将服务端公钥 $B_m$ 绑定，再对每项派生伪随机权重 $d_i = \text{HashToScalar}(\text{seed} \parallel i \parallel C_i \parallel D_i \parallel \text{"Composite"})$，构造线性组合 $M = \sum d_i C_i$、$Z = \sum d_i D_i$，从而将批量等价性归约到单一常量体积（`64 B`）的 DLEQ 证明 $(c, s)$：验证 $c \stackrel{?}{=} H(B_m \parallel M \parallel Z \parallel t_2 \parallel t_3 \parallel \text{"Challenge"})$，其中 $t_2 = s G - c B_m$、$t_3 = s M - c Z$。
+   - 若任意单个 $D_j \ne k C_j$，由于 $d_j$ 在确定 $(C_j, D_j)$ 后由随机预言机生成，攻击者使 $\sum d_i (D_i - k C_i) = \mathcal{O}$ 的概率仅为 $1/q \approx 2^{-252}$。
+2. **Hedged Nonce 防止私钥恢复（`voprf/protocol.mbt::derive_proof_r`）**：
+   - DLEQ 响应方程为 $s = r - c \cdot k \pmod q$。若服务端两次对不同盲化元素（或不同 POPRF `info`）意外复用同一 `seed`，而旧式派生只算 $r = H(\text{seed} \parallel k)$，则两次证明共享同一 $r$ 但拥有不同挑战 $c_1 \ne c_2$，攻击者只需一步即可反解服务端长期私钥：$k = (s_1 - s_2)(c_2 - c_1)^{-1} \bmod q$。
+   - 我们在审计 `8face6d` 中将 `derive_proof_r` 升级为 `HedgedProofRandom-`，用显式长度前缀绑定 `seed`、`sk`、`info` 以及当次批量全部 `blinded_elements`，即使上层误复用 `seed`，只要输入或 `info` 不同，生成的 $r$ 在密码学上完全独立。
+
+---
+
+## Q2：为什么底层不直接用 Ed25519，而是专门实现 RFC 9496 Ristretto255？Elligator-2 在其中起什么作用？
+
+**核心原理（`crypto/ristretto255/ristretto255.mbt`）**：
+1. **消除 Cofactor $h = 8$ 带来的协议灾难**：
+   - Curve25519 / Ed25519 群阶为 $8 \ell$，存在 8 阶小阶子群。VOPRF、OPAQUE、FROST 的安全证明全部假设底层是**素数阶群（Prime-Order Group）**。若直接用 Ed25519，攻击者可向 VOPRF 服务端注入小阶点触发密钥位泄漏，或在 FROST / DLEQ 中构造不同编码表示同一商群元素导致延展性（Malleability）与重放绕过。
+   - **Ristretto255** 通过在 Edwards 曲线与 Jacobi 四次曲线之间构造 4-to-1 商群映射，把每个等价类唯一规范化为 32 字节编码；反序列化严格校验高比特、域边界、平方根存在性与非负性，保证解码出的任何合法字节串都严格落在唯一素数阶群 $\mathcal{G}$ 中，无任何小阶分量。
+2. **双分支 Elligator-2（`from_uniform_bytes`）实现不可区分的 `hash_to_group`**：
+   - VOPRF 与 OPAQUE 必须将口令/令牌均匀哈希到群点且**绝不能暴露其离散对数**（不能用 $H(x) \cdot G$）。
+   - `Point::from_uniform_bytes(b64)` 将 `expand_message_xmd` 产出的 64 字节拆为两个 32 字节字段元素，分别运行恒定时间 Elligator-2 映射得到两点 $P_1, P_2$ 后相加 $P_1 + P_2$。单次 Elligator-2 只覆盖约一半群元素，两路独立映射相加在随机预言机模型下严格统计不可区分于群上均匀分布（Indifferentiability）。
+
+---
+
+## Q3：OPAQUE 如何在“零代码重复”前提下复用 `voprf`？抗用户枚举 Fake `KE2` 为什么能瞒过攻击者？
+
+**核心原理（`opaque/{opaque,registration,ake}.mbt`）**：
+1. **零重复委托架构**：
+   - RFC 9807 OPAQUE 的第一阶段本质就是 RFC 9497 **Base OPRF（Mode `0x00`）**。我们在 `7342711` 中彻底删除了独立的 `moonopaque/oprf` 副本，`opaque` 直接调用 `@voprf.{oprf_blind, oprf_blind_with_scalar, oprf_blind_evaluate, oprf_finalize, derive_key_pair_for_mode(..., Mode::Oprf, ...), validate_public_key}`；`ClientRegistrationState` 与 `ClientLoginState` 内部直接持有 `@voprf.BlindState`，实现 0 份重复 OPRF 代码且 9/9 RFC 9807 Appendix C 官方向量逐字节通过。
+2. **抗用户枚举 Fake `KE2`（RFC 9807 §6.3.2.2 & §10.9，`generate_ke2_for_unknown_user`）**：
+   - 若服务端对不存在的用户名直接返回 `404 User Not Found` 或跳过 OPRF 计算，攻击者可通过响应或时序批量枚举注册邮箱。
+   - 本实现对未知用户使用长期秘密 `oprf_seed` 与 `credential_identifier` 确定性派生伪造记录并照常执行完整的 OPRF 盲求值 + 3DH 密钥协商，返回与真实用户**字节长度与结构完全一致**的 `KE2`（Ristretto255/Curve25519 均 `320 B`，P-256 均 `259 B`）。客户端解盲后解封 Envelope 时在恒定时间比对 `auth_tag` 失败（`InvalidEnvelopeTag`）——这与“用户存在但口令错误”的表现完全不可区分。
+
+---
+
+## Q4：FROST 为什么只需 2 轮通信就能抵抗 Wagner / ROS 亚指数攻击？Identifiable Abort 是如何精确定位作弊者的？
+
+**核心原理（`frost/{signing,nonce,dkg}.mbt`）**：
+1. **绑定因子 $\rho_i$ 粉碎 Wagner / ROS 并发攻击（RFC 9591 §4.4）**：
+   - 早期 2 轮门限 Schnorr 协议（仅承诺单个 $D_i = d_i G$）会被 Drijvers 等人提出的并发 $k$-sum / Wagner / ROS 攻击在多项式或亚指数时间内伪造签名，因为攻击者可以并行开启多个会话并自适应线性组合承诺 $R$。
+   - RFC 9591 要求每个签名者在 Round 1 提交**一对**一次性承诺 $(D_i, E_i)$，并在 Round 2 根据完整群公钥 $PK$、消息摘要 $H_4(m)$ 以及**严格升序编码的全员承诺列表** $H_5(L)$ 为每个参与者计算唯一绑定因子：
+     $$\rho_i = H_1(PK \parallel H_4(m) \parallel H_5(L) \parallel i)$$
+   - 群承诺变为 $R = \sum_{i \in S} (D_i + \rho_i E_i)$。一旦消息或任何一人的承诺变动，所有人的 $\rho_i$ 都会经随机预言机整体重随机化，彻底破坏 ROS 攻击所需的线性代数可控性；同时 `SigningNonces::consume()` 强制一次性消费并立即覆写为 `scalar_zero`，阻断 Nonce 复用私钥泄漏。
+2. **RFC 9591 §5.4 Identifiable Abort（`frost/signing.mbt::aggregate`）**：
+   - 聚合器收到份额 $\{z_i\}$ 后，利用 Pedersen DKG / Feldman VSS 产生的每个成员公开验证份额 $Y_i$，逐一校验 Schnorr 份额方程：
+     $$z_i \cdot G \stackrel{?}{=} (D_i + \rho_i E_i) + (c \cdot \lambda_i) \cdot Y_i$$
+   - 其中 $\lambda_i$ 为该参与者在当前签名集合中的拉格朗日插值系数。由于 $Y_i$ 公开可验证且 $z_i$ 绑定了 $i$ 的唯一份额，聚合器无需知晓任何诚实节点的私钥份额，即可精确挑出全部不满足等式的作弊节点 ID 并返回 `Err(FrostError::CheaterDetected(ids))`（例如交互实验室与 CLI 实测精准捕获 `[2]` 或 `[3]`）。
+
+---
+
+## Q5：运行在 JS / Wasm / GC 语言上的密码库，你们的“恒定时间”边界和 Threat Model 到底是什么？
+
+**诚实、可验证的工程回答（见 `docs/SECURITY_AUDIT.md` §4）**：
+1. **我们在源码与算法层做满了可控防线**：
+   - 所有秘密比较走无分支异或累加（`crypto/ct::ct_eq`）；
+   - 标量乘全部采用 **4-bit 固定窗口 + 全表恒定时间查表**（绝不使用 secret-dependent `double-and-add` 分支或查表索引）；
+   - P-256 使用完备无分支 Jacobian 点加公式与 CIOS Montgomery 算术；Ristretto255 的 `Scalar::add` / `sc_mont_mul` 已消除数据相关分支；
+   - 敏感缓冲与 FROST `SigningNonces`、DKG 多项式均在消费后主动覆写清零（带防死代码消除 sink）。
+2. **我们明确声明运行时的物理边界（Non-Goals）**：
+   - 我们**绝不夸大声称**纯高级语言编译到 JS JIT / Wasm VM / 带 GC 托管堆后能提供等价于手写汇编 + HSM 的硬件周期级恒定时间或零拷贝物理擦除保证——JIT 推测编译或 GC 搬移属于宿主运行时信任基（TCB）。
+   - 同时，因为本库坚持 100% Zero-FFI 跨三端可移植，**真随机源（CSPRNG）与多节点持久化 `NonceRegistry` 由宿主集成层提供**（例如浏览器 WebCrypto `crypto.getRandomValues`、Node `node:crypto`、Redis `SET NX`）。
+   - 这种“源码算法级严格恒定时间 + 官方向量与 OpenSSL 实时互验 + 诚实披露 TCB/运行时边界”的工程姿态，正是现代内存安全密码库（如 RustCrypto / Go `crypto` / WebAssembly 隐私协议栈）的标准实践。

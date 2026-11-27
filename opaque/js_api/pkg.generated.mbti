@@ -10,6 +10,8 @@ pub fn client_register_finish(String, String, String, String, String, String) ->
 
 pub fn client_register_start(String, String, String) -> String
 
+pub fn frost_threshold_demo(String, String, Bool) -> String
+
 pub fn server_login_fake(String, String, String, String, String, String, String, String, String, String) -> String
 
 pub fn server_login_finish(String, String) -> String
@@ -19,6 +21,8 @@ pub fn server_login_start(String, String, String, String, String, String, String
 pub fn server_register_response(String, String, String, String, String, String) -> String
 
 pub fn server_setup_from_seed(String, String) -> String
+
+pub fn voprf_privacypass_demo(String, String, Bool, Bool) -> String
 
 // Errors
 

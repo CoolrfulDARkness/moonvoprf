@@ -127,9 +127,41 @@ const SUITES = [
   },
 ];
 
+const VOPRF_PP_SUITES = [
+  {
+    id: "ristretto255",
+    label: "ristretto255-SHA512",
+    reqBytes: 35,
+    proofBytes: 64,
+    authBytes: 64,
+  },
+  {
+    id: "p256",
+    label: "P256-SHA256",
+    reqBytes: 36,
+    proofBytes: 64,
+    authBytes: 32,
+  },
+];
+
+const FROST_SUITES = [
+  {
+    id: "ristretto255",
+    label: "FROST-RISTRETTO255-SHA512",
+    pkBytes: 32,
+    sigBytes: 64,
+  },
+  {
+    id: "p256",
+    label: "FROST-P256-SHA256",
+    pkBytes: 33,
+    sigBytes: 65,
+  },
+];
+
 async function main() {
   const bundlePath = resolveBundlePath();
-  const opaque = await import(pathToFileURL(bundlePath).href);
+  const api = await import(pathToFileURL(bundlePath).href);
 
   const requiredExports = [
     "server_setup_from_seed",
@@ -141,22 +173,29 @@ async function main() {
     "server_login_fake",
     "client_login_finish",
     "server_login_finish",
+    "voprf_privacypass_demo",
+    "frost_threshold_demo",
   ];
   for (const name of requiredExports) {
     assert.equal(
-      typeof opaque[name],
+      typeof api[name],
       "function",
       `Missing ESM export: ${name}`,
     );
   }
 
   console.log("====================================================================");
-  console.log("  moonopaque JS ESM End-to-End Smoke Test (Node.js " + process.version + ")");
+  console.log("  moonvoprf Unified JS ESM Smoke Test (Node.js " + process.version + ")");
+  console.log("  RFC 9807 OPAQUE + RFC 9497 VOPRF + RFC 9578 Privacy Pass + RFC 9591 FROST");
   console.log("  Bundle: " + bundlePath);
   console.log("====================================================================");
 
   const totalStart = performance.now();
+  let checksPassed = 0;
 
+  // =========================================================================
+  // PART 1: RFC 9807 OPAQUE-3DH (16 checks: 3 suites x 5 scenarios + UTF-8)
+  // =========================================================================
   for (const suite of SUITES) {
     const t0 = performance.now();
     const context = "moonopaque-js-smoke-v1";
@@ -168,9 +207,9 @@ async function main() {
 
     console.log(`\n[${suite.label}] (${suite.id})`);
 
-    // 1. Server setup
+    // 1. Server setup + Zero-Knowledge Registration
     const [oprfSeed, serverSk, serverPk] = parseOk(
-      opaque.server_setup_from_seed(suite.id, randHex(32)),
+      api.server_setup_from_seed(suite.id, randHex(32)),
       3,
       "server_setup_from_seed",
     );
@@ -178,16 +217,15 @@ async function main() {
     assert.equal(hexBytes(serverSk), suite.sizes.sk);
     assert.equal(hexBytes(serverPk), suite.sizes.pk);
 
-    // 2. Zero-Knowledge Registration
     const [regHandle, regReqHex] = parseOk(
-      opaque.client_register_start(suite.id, password, randHex(32)),
+      api.client_register_start(suite.id, password, randHex(32)),
       2,
       "client_register_start",
     );
     assert.equal(hexBytes(regReqHex), suite.sizes.regReq);
 
     const [regRespHex] = parseOk(
-      opaque.server_register_response(
+      api.server_register_response(
         suite.id,
         oprfSeed,
         serverSk,
@@ -201,7 +239,7 @@ async function main() {
     assert.equal(hexBytes(regRespHex), suite.sizes.regResp);
 
     const [recordHex, regExportKey] = parseOk(
-      opaque.client_register_finish(
+      api.client_register_finish(
         suite.id,
         regHandle,
         regRespHex,
@@ -215,9 +253,8 @@ async function main() {
     assert.equal(hexBytes(recordHex), suite.sizes.record);
     assert.equal(hexBytes(regExportKey), suite.sizes.exportKey);
 
-    // Single-use handle protection
     assert.equal(
-      opaque.client_register_finish(
+      api.client_register_finish(
         suite.id,
         regHandle,
         regRespHex,
@@ -227,20 +264,21 @@ async function main() {
       ),
       "ERR:InvalidHandle",
     );
+    checksPassed += 1;
     console.log(
       `  1. Registration    PASS | Req ${previewHex(regReqHex)} -> Resp ${hexBytes(regRespHex)} B -> Record ${hexBytes(recordHex)} B`,
     );
 
-    // 3. Honest 3DH Login
+    // 2. Honest 3DH Login
     const [cHandle, ke1Hex] = parseOk(
-      opaque.client_login_start(suite.id, context, password, randHex(32)),
+      api.client_login_start(suite.id, context, password, randHex(32)),
       2,
       "client_login_start",
     );
     assert.equal(hexBytes(ke1Hex), suite.sizes.ke1);
 
     const [sHandle, ke2Hex] = parseOk(
-      opaque.server_login_start(
+      api.server_login_start(
         suite.id,
         context,
         oprfSeed,
@@ -261,7 +299,7 @@ async function main() {
     assert.equal(hexBytes(ke2Hex), suite.sizes.ke2);
 
     const [ke3Hex, clientSessionKey, loginExportKey] = parseOk(
-      opaque.client_login_finish(
+      api.client_login_finish(
         suite.id,
         context,
         cHandle,
@@ -277,31 +315,31 @@ async function main() {
     assert.equal(hexBytes(loginExportKey), suite.sizes.exportKey);
 
     const [serverSessionKey] = parseOk(
-      opaque.server_login_finish(sHandle, ke3Hex),
+      api.server_login_finish(sHandle, ke3Hex),
       1,
       "server_login_finish",
     );
     assert.equal(clientSessionKey, serverSessionKey, "session_key mismatch");
     assert.equal(loginExportKey, regExportKey, "export_key mismatch");
 
-    // Consumed handles cannot be replayed
     assert.equal(
-      opaque.client_login_finish(suite.id, context, cHandle, clientId, serverId, ke2Hex),
+      api.client_login_finish(suite.id, context, cHandle, clientId, serverId, ke2Hex),
       "ERR:InvalidHandle",
     );
-    assert.equal(opaque.server_login_finish(sHandle, ke3Hex), "ERR:InvalidHandle");
+    assert.equal(api.server_login_finish(sHandle, ke3Hex), "ERR:InvalidHandle");
+    checksPassed += 1;
     console.log(
       `  2. 3DH Login       PASS | KE1 ${hexBytes(ke1Hex)} B -> KE2 ${hexBytes(ke2Hex)} B -> KE3 ${hexBytes(ke3Hex)} B | session_key=${previewHex(clientSessionKey)}`,
     );
 
-    // 4. Unknown User Anti-Enumeration Fake KE2
+    // 3. Unknown User Anti-Enumeration Fake KE2
     const [ghostCHandle, ghostKe1Hex] = parseOk(
-      opaque.client_login_start(suite.id, context, "guess-password", randHex(32)),
+      api.client_login_start(suite.id, context, "guess-password", randHex(32)),
       2,
       "client_login_start(unknown)",
     );
     const [ghostSHandle, fakeKe2Hex] = parseOk(
-      opaque.server_login_fake(
+      api.server_login_fake(
         suite.id,
         context,
         oprfSeed,
@@ -322,7 +360,7 @@ async function main() {
       "Fake KE2 byte length must match real KE2",
     );
     assert.equal(
-      opaque.client_login_finish(
+      api.client_login_finish(
         suite.id,
         context,
         ghostCHandle,
@@ -333,21 +371,22 @@ async function main() {
       "ERR:InvalidEnvelopeTag",
     );
     assert.equal(
-      opaque.server_login_finish(ghostSHandle, ke3Hex),
+      api.server_login_finish(ghostSHandle, ke3Hex),
       "ERR:InvalidClientMac",
     );
+    checksPassed += 1;
     console.log(
       `  3. Anti-Enum Fake  PASS | Fake KE2 ${hexBytes(fakeKe2Hex)} B === Real KE2 ${hexBytes(ke2Hex)} B -> ERR:InvalidEnvelopeTag`,
     );
 
-    // 5. Wrong Password Rejection
+    // 4. Wrong Password Rejection
     const [badCHandle, badKe1Hex] = parseOk(
-      opaque.client_login_start(suite.id, context, wrongPassword, randHex(32)),
+      api.client_login_start(suite.id, context, wrongPassword, randHex(32)),
       2,
       "client_login_start(wrong pw)",
     );
     const [badSHandle, badKe2Hex] = parseOk(
-      opaque.server_login_start(
+      api.server_login_start(
         suite.id,
         context,
         oprfSeed,
@@ -366,7 +405,7 @@ async function main() {
       "server_login_start(wrong pw)",
     );
     assert.equal(
-      opaque.client_login_finish(
+      api.client_login_finish(
         suite.id,
         context,
         badCHandle,
@@ -377,21 +416,22 @@ async function main() {
       "ERR:InvalidEnvelopeTag",
     );
     assert.equal(
-      opaque.server_login_finish(badSHandle, ke3Hex),
+      api.server_login_finish(badSHandle, ke3Hex),
       "ERR:InvalidClientMac",
     );
+    checksPassed += 1;
     console.log(
       "  4. Wrong Password  PASS | Constant-time envelope auth_tag -> ERR:InvalidEnvelopeTag",
     );
 
-    // 6. Active MITM Tampered MAC Rejection (KE2 server_mac & KE3 client_mac)
+    // 5. Active MITM Tampered MAC Rejection (KE2 server_mac & KE3 client_mac)
     const [mitm2CHandle, mitm2Ke1Hex] = parseOk(
-      opaque.client_login_start(suite.id, context, password, randHex(32)),
+      api.client_login_start(suite.id, context, password, randHex(32)),
       2,
       "client_login_start(mitm ke2)",
     );
     const [mitm2SHandle, mitm2Ke2Hex] = parseOk(
-      opaque.server_login_start(
+      api.server_login_start(
         suite.id,
         context,
         oprfSeed,
@@ -410,7 +450,7 @@ async function main() {
       "server_login_start(mitm ke2)",
     );
     assert.equal(
-      opaque.client_login_finish(
+      api.client_login_finish(
         suite.id,
         context,
         mitm2CHandle,
@@ -421,17 +461,17 @@ async function main() {
       "ERR:InvalidServerMac",
     );
     assert.equal(
-      opaque.server_login_finish(mitm2SHandle, ke3Hex),
+      api.server_login_finish(mitm2SHandle, ke3Hex),
       "ERR:InvalidClientMac",
     );
 
     const [mitm3CHandle, mitm3Ke1Hex] = parseOk(
-      opaque.client_login_start(suite.id, context, password, randHex(32)),
+      api.client_login_start(suite.id, context, password, randHex(32)),
       2,
       "client_login_start(mitm ke3)",
     );
     const [mitm3SHandle, mitm3Ke2Hex] = parseOk(
-      opaque.server_login_start(
+      api.server_login_start(
         suite.id,
         context,
         oprfSeed,
@@ -450,7 +490,7 @@ async function main() {
       "server_login_start(mitm ke3)",
     );
     const [mitm3Ke3Hex] = parseOk(
-      opaque.client_login_finish(
+      api.client_login_finish(
         suite.id,
         context,
         mitm3CHandle,
@@ -462,9 +502,10 @@ async function main() {
       "client_login_finish(mitm ke3)",
     );
     assert.equal(
-      opaque.server_login_finish(mitm3SHandle, flipLastBitHex(mitm3Ke3Hex)),
+      api.server_login_finish(mitm3SHandle, flipLastBitHex(mitm3Ke3Hex)),
       "ERR:InvalidClientMac",
     );
+    checksPassed += 1;
     console.log(
       "  5. MITM Tamper     PASS | KE2 1-bit -> ERR:InvalidServerMac | KE3 1-bit -> ERR:InvalidClientMac",
     );
@@ -473,7 +514,7 @@ async function main() {
     console.log(`  Suite elapsed: ${elapsed} ms`);
   }
 
-  // 7. UTF-8 Unicode Password & Identity Roundtrip Check
+  // UTF-8 Unicode Password & Identity Roundtrip Check
   {
     const suiteId = "ristretto255";
     const utf8Context = "上下文-OPAQUE-🔐";
@@ -481,32 +522,32 @@ async function main() {
     const utf8Server = "服务器.moonopaque.dev";
     const utf8Password = "密码🔑-OPAQUE-日本語";
     const [oprfSeed, serverSk, serverPk] = parseOk(
-      opaque.server_setup_from_seed(suiteId, randHex(32)),
+      api.server_setup_from_seed(suiteId, randHex(32)),
       3,
       "utf8 server_setup",
     );
     const [regH, regReq] = parseOk(
-      opaque.client_register_start(suiteId, utf8Password, randHex(32)),
+      api.client_register_start(suiteId, utf8Password, randHex(32)),
       2,
       "utf8 reg_start",
     );
     const [regResp] = parseOk(
-      opaque.server_register_response(suiteId, oprfSeed, serverSk, serverPk, regReq, utf8User),
+      api.server_register_response(suiteId, oprfSeed, serverSk, serverPk, regReq, utf8User),
       1,
       "utf8 reg_resp",
     );
     const [recHex, regExp] = parseOk(
-      opaque.client_register_finish(suiteId, regH, regResp, utf8User, utf8Server, randHex(32)),
+      api.client_register_finish(suiteId, regH, regResp, utf8User, utf8Server, randHex(32)),
       2,
       "utf8 reg_finish",
     );
     const [cH, ke1] = parseOk(
-      opaque.client_login_start(suiteId, utf8Context, utf8Password, randHex(32)),
+      api.client_login_start(suiteId, utf8Context, utf8Password, randHex(32)),
       2,
       "utf8 login_start",
     );
     const [sH, ke2] = parseOk(
-      opaque.server_login_start(
+      api.server_login_start(
         suiteId,
         utf8Context,
         oprfSeed,
@@ -525,20 +566,131 @@ async function main() {
       "utf8 server_login_start",
     );
     const [ke3, cSk, lExp] = parseOk(
-      opaque.client_login_finish(suiteId, utf8Context, cH, utf8User, utf8Server, ke2),
+      api.client_login_finish(suiteId, utf8Context, cH, utf8User, utf8Server, ke2),
       3,
       "utf8 client_login_finish",
     );
-    const [sSk] = parseOk(opaque.server_login_finish(sH, ke3), 1, "utf8 server_login_finish");
+    const [sSk] = parseOk(api.server_login_finish(sH, ke3), 1, "utf8 server_login_finish");
     assert.equal(cSk, sSk, "utf8 session_key mismatch");
     assert.equal(lExp, regExp, "utf8 export_key mismatch");
-    console.log("\n[UTF-8 Unicode Roundtrip] PASS | Chinese + Japanese + Emoji password & identities");
+    checksPassed += 1;
+    console.log("\n[OPAQUE UTF-8 Unicode Roundtrip] PASS | Chinese + Japanese + Emoji password & identities");
+  }
+
+  // =========================================================================
+  // PART 2: RFC 9497 VOPRF + RFC 9578 Privacy Pass (6 checks: 2 suites x 3)
+  // =========================================================================
+  for (const suite of VOPRF_PP_SUITES) {
+    const t0 = performance.now();
+    const route = "/v1/chat/completions";
+    console.log(`\n[VOPRF + Privacy Pass: ${suite.label}] (${suite.id})`);
+
+    // 1. Honest Issue + Redeem
+    const normal = JSON.parse(api.voprf_privacypass_demo(suite.id, route, false, false));
+    assert.equal(normal.ok, true);
+    assert.equal(normal.suite, suite.label);
+    assert.equal(normal.api_route, route);
+    assert.equal(normal.proof_verified, true);
+    assert.equal(normal.tamper_blocked, false);
+    assert.equal(normal.redeem_first_ok, true);
+    assert.equal(normal.replay_blocked, false);
+    assert.equal(normal.error, "");
+    assert.equal(hexBytes(normal.token_request_hex), suite.reqBytes);
+    assert.equal(hexBytes(normal.dleq_proof_hex), suite.proofBytes);
+    assert.equal(hexBytes(normal.authenticator_hex), suite.authBytes);
+    checksPassed += 1;
+    console.log(
+      `  1. Honest Issue    PASS | Req ${suite.reqBytes} B | DLEQ ${suite.proofBytes} B | Auth ${previewHex(normal.authenticator_hex)}`,
+    );
+
+    // 2. Tampered DLEQ Proof -> InvalidProof
+    const tampered = JSON.parse(api.voprf_privacypass_demo(suite.id, route, true, false));
+    assert.equal(tampered.ok, true);
+    assert.equal(tampered.proof_verified, false);
+    assert.equal(tampered.tamper_blocked, true);
+    assert.equal(tampered.redeem_first_ok, false);
+    assert.equal(tampered.replay_blocked, false);
+    assert.equal(tampered.authenticator_hex, "");
+    assert.equal(tampered.error, "InvalidProof");
+    checksPassed += 1;
+    console.log("  2. DLEQ Tamper     PASS | 1-bit proof flip -> blocked with InvalidProof");
+
+    // 3. Double-Spend Replay -> DuplicateToken
+    const replay = JSON.parse(api.voprf_privacypass_demo(suite.id, route, false, true));
+    assert.equal(replay.ok, true);
+    assert.equal(replay.proof_verified, true);
+    assert.equal(replay.tamper_blocked, false);
+    assert.equal(replay.redeem_first_ok, true);
+    assert.equal(replay.replay_blocked, true);
+    assert.equal(replay.error, "DuplicateToken");
+    checksPassed += 1;
+    console.log("  3. Double-Spend    PASS | 1st redeem OK -> 2nd replay blocked (DuplicateToken)");
+
+    console.log(`  Suite elapsed: ${(performance.now() - t0).toFixed(1)} ms`);
+  }
+
+  // =========================================================================
+  // PART 3: RFC 9591 FROST 2-of-3 DKG + Threshold Signing (4 checks: 2 x 2)
+  // =========================================================================
+  for (const suite of FROST_SUITES) {
+    const t0 = performance.now();
+    const message = "Authorize 2-of-3 FROST treasury transfer #2026-01";
+    console.log(`\n[FROST 2-of-3 DKG + Sign: ${suite.label}] (${suite.id})`);
+
+    // 1. Honest 3-round Pedersen DKG + 2-of-3 Sign + prime_order_verify
+    const honest = JSON.parse(api.frost_threshold_demo(suite.id, message, false));
+    assert.equal(honest.ok, true);
+    assert.equal(honest.suite, suite.label);
+    assert.equal(honest.threshold, 2);
+    assert.equal(honest.max_signers, 3);
+    assert.equal(honest.signature_verified, true);
+    assert.equal(honest.inject_cheater, false);
+    assert.deepEqual(honest.cheater_detected_ids, []);
+    assert.equal(honest.error, "");
+    assert.equal(hexBytes(honest.group_pk_hex), suite.pkBytes);
+    assert.equal(hexBytes(honest.signature_hex), suite.sigBytes);
+    checksPassed += 1;
+    console.log(
+      `  1. DKG + 2-of-3    PASS | PK ${previewHex(honest.group_pk_hex)} | Sig ${previewHex(honest.signature_hex)}`,
+    );
+
+    // 2. Malicious Signer #2 Share Corruption -> Identifiable Abort CheaterDetected([2])
+    const cheated = JSON.parse(api.frost_threshold_demo(suite.id, message, true));
+    assert.equal(cheated.ok, true);
+    assert.equal(cheated.suite, suite.label);
+    assert.equal(cheated.signature_verified, false);
+    assert.equal(cheated.inject_cheater, true);
+    assert.deepEqual(cheated.cheater_detected_ids, [2]);
+    assert.equal(cheated.signature_hex, "");
+    assert.equal(cheated.error, "CheaterDetected([2])");
+    checksPassed += 1;
+    console.log(
+      "  2. Cheater Abort   PASS | Corrupted Signer #2 share -> CheaterDetected([2])",
+    );
+
+    console.log(`  Suite elapsed: ${(performance.now() - t0).toFixed(1)} ms`);
+  }
+
+  // =========================================================================
+  // PART 4: Error Handling & JSON Escaping Sanity (2 checks)
+  // =========================================================================
+  {
+    const badPp = JSON.parse(api.voprf_privacypass_demo("invalid-suite", "/api", false, false));
+    assert.equal(badPp.ok, false);
+    assert.equal(badPp.error, "UnknownSuite");
+    checksPassed += 1;
+
+    const badFrost = JSON.parse(api.frost_threshold_demo("invalid-suite", "msg", false));
+    assert.equal(badFrost.ok, false);
+    assert.equal(badFrost.error, "UnknownSuite");
+    checksPassed += 1;
+    console.log("\n[Invalid Suite Error Handling] PASS | UnknownSuite cleanly reported in JSON");
   }
 
   const totalElapsed = (performance.now() - totalStart).toFixed(1);
   console.log("\n====================================================================");
   console.log(
-    `  ALL 3 RFC 9807 SUITES + UTF-8 PASSED (16/16 checks in ${totalElapsed} ms)`,
+    `  ALL 4 PROTOCOLS PASSED (${checksPassed}/${checksPassed} checks in ${totalElapsed} ms)`,
   );
   console.log("====================================================================");
 }

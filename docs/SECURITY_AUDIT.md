@@ -1,0 +1,63 @@
+# MoonVOPRF 安全审计与对抗加固报告（Security Audit Log）
+
+> 审计范围：`CoolrfulDARkness/moonvoprf` 全协议栈（`crypto/*`、`voprf`、`privacypass`、`opaque`、`opaque/js_api`、`frost`）  
+> 核心目标：逐项记录内部红队与对抗代码审计期间发现的真实 P0 / P1 安全隐患、根因分析、修复提交、回归测试与零重复架构收敛核验结果。
+
+---
+
+## 1. 安全审计发现与修复总览
+
+| 编号 | 严重级 | 涉及模块与符号 | 问题根因 | 修复措施与提交 | 回归验证 |
+| :--- | :---: | :--- | :--- | :--- | :--- |
+| **AUD-01** | **P0** | `voprf/protocol.mbt::derive_proof_r` | 确定性 DLEQ Nonce 若仅依赖 `H(seed \|\| sk)` 而未绑定当次求值的 `blinded_elements` 与 `info`，当上层调用方不慎复用 `seed` 对不同输入求值时，会导致 Chaum-Pedersen 相同 Nonce `r` 签出两组不同挑战 $(c_1, s_1), (c_2, s_2)$，攻击者可直接代数解出服务端长期私钥 $sk = (s_1 - s_2)(c_1 - c_2)^{-1} \bmod q$。 | 升级为 **Hedged DLEQ Nonce**（`HedgedProofRandom-` 域分隔，提交 `8face6d`）：按明确定长前缀依次哈希 `len4(seed) \|\| seed \|\| len2(sk) \|\| sk \|\| len2(info) \|\| info \|\| len2(n) \|\| {len2(b_i) \|\| b_i}`，同时拒绝空 `seed`（`InvalidInput`）。 | `voprf/adversarial_test.mbt`（同 seed 不同输入 / 不同 info 产生独立证明挑战与响应） |
+| **AUD-02** | **P0** | `privacypass/privacypass.mbt` (`Issuer`, `NonceRegistry`, `Client`, `ClientRequestState`) & `crypto/p256/{field,curve}.mbt` (`Point`, `Scalar`, `Fe`, `U256`) | 上述核心类型字段此前缺少 `priv` 访问修饰符，外部包可直接读取 `Issuer.key_pair.sk`、篡改 `NonceRegistry.spent` 绕过双花检查，或绕过曲线/模数校验直接构造非法 `p256::Point` / 未规约 `Scalar`。 | 为 `Issuer`、`NonceRegistry`、`Client`、`ClientRequestState` 与 `p256::Point`/`Scalar` 全部内部字段加上 `priv`，将 `U256`、`Fe` 改为 `priv struct`（提交 `8face6d`），强制所有构造与访问经由受检方法完成。 | `privacypass/pkg.generated.mbti` 与 `crypto/p256/pkg.generated.mbti`（外部可见字段清零，仅暴露受检方法） |
+| **AUD-03** | **P1** | `voprf/protocol.mbt` & `privacypass/privacypass.mbt` | RFC 9497 使用 `I2OSP(len, 2)` 编码批量大小及元素下标（上限 `65535`）。若未在入口拦截 `len > 65535`，超长批量不仅可能导致 16 位下标截断碰撞，还会触发无上限内存分配与 CPU DoS。 | 在 `derive_proof_r`、`voprf_blind_evaluate_with_r`、`voprf_finalize_batch`、`poprf_blind_evaluate_with_r`、`poprf_finalize_batch`、`Issuer::issue_batch`、`Client::finalize_batch` 全入口前置 `MAX_BATCH_SIZE = 65535` 强边界校验（提交 `8face6d`）。 | `voprf/adversarial_test.mbt` & `privacypass/privacypass_test.mbt` |
+| **AUD-04** | **P1** | `crypto/ristretto255/scalar.mbt` (`Scalar::add`, `sc_mont_mul`) | 标量模加与 Montgomery 乘法在判定是否减去群阶 $\ell$ 时曾存在数据相关分支 `if carry != 0U \|\| borrow == 0U` 与 `if t[8] != 0UL \|\| borrow == 0U`，对秘密标量（盲化因子、私钥份额、Nonce）存在分支预测/时序侧信道风险。 | 替换为完全无分支位掩码表达式 `carry \| (1U - borrow)` 与 `(1U - @ct.ct_is_zero_u64(t[8]).to_uint()) \| (1U - borrow)` 并送入 `sc_ct_select`（提交 `8face6d`）。 | `crypto/ristretto255` 全量标量算术与 RFC 9497/9807/9591 向量回归 |
+| **AUD-05** | **P1** | `privacypass/privacypass.mbt::Client::new` & `voprf/protocol.mbt::validate_public_key` | `Client::new` 此前仅校验 `issuer_pk.length() == suite.element_size()`，未立即验证公钥是否为合法的规范非单位元群元素，导致恶意或损坏的发行方公钥可延迟至 `finalize_token` 才被发现。 | 新增 `voprf::validate_public_key` 并在 `Client::new` 构造时强制执行严格规范解码与非单位元验证，立刻拒绝单位元、离线点与非规范编码（提交 `8face6d`）。 | `privacypass/privacypass_test.mbt`（零点、非规范 Ristretto255、离线 P-256 构造即拒） |
+
+---
+
+## 2. 跨协议纵深防御机制核查（OPAQUE & FROST & 底层原语）
+
+除上述专门提交修复的 5 项高危/中危缺陷外，全栈在合入与重构审计中同时落实以下协议级安全防线：
+
+1. **Privacy Pass Nonce 污染防护（`privacypass/privacypass.mbt::Issuer::verify_and_redeem`）**：
+   - 严格先以 `@ct.ct_eq` 验证 `token_key_id`、`challenge_digest` 与重算的 VOPRF `authenticator`，**仅在全部认证通过后**才调用 `spent_nonces.mark_spent(token.nonce)`，防止攻击者携带随机伪造令牌预先抢注并销毁合法用户的未用 Nonce。
+2. **OPAQUE-3DH 抗用户枚举与恒定时间 MAC（`opaque/ake.mbt`, `opaque/envelope.mbt`）**：
+   - `generate_ke2_for_unknown_user` 使用 `oprf_seed` + `credential_identifier` 派生确定性假凭证并生成与真实用户**字节长度完全一致**（Ristretto255/Curve25519 均 `320 B`、P-256 均 `259 B`）的 Fake `KE2`，未知用户与错口令在客户端均统一以 `InvalidEnvelopeTag` 终止；
+   - `Envelope.auth_tag`、`KE2.server_mac`、`KE3.client_mac` 全部走恒定时间比对，1-bit 篡改即刻阻断。
+3. **FROST 一次性 Nonce 强制清零与 DKG Split-View 防御（`frost/nonce.mbt`, `frost/dkg.mbt`, `frost/signing.mbt`）**：
+   - `SigningNonces` 所有秘密字段均为 `priv`，首次 `sign()` 通过 `consume()` 立刻将 `hiding` / `binding` 覆写为 `scalar_zero` 并置位 `used = true`，任何二次复用尝试必返 `Err(NonceAlreadyUsed)`，杜绝 Schnorr Nonce 复用私钥泄漏；
+   - DKG Round 2 结束立即清零本地多项式系数，Round 3 将全部 Round 1 承诺与 Schnorr PoK 纳入校验，阻断 Rogue-Key 与 Split-View 攻击；
+   - 聚合阶段 `aggregate()` 执行 RFC 9591 §5.4 逐份额验证，精确定位所有作弊参与者 ID 并返回 `Err(CheaterDetected(ids))`。
+4. **底层原语抗 DoS 与小阶点防护（`crypto/kdf`, `crypto/x25519`）**：
+   - `argon2id_checked` 与 `scrypt_checked` 采用 64 位溢出检查拦截恶意 KSF 参数导致的内存溢出 DoS；
+   - `crypto/x25519::x25519_checked` 恒定时间检查输出是否为全零，拒绝全部 12 类小阶点与非规范编码。
+
+---
+
+## 3. 零重复架构收敛审计（Commit `7342711`）
+
+在多协议合并中，重复密码实现是安全补丁遗漏（"修了一处漏了两处"）的最大工程风险。提交 `7342711` 执行了彻底的单一真相源收敛：
+
+- **累计删除 32 个重复源码与测试文件、净消减 9,613 LOC**（其中原 `moonopaque` 消除 15 文件 / 4,591 LOC，原 `moonfrost` 消除 17 文件 / 5,022 LOC）；
+- **0 份重复 SHA-2**：`crypto/sha2` 唯一实现 SHA-256 / SHA-512 / RFC 9380 XMD，`crypto/kdf` 通过流式 `clone()` 直接复用；
+- **0 份重复 Ristretto255 / P-256**：`voprf`、`opaque`、`frost` 三大协议 100% 共享 `crypto/ristretto255` 与 `crypto/p256`（上述 AUD-02、AUD-04 的加固自动惠及全部四个标准）；
+- **0 份重复 OPRF**：`opaque` 直接委托 `voprf` 执行 RFC 9497 Mode `0x00` Base OPRF；
+- **向后兼容零破坏**：根包 `moonvoprf`、`voprf`、`privacypass`、`crypto/sha2` 既有 `.mbti` 公共契约 0 破坏性变更。
+
+---
+
+## 4. 残余风险边界、威胁模型与非目标（Threat Model & Non-Goals）
+
+本库坚持诚实透明的安全工程边界声明：
+
+1. **算法级恒定时间 vs. 运行时微架构侧信道**：
+   - 源码层已实现无分支 `crypto/ct`、4-bit 固定窗口标量乘、完备无分支 P-256 Jacobian 点加、无分支 Ristretto255 标量规约以及带防死代码消除 sink 的 `zeroize`。
+   - **非目标 / 限制**：在 JavaScript V8/SpiderMonkey JIT、WebAssembly 运行时或带垃圾回收（GC）的托管堆环境中，底层引擎优化、JIT 去优化或 GC 对象搬移可能破坏严格的 CPU 周期级恒定时间或导致旧内存副本滞留堆中。对极端物理/同机共享缓存侧信道有硬性合规要求的高安全 HSM 场景，应在隔离进程或硬件安全模块内配合经形式化验证的汇编实现使用。
+2. **外部真随机源（CSPRNG）责任**：
+   - 本库保持 **Zero-FFI、纯 MoonBit、跨 Wasm/JS/Native 零依赖**，因此不直接耦合宿主操作系统熵源 API。生产部署中，调用方**必须**使用宿主密码学安全随机源（浏览器 `crypto.getRandomValues`、Node.js `node:crypto.randomBytes`、OS `getrandom`/`BCryptGenRandom`）提供全部 `seed` / `random` / `nonce` 参数；切勿在生产环境中复用固定测试种子。
+3. **分布式防双花持久化责任**：
+   - `privacypass::NonceRegistry` 是用于教学、测试与单实例验证的内存参考实现；多副本生产网关必须将已核销的 32 字节 `nonce` 原子写入共享持久化存储（如 Redis `SET NX` / 数据库唯一约束）以防跨节点重放。
+4. **独立第三方形式化审计状态**：
+   - 本项目已通过全部官方 IETF 测试向量、OpenSSL 3.5.6 实时双向对拍及 75+ 项内部红队对抗回归测试，但**尚未经过外部独立第三方商业密码审计机构认证**。在保护高价值生产资金前，请结合自身威胁模型完成独立代码评审。
