@@ -66,24 +66,30 @@ moon test --target js -d
 moon test --target native -d   # Windows 下需先加载 VS MSVC vcvars64.bat
 ```
 
-### 3. 运行 OpenSSL 3.5.6 ⇄ MoonVOPRF 实时双向跨语言对拍（7/7 PASS）
+### 3. 运行跨语言实时互操作对拍（OpenSSL 7/7 + 纯 Python RFC 预言机 9/9 PASS）
 ```bash
+# OpenSSL 3.5.6 ⇄ MoonVOPRF 双向实时跨语言对拍（P-256 / X25519 / SHA / HMAC / HKDF / PBKDF2 / scrypt）：
 python harness/interop_openssl.py
+
+# 零 pip 依赖纯 Python 独立 RFC 9380/9497/9578/9807/9591 Wire 互操作与差分预言机（VOPRF/POPRF DLEQ + OPAQUE 帧/Fake KE2 + FROST 2-of-3 Schnorr 独立验签）：
+python harness/interop_rfc_suite.py
 ```
 
-### 4. 构建并运行四协议统一 JS ESM 浏览器实验室与真实 HTTP 认证网关（28/28 + 6/6 PASS）
+### 4. 构建并运行四协议 JS ESM 浏览器实验室、Node HTTP 网关与原生 MoonBit Async HTTP 服务端
 ```bash
 moon build opaque/js_api --target js --release
-node examples/web-demo/smoke.mjs
-node examples/http-auth-demo/smoke_http.mjs
-# 启动真实本地 HTTP OPAQUE-3DH + Privacy Pass AI 配额网关（零 npm 依赖，默认 127.0.0.1:8787）：
+node examples/web-demo/smoke.mjs           # 28/28 PASS
+node examples/http-auth-demo/smoke_http.mjs # 6/6 PASS
+# 启动零 npm 依赖 Node HTTP OPAQUE-3DH + Privacy Pass 网关（默认 127.0.0.1:8787）：
 node examples/http-auth-demo/server.mjs
+# 运行独立子模块原生 MoonBit Async HTTP/TCP 认证与匿名配额网关（2/2 Native Loopback E2E PASS）：
+cd examples/async_auth_server && moon test --target native -d
 # 本地交互式浏览器实验室（需 HTTP 服务）：
 python -m http.server 8080
 # 打开 http://localhost:8080/examples/web-demo/
 ```
 
-### 5. 验证已发布 `mooncakes.io` 包外部消费端（`examples/consumer`，4/4 PASS）
+### 5. 验证已发布 `mooncakes.io` 包外部消费端（`examples/consumer`，`moonvoprf@0.2.0`，4/4 PASS）
 ```bash
 cd examples/consumer
 moon update && moon check -d
@@ -142,17 +148,18 @@ moonvoprf/                          # 16 packages · Zero external deps · 177/1
 ├── examples/
 │   ├── web-demo/                   # 浏览器四协议交互式实验室 (GitHub Pages) + Node.js 28/28 冒烟脚本
 │   ├── http-auth-demo/             # 零依赖 Node.js HTTP OPAQUE-3DH & Privacy Pass 匿名配额服务端 + 6/6 HTTP 冒烟
+│   ├── async_auth_server/          # 独立原生 MoonBit Async HTTP/TCP 认证与 Privacy Pass 核销服务（2/2 Native E2E PASS）
 │   └── consumer/                   # 独立外部消费端模块（验证 mooncakes.io 已发布包的 4 协议调用，4/4 PASS + 定时 CI）
 ├── cmd/main/                       # 7 阶段一键可运行统一实景演示 CLI
 ├── bench/                          # 23 项三端性能基准套件 (VOPRF + X25519 + OPAQUE + FROST)
-├── harness/                        # OpenSSL 3.5.6 ⇄ MoonVOPRF 双向实时跨语言对拍 Harness (7/7 PASS)
+├── harness/                        # OpenSSL 3.5.6 对拍 (7/7) + 零 pip 纯 Python 独立 RFC Wire 互操作预言机 (9/9)
 ├── THIRD_PARTY_NOTICES.md          # IETF RFC / FIPS 官方向量与 OpenSSL 对拍来源声明
 └── docs/
     ├── ARCHITECTURE.md             # 零重复分层架构、共享依赖拓扑、RFC 逐条款覆盖矩阵与去重审计
     ├── VERIFICATION_LOG.md         # 六层验证闭环、三端实测数据与研发防错实录
     ├── SECURITY_AUDIT.md           # P0/P1 安全审计修复实录、零重复收敛核验与残余威胁模型
     ├── DEFENSE_QA.md               # 密码学核心原理与评审答辩白板速查表
-    └── ROADMAP.md                  # 未来版本演进路线图（v0.3.0 → v1.0.0+）
+    └── ROADMAP.md                  # 纯前瞻未来版本演进路线图（v0.4.0 → v1.0.0+）
 ```
 
 - 详细分层架构、零重复去重审计与 RFC 9497/9578/9807/9591 逐条款覆盖矩阵：见 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)。

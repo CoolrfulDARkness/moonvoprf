@@ -67,6 +67,11 @@ jobs:
             echo "OpenSSL not found on runner; skipping interop harness."
           fi
 
+      - name: Run pure-Python cross-language RFC wire interop suite
+        run: |
+          moon build opaque/js_api --target js --release
+          python3 harness/interop_rfc_suite.py
+
   windows:
     name: Windows (Wasm / JS / Native MSVC + OpenSSL Interop)
     runs-on: windows-latest
@@ -135,3 +140,11 @@ jobs:
             exit $LASTEXITCODE
           }
           Write-Host "OpenSSL not found on runner; skipping interop harness."
+
+      - name: Run pure-Python cross-language RFC wire interop suite
+        shell: pwsh
+        run: |
+          moon build opaque/js_api --target js --release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python harness/interop_rfc_suite.py
+          exit $LASTEXITCODE

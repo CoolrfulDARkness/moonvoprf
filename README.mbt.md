@@ -54,21 +54,22 @@ moon test --target js -d
 moon test --target native -d   # Windows 下需先加载 VS MSVC vcvars64.bat
 ```
 
-### 3. 运行 OpenSSL 3.5.6 ⇄ MoonVOPRF 实时双向跨语言对拍（7/7 PASS）
+### 3. 运行跨语言实时互操作对拍（OpenSSL 7/7 + 纯 Python RFC 预言机 9/9 PASS）
 ```bash
 python harness/interop_openssl.py
+python harness/interop_rfc_suite.py
 ```
 
-### 4. 构建并运行四协议 JS ESM 演示与真实 HTTP 认证网关（28/28 + 6/6 PASS）
+### 4. 构建并运行四协议 JS ESM 演示、Node HTTP 网关与原生 MoonBit Async HTTP 服务端
 ```bash
 moon build opaque/js_api --target js --release
 node examples/web-demo/smoke.mjs
 node examples/http-auth-demo/smoke_http.mjs
-# 本地启动真实 HTTP OPAQUE-3DH + Privacy Pass 网关（默认 127.0.0.1:8787）：
-node examples/http-auth-demo/server.mjs
+# 独立子模块原生 MoonBit Async HTTP/TCP 认证与 Privacy Pass 核销服务（2/2 Native E2E PASS）：
+cd examples/async_auth_server && moon test --target native -d
 ```
 
-### 5. 外部消费端包验证（`examples/consumer`，4/4 PASS）
+### 5. 外部消费端包验证（`examples/consumer`，`moonvoprf@0.2.0`，4/4 PASS）
 ```bash
 cd examples/consumer
 moon update && moon check -d

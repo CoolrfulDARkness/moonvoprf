@@ -1,0 +1,16 @@
+import {
+  "moonbitlang/async/http",
+  "moonbitlang/async/socket",
+  "CoolrfulDARkness/moonvoprf",
+  "CoolrfulDARkness/moonvoprf/opaque",
+  "CoolrfulDARkness/moonvoprf/privacypass" @pp,
+  "CoolrfulDARkness/moonvoprf/voprf",
+  "CoolrfulDARkness/moonvoprf/crypto/kdf",
+  "moonbitlang/core/encoding/utf8",
+}
+
+import {
+  "moonbitlang/async",
+} for "wbtest"
+
+supported_targets = "native"

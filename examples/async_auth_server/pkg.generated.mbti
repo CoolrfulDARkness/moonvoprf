@@ -1,0 +1,24 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "moonvoprf-async-auth-server"
+
+import {
+  "CoolrfulDARkness/moonvoprf/opaque",
+  "CoolrfulDARkness/moonvoprf/voprf",
+  "moonbitlang/async/http",
+}
+
+// Values
+
+// Errors
+
+// Types and methods
+pub struct AuthGateway {
+  // private fields
+}
+pub async fn AuthGateway::bind(String) -> @http.Server
+pub fn AuthGateway::new(@opaque.CipherSuite, @voprf.CipherSuite, Int32) -> Self raise
+pub async fn AuthGateway::serve(Self, @http.Server) -> Unit
+
+// Type aliases
+
+// Traits
