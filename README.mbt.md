@@ -30,9 +30,9 @@ moon add CoolrfulDARkness/moonvoprf
   - 逐字节 100% 通过官方 IETF `allVectors.json` **16/16 官方向量** + 22+ 项安全对抗测试。
 - **RFC 9578 Privacy Pass AI API 匿名配额令牌（`privacypass`）**：
   - Type `0x0001` 盲签发与匿名核销（`Issuer` / `Client` / `NonceRegistry`），防双花重放且防止伪造令牌污染正常 Nonce。
-- **RFC 9807 OPAQUE-3DH 增强口令认证（`opaque` + `opaque/js_api` + `examples/web-demo`）**：
+- **RFC 9807 OPAQUE-3DH 增强口令认证（`opaque` + `opaque/js_api` + `examples/web-demo` + `examples/http-auth-demo`）**：
   - **直接复用 `voprf` 包执行 RFC 9497 Base OPRF（Mode `0x00`）**，支持 `OPAQUE-Ristretto255-SHA512`、`OPAQUE-Ristretto255-Curve25519-SHA512`（X25519 AKE）与 `OPAQUE-P256-SHA256` 全部 3 套密码套件，内置 Argon2id / scrypt / PBKDF2 KSF 与抗用户枚举 Fake `KE2`；
-  - 逐字节 100% 通过 **RFC 9807 Appendix C 全部 9 组官方向量** + **27 项对抗安全测试**，并附带覆盖全部四协议的交互式 Web Lab（`opaque/js_api` 编译为 JS ESM，Node.js 冒烟 **28/28 全绿**）。
+  - 逐字节 100% 通过 **RFC 9807 Appendix C 全部 9 组官方向量** + **27 项对抗安全测试**，附带交互式四协议 Web Lab（Node.js 冒烟 **28/28 全绿**）以及基于真实 HTTP `fetch()` 的 OPAQUE-3DH 与 Privacy Pass 匿名配额网关演示（`examples/http-auth-demo`，**6/6 全绿**）。
 - **RFC 9591 FROST 门限 Schnorr 签名 + Pedersen DKG + Feldman VSS（`frost`）**：
   - 基于泛型 `SuiteOps[S, E]` **直接实例化于共享 `crypto/ristretto255` 与 `crypto/p256`**，提供可信分发者（Trusted Dealer）、去中心化 3 轮 Pedersen DKG（带 Schnorr PoK 与跨轮 Transcript 绑定）、一次性 Nonce 强制清零消费与 **Identifiable Abort 作弊者精准归因**；
   - 逐字节 100% 通过 **RFC 9591 Appendix E.3 & E.4 全部官方向量** + **26 项安全对抗测试**。
@@ -46,7 +46,7 @@ moon add CoolrfulDARkness/moonvoprf
 moon run --target wasm cmd/main
 ```
 
-### 2. 运行全量三端零警告回归测试（176/176 PASS）
+### 2. 运行全量三端零警告回归测试（177/177 PASS）
 ```bash
 moon info && moon fmt --check && moon check -d
 moon test --target wasm -d
@@ -59,13 +59,24 @@ moon test --target native -d   # Windows 下需先加载 VS MSVC vcvars64.bat
 python harness/interop_openssl.py
 ```
 
-### 4. 构建并运行四协议 JS ESM 浏览器演示与 Node.js 冒烟（28/28 PASS）
+### 4. 构建并运行四协议 JS ESM 演示与真实 HTTP 认证网关（28/28 + 6/6 PASS）
 ```bash
 moon build opaque/js_api --target js --release
 node examples/web-demo/smoke.mjs
+node examples/http-auth-demo/smoke_http.mjs
+# 本地启动真实 HTTP OPAQUE-3DH + Privacy Pass 网关（默认 127.0.0.1:8787）：
+node examples/http-auth-demo/server.mjs
 ```
 
-### 5. 代码调用示例（统一协议栈）
+### 5. 外部消费端包验证（`examples/consumer`，4/4 PASS）
+```bash
+cd examples/consumer
+moon update && moon check -d
+moon test --target wasm -d
+moon test --target js -d
+```
+
+### 6. 代码调用示例（统一协议栈）
 ```moonbit nocheck
 // 1. RFC 9497 VOPRF 可验证盲求值
 let suite = @voprf.CipherSuite::Ristretto255Sha512
@@ -101,6 +112,7 @@ let (r1_sec, r1_pkg) = @frost.dkg_part1(ops, 1, 3, 2, drbg).unwrap()
 - 内部红队 P0/P1 安全审计修复实录与威胁模型：见 [`docs/SECURITY_AUDIT.md`](docs/SECURITY_AUDIT.md)。
 - 三端零警告实测结果、OpenSSL 3.5.6 对拍与 JS ESM 冒烟日志：见 [`docs/VERIFICATION_LOG.md`](docs/VERIFICATION_LOG.md)。
 - 评审答辩白板 Q&A 速查表：见 [`docs/DEFENSE_QA.md`](docs/DEFENSE_QA.md)。
+- 未来版本演进路线图：见 [`docs/ROADMAP.md`](docs/ROADMAP.md)。
 - IETF / FIPS 官方向量与跨语言对拍基准声明：见 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)。
 
 ---

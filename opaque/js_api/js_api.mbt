@@ -38,6 +38,15 @@ let server_login_sessions : Map[
 ] = Map([])
 
 ///|
+let pp_issuers : Map[Int32, (@pp.Issuer, @pp.NonceRegistry)] = Map([])
+
+///|
+let pp_client_sessions : Map[
+  Int32,
+  (@voprf.CipherSuite, @pp.Client, Bytes, @pp.ClientRequestState),
+] = Map([])
+
+///|
 fn alloc_handle() -> Int32 {
   let id = next_handle.val
   next_handle.val = id + 1
@@ -1315,5 +1324,227 @@ pub fn frost_threshold_demo(
         [],
         "UnknownSuite",
       )
+  }
+}
+
+// ============================================================================
+// Stateful RFC 9578 Privacy Pass HTTP Gateway Helpers
+// ============================================================================
+
+///|
+fn parse_pp_suite(suite : String) -> Result[@voprf.CipherSuite, String] {
+  match suite {
+    "ristretto255" | "Ristretto255Sha512" | "ristretto255-SHA512" =>
+      Ok(@voprf.CipherSuite::Ristretto255Sha512)
+    "p256" | "P256" | "P256Sha256" | "P256-SHA256" =>
+      Ok(@voprf.CipherSuite::P256Sha256)
+    _ => Err("UnknownSuite")
+  }
+}
+
+///|
+/// Initializes a stateful RFC 9578 Privacy Pass Type `0x0001` Issuer paired with
+/// an anti-double-spend `NonceRegistry` for HTTP gateway workflows.
+/// Returns `"OK:<issuer_handle>|<public_key_hex>|<token_key_id_hex>"`.
+pub fn pp_issuer_init(
+  suite : String,
+  seed_hex : String,
+  key_info : String,
+) -> String {
+  let s = match parse_pp_suite(suite) {
+    Ok(v) => v
+    Err(e) => return err(e)
+  }
+  let seed = match decode_hex(seed_hex, "seed") {
+    Ok(b) => b
+    Err(e) => return err(e)
+  }
+  try {
+    let issuer = @pp.Issuer::from_seed(s, seed, utf8_bytes(key_info))
+    let handle = alloc_handle()
+    pp_issuers.set(handle, (issuer, @pp.NonceRegistry::new()))
+    ok(
+      handle.to_string() +
+      "|" +
+      @kdf.hex_encode(issuer.public_key()) +
+      "|" +
+      @kdf.hex_encode(issuer.token_key_id()),
+    )
+  } catch {
+    e => err(pp_error_code(e))
+  }
+}
+
+///|
+/// Blinds a fresh 32-byte `nonce` and RFC 9577 `TokenChallenge` into a wire
+/// `TokenRequest` and stores single-use client blinding state under a handle.
+/// Returns `"OK:<req_handle>|<token_request_hex>|<challenge_digest_hex>"`.
+pub fn pp_client_request(
+  suite : String,
+  issuer_pk_hex : String,
+  issuer_name : String,
+  redemption_ctx_hex : String,
+  origin_info : String,
+  nonce_hex : String,
+  blind_seed_hex : String,
+) -> String {
+  let s = match parse_pp_suite(suite) {
+    Ok(v) => v
+    Err(e) => return err(e)
+  }
+  let issuer_pk = match decode_hex(issuer_pk_hex, "issuer_pk") {
+    Ok(b) => b
+    Err(e) => return err(e)
+  }
+  let redemption_ctx = match decode_hex(redemption_ctx_hex, "redemption_ctx") {
+    Ok(b) => b
+    Err(e) => return err(e)
+  }
+  let nonce = match decode_hex(nonce_hex, "nonce") {
+    Ok(b) => b
+    Err(e) => return err(e)
+  }
+  let blind_seed = match decode_hex(blind_seed_hex, "blind_seed") {
+    Ok(b) => b
+    Err(e) => return err(e)
+  }
+  try {
+    let client = @pp.Client::new(s, issuer_pk)
+    let challenge = @pp.TokenChallenge::new(
+      utf8_bytes(issuer_name),
+      redemption_ctx,
+      utf8_bytes(origin_info),
+    )
+    let digest = challenge.context_digest()
+    let (req, state) = client.create_request(challenge, nonce, blind_seed)
+    let handle = alloc_handle()
+    pp_client_sessions.set(handle, (s, client, issuer_pk, state))
+    ok(
+      handle.to_string() +
+      "|" +
+      @kdf.hex_encode(req.encode()) +
+      "|" +
+      @kdf.hex_encode(digest),
+    )
+  } catch {
+    e => err(pp_error_code(e))
+  }
+}
+
+///|
+/// Blindly evaluates a wire-encoded RFC 9578 `TokenRequest` using a persistent
+/// `issuer_handle` and produces a DLEQ-verifiable `TokenResponse`.
+/// Returns `"OK:<token_response_hex>|<dleq_proof_hex>"`.
+pub fn pp_issuer_issue(
+  issuer_handle : String,
+  token_request_hex : String,
+  issue_seed_hex : String,
+) -> String {
+  let id = match parse_handle(issuer_handle) {
+    Some(v) => v
+    None => return err("InvalidHandle")
+  }
+  let (issuer, _registry) = match pp_issuers.get(id) {
+    Some(entry) => entry
+    None => return err("InvalidHandle")
+  }
+  let req_bytes = match decode_hex(token_request_hex, "token_request") {
+    Ok(b) => b
+    Err(e) => return err(e)
+  }
+  let issue_seed = match decode_hex(issue_seed_hex, "issue_seed") {
+    Ok(b) => b
+    Err(e) => return err(e)
+  }
+  try {
+    let req = @pp.TokenRequest::decode(issuer.suite(), req_bytes)
+    let resp = issuer.issue(req, issue_seed)
+    ok(
+      @kdf.hex_encode(resp.encode()) +
+      "|" +
+      @kdf.hex_encode(resp.proof.to_bytes()),
+    )
+  } catch {
+    e => err(pp_error_code(e))
+  }
+}
+
+///|
+/// Verifies the Issuer's DLEQ proof, unblinds the evaluation, and consumes the
+/// single-use `req_handle` to return a ready-to-redeem RFC 9578 `Token`.
+/// Returns `"OK:<token_hex>|<authenticator_hex>|<nonce_hex>"`.
+pub fn pp_client_finalize(
+  req_handle : String,
+  token_response_hex : String,
+) -> String {
+  let id = match parse_handle(req_handle) {
+    Some(v) => v
+    None => return err("InvalidHandle")
+  }
+  let (s, client, issuer_pk, state) = match pp_client_sessions.get(id) {
+    Some(entry) => {
+      pp_client_sessions.remove(id)
+      entry
+    }
+    None => return err("InvalidHandle")
+  }
+  let resp_bytes = match decode_hex(token_response_hex, "token_response") {
+    Ok(b) => b
+    Err(e) => return err(e)
+  }
+  try {
+    let resp = @pp.TokenResponse::decode(s, resp_bytes)
+    let token = client.finalize_token(state, resp, issuer_pk)
+    ok(
+      @kdf.hex_encode(token.encode()) +
+      "|" +
+      @kdf.hex_encode(token.authenticator) +
+      "|" +
+      @kdf.hex_encode(token.nonce),
+    )
+  } catch {
+    e => err(pp_error_code(e))
+  }
+}
+
+///|
+/// Verifies a presented wire-encoded RFC 9578 `Token` against `TokenChallenge`
+/// and atomically marks its nonce spent in the issuer's persistent
+/// `NonceRegistry`, rejecting replays with `"ERR:DuplicateToken"`.
+/// Returns `"OK:<spent_count>|<nonce_hex>"`.
+pub fn pp_gateway_redeem(
+  issuer_handle : String,
+  token_hex : String,
+  issuer_name : String,
+  redemption_ctx_hex : String,
+  origin_info : String,
+) -> String {
+  let id = match parse_handle(issuer_handle) {
+    Some(v) => v
+    None => return err("InvalidHandle")
+  }
+  let (issuer, registry) = match pp_issuers.get(id) {
+    Some(entry) => entry
+    None => return err("InvalidHandle")
+  }
+  let token_bytes = match decode_hex(token_hex, "token") {
+    Ok(b) => b
+    Err(e) => return err(e)
+  }
+  let redemption_ctx = match decode_hex(redemption_ctx_hex, "redemption_ctx") {
+    Ok(b) => b
+    Err(e) => return err(e)
+  }
+  try {
+    let token = @pp.Token::decode(issuer.suite(), token_bytes)
+    let challenge = @pp.TokenChallenge::new(
+      utf8_bytes(issuer_name),
+      redemption_ctx,
+      utf8_bytes(origin_info),
+    )
+    issuer.verify_and_redeem(token, challenge, registry)
+    ok(registry.count().to_string() + "|" + @kdf.hex_encode(token.nonce))
+  } catch {
+    e => err(pp_error_code(e))
   }
 }

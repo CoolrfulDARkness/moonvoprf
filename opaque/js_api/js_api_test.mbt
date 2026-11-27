@@ -588,3 +588,133 @@ test "js_api: unified demos unknown suite and JSON string escaping" {
   assert_true(escaped_pp.contains("\"ok\":true"))
   assert_true(escaped_pp.contains("\\\"quoted\\\"\\\\path"))
 }
+
+///|
+fn run_pp_gateway_flow(suite : String, tag : Bytes) -> Unit raise {
+  let issuer_name = "quota.moonvoprf.local"
+  let redemption_ctx = seed_hex(@kdf.concat_bytes([tag, b":redemption-ctx"]))
+  let origin_info = "/api/ai-quota"
+
+  // 1. Initialize persistent issuer + NonceRegistry
+  let init_parts = split_ok(
+    @js_api.pp_issuer_init(
+      suite,
+      seed_hex(@kdf.concat_bytes([tag, b":issuer-seed"])),
+      "moonvoprf-http-gateway-test",
+    ),
+  )
+  assert_eq(init_parts.length(), 3)
+  let issuer_handle = init_parts[0]
+  let issuer_pk = init_parts[1]
+  assert_eq(init_parts[2].length(), 64)
+
+  // 2. Client blinds token request & issuer blindly evaluates with DLEQ proof
+  let nonce_hex = seed_hex(@kdf.concat_bytes([tag, b":nonce-1"]))
+  let req_parts = split_ok(
+    @js_api.pp_client_request(
+      suite,
+      issuer_pk,
+      issuer_name,
+      redemption_ctx,
+      origin_info,
+      nonce_hex,
+      seed_hex(@kdf.concat_bytes([tag, b":blind-1"])),
+    ),
+  )
+  assert_eq(req_parts.length(), 3)
+  let req_handle = req_parts[0]
+  let token_req_hex = req_parts[1]
+  assert_eq(req_parts[2].length(), 64)
+
+  let issue_parts = split_ok(
+    @js_api.pp_issuer_issue(
+      issuer_handle,
+      token_req_hex,
+      seed_hex(@kdf.concat_bytes([tag, b":issue-1"])),
+    ),
+  )
+  assert_eq(issue_parts.length(), 2)
+  let token_resp_hex = issue_parts[0]
+  assert_eq(issue_parts[1].length(), 128)
+
+  // 3. Client verifies DLEQ proof & unblinds token (single-use req_handle)
+  let fin_parts = split_ok(
+    @js_api.pp_client_finalize(req_handle, token_resp_hex),
+  )
+  assert_eq(fin_parts.length(), 3)
+  let token_hex = fin_parts[0]
+  assert_eq(fin_parts[2], nonce_hex)
+  assert_eq(
+    @js_api.pp_client_finalize(req_handle, token_resp_hex),
+    "ERR:InvalidHandle",
+  )
+
+  // 4. Forged authenticator rejected WITHOUT burning the real nonce
+  assert_eq(
+    @js_api.pp_gateway_redeem(
+      issuer_handle,
+      flip_last_hex_bit(token_hex),
+      issuer_name,
+      redemption_ctx,
+      origin_info,
+    ),
+    "ERR:InvalidAuthenticator",
+  )
+
+  // 5. Genuine first redemption succeeds and records spent_count = 1
+  let redeem1 = split_ok(
+    @js_api.pp_gateway_redeem(
+      issuer_handle, token_hex, issuer_name, redemption_ctx, origin_info,
+    ),
+  )
+  assert_eq(redeem1.length(), 2)
+  assert_eq(redeem1[0], "1")
+  assert_eq(redeem1[1], nonce_hex)
+
+  // 6. Replay / double-spend is blocked with DuplicateToken
+  assert_eq(
+    @js_api.pp_gateway_redeem(
+      issuer_handle, token_hex, issuer_name, redemption_ctx, origin_info,
+    ),
+    "ERR:DuplicateToken",
+  )
+
+  // 7. Tampered DLEQ proof rejected during pp_client_finalize
+  let req2 = split_ok(
+    @js_api.pp_client_request(
+      suite,
+      issuer_pk,
+      issuer_name,
+      redemption_ctx,
+      origin_info,
+      seed_hex(@kdf.concat_bytes([tag, b":nonce-2"])),
+      seed_hex(@kdf.concat_bytes([tag, b":blind-2"])),
+    ),
+  )
+  let issue2 = split_ok(
+    @js_api.pp_issuer_issue(
+      issuer_handle,
+      req2[1],
+      seed_hex(@kdf.concat_bytes([tag, b":issue-2"])),
+    ),
+  )
+  assert_eq(
+    @js_api.pp_client_finalize(req2[0], flip_last_hex_bit(issue2[0])),
+    "ERR:InvalidProof",
+  )
+}
+
+///|
+test "js_api: stateful Privacy Pass HTTP gateway helpers (ristretto255 & p256)" {
+  run_pp_gateway_flow("ristretto255", b"pp-gw-ristretto255")
+  run_pp_gateway_flow("p256", b"pp-gw-p256")
+  assert_eq(
+    @js_api.pp_issuer_init("bad-suite", seed_hex(b"s"), "info"),
+    "ERR:UnknownSuite",
+  )
+  assert_eq(@js_api.pp_issuer_issue("999999", "00", "00"), "ERR:InvalidHandle")
+  assert_eq(
+    @js_api.pp_gateway_redeem("999999", "00", "issuer", "", "/api"),
+    "ERR:InvalidHandle",
+  )
+}

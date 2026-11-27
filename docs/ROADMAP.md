@@ -1,21 +1,27 @@
-# MoonVOPRF 开发路线图（Roadmap）
+# MoonVOPRF 未来路线图（Roadmap: v0.3.0 → v1.0.0+）
 
-本路线图面向后续接续开发者与新 AI 工程会话，所有里程碑严格遵守核心包零外部依赖、零重复原语与 `.mbti` 语义化版本稳定性守则。
+本路线图仅规划尚未启动的后续演进里程碑。所有版本持续遵守核心模块零外部依赖（`moon.mod` 零外链）、零重复密码原语与公开 `.mbti` 接口语义化稳定性守则。
 
-## 已完成基线：`v0.1.0`
-- 统一零重复密码学底座：`crypto/{ct,sha2,kdf,ristretto255,p256,x25519}`（累计消除 32 个文件 / 9,613 LOC 重复实现）；
-- 四大前沿 IETF 协议全栈：RFC 9497 VOPRF/OPRF/POPRF（16/16 官方向量）、RFC 9578 Privacy Pass Type `0x0001`、RFC 9807 OPAQUE-3DH（9/9 官方向量，直接复用 `voprf/`）、RFC 9591 FROST 门限签名 + Pedersen DKG + Feldman VSS + Identifiable Abort（Appendix E.3/E.4 向量）；
-- 三端 176/176 `-d` 零警告测试、OpenSSL 3.5.6 7/7 双向互操作、GitHub Pages 四协议交互式 Web 实验室（28/28 冒烟通过）与双平台 CI。
+## `v0.3.0`：跨语言参考实现实时 Wire 互操作与性能基准体系
 
-## `v0.2.0`：外部消费端验证与真实 HTTP 演示
-- [ ] 新增独立 `examples/consumer` 验证已发布的 `mooncakes.io` 包（`moon add CoolrfulDARkness/moonvoprf`）零报错跑通，并接入双周定时 CI；
-- [ ] 在独立 `examples/auth_server/` 中提供真实 HTTP Privacy Pass & OPAQUE 端到端认证服务示例（浏览器客户端 Wasm/JS ↔ 服务端）。
+- [ ] 在 `harness/` 中接入外部参考实现的双向 Wire 级实时对拍测试：
+  - 对接 Cloudflare CIRCL（Go）验证 RFC 9497 VOPRF/OPRF/POPRF 与 RFC 9578 Privacy Pass 消息序列化与 DLEQ 证明互认；
+  - 对接 Zcash `frost-ristretto255` / `frost-p256`（Rust）验证 RFC 9591 FROST 门限签名、Pedersen DKG 承诺与签名聚合互认；
+  - 对接外部 RFC 9807 参考实现验证 OPAQUE-3DH `KE1`/`KE2`/`KE3` 与 `RegistrationRecord` 跨端互通。
+- [ ] 补齐 `OPAQUE-3DH` 与 `FROST` 在 Wasm / JS / Native 三端的端到端吞吐、延迟与内存分配基准报告，并在 CI 中引入基准回归基线。
 
-## `v0.3.0`：外部参考实现跨语言 Wire 互操作
-- [ ] 在 `harness/` 中新增对接 Cloudflare CIRCL（Go）或 Zcash `frost-ristretto255`（Rust）的实时跨语言双向交叉测试；
-- [ ] 补齐 `OPAQUE` 与 `FROST` 在 JS/Wasm-GC/Native 三端的完整内存/延迟基准报告。
+## `v0.4.0`：隐私凭证协议扩展与密码原语加速
 
-## `v0.4.0 → v1.0.0`：MoonBit 1.0 稳定版与 ABI 冻结
-- [ ] 适配 MoonBit `1.0.0-rc1` / `1.0` 稳定版，三端 `-d` 零警告；
-- [ ] 评估 `v128` SIMD 加速 Argon2id / BLAKE2b / SHA-512（保留标量参考实现与位级一致测试）；
-- [ ] 冻结公开 `.mbti` ABI 并发布 `v1.0.0`。
+- [ ] 评估并扩展 RFC 9578 Privacy Pass 公开可验证令牌（Type `0x0002`）及批量配额 / 元数据扩展能力；
+- [ ] 探索基于 Wasm `v128` SIMD 的 Argon2id / BLAKE2b / SHA-512 加速路径（保留纯标量参考实现并通过逐位一致回归测试校验）；
+- [ ] 为 `frost/` 扩展密钥主动刷新（Proactive Share Refresh）、参与者动态重分片（Resharing）与签名聚合批验证接口。
+
+## `v1.0.0`：MoonBit 1.0 稳定版适配与公开 ABI 冻结
+
+- [ ] 完整适配 MoonBit `1.0` 稳定版编译器与标准库变更，确保 Wasm / JS / Native 三端 `-d` 零警告；
+- [ ] 冻结全部核心包的公开 `.mbti` ABI 与错误码语义，完善中英双语 API 文档与安全集成指南；
+- [ ] 整理独立第三方密码学审计所需的规范映射与常量时间核验材料，发布 `v1.0.0` 稳定版。
+
+## `v1.0.0+`：后量子与多方隐私协议探索
+
+- [ ] 跟踪 IETF CFRG 后量子盲签名、抗量子门限签名与混合 PAKE 标准化进展，以可选扩展子包形式原型验证，不破坏核心协议栈的零外部依赖与精简体积。

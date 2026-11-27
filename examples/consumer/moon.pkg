@@ -1,0 +1,7 @@
+import {
+  "CoolrfulDARkness/moonvoprf",
+  "CoolrfulDARkness/moonvoprf/frost",
+  "CoolrfulDARkness/moonvoprf/opaque",
+  "CoolrfulDARkness/moonvoprf/privacypass" @pp,
+  "CoolrfulDARkness/moonvoprf/voprf",
+} for "test"

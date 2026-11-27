@@ -12,6 +12,16 @@ pub fn client_register_start(String, String, String) -> String
 
 pub fn frost_threshold_demo(String, String, Bool) -> String
 
+pub fn pp_client_finalize(String, String) -> String
+
+pub fn pp_client_request(String, String, String, String, String, String, String) -> String
+
+pub fn pp_gateway_redeem(String, String, String, String, String) -> String
+
+pub fn pp_issuer_init(String, String, String) -> String
+
+pub fn pp_issuer_issue(String, String, String) -> String
+
 pub fn server_login_fake(String, String, String, String, String, String, String, String, String, String) -> String
 
 pub fn server_login_finish(String, String) -> String

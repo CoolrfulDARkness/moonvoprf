@@ -1,0 +1,52 @@
+name: Published Consumer Verification
+
+on:
+  release:
+    types:
+      - published
+  schedule:
+    - cron: '0 2 1,15 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  consumer-smoke:
+    name: Verify Published mooncakes.io Package (examples/consumer)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install MoonBit toolchain
+        run: |
+          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash
+          echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+
+      - name: Print toolchain version
+        run: moon version --all
+
+      - name: Resolve published dependency from mooncakes.io
+        working-directory: examples/consumer
+        run: moon update
+
+      - name: Type-check consumer package with warnings denied
+        working-directory: examples/consumer
+        run: moon check -d
+
+      - name: Run published consumer smoke tests (Wasm)
+        working-directory: examples/consumer
+        run: moon test --target wasm -d
+
+      - name: Run published consumer smoke tests (JS)
+        working-directory: examples/consumer
+        run: moon test --target js -d
+
+      - name: Run published consumer smoke tests (Native)
+        working-directory: examples/consumer
+        run: moon test --target native -d
