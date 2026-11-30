@@ -8,7 +8,7 @@
 - [ ] 在独立 CI 作业中接入外部参考实现（如 Go Cloudflare CIRCL 与 Rust `frost-ristretto255` / `frost-p256`）的实时双向 Wire 对拍，补充至现有纯 Python 独立预言机与 OpenSSL 互操作体系之外；
 - [ ] 评估并扩展 RFC 9578 Privacy Pass Type `0x0002`（公开可验证令牌）及批量配额 / 元数据扩展接口；
 - [ ] 为 `frost/` 扩展密钥主动刷新（Proactive Share Refresh）、动态重分片（Resharing）与批量签名聚合校验接口，并在独立异步示例中演示多节点 WebSocket/HTTP 门限签名协调；
-- [ ] 下次发布时同步 `examples/consumer/moon.mod` 与 `examples/async_auth_server/moon.mod` 的 `moonvoprf` pin，并核对已发布包内嵌的 `examples/` 快照与仓库 HEAD 一致（已发布的 `0.3.0` 包内嵌 `examples/consumer/moon.mod` 仍记录 `0.2.0` pin，属发布时快照；当前工具链的 `moon.mod` 解析器不接受 `include` / `exclude` 键，无法从发布包中排除 `examples/`）。
+- [x] ~~同步 `examples/consumer/moon.mod` 与 `examples/async_auth_server/moon.mod` 的 `moonvoprf` pin~~ **已完成（`0.3.1`）**：发版前将两个子模块的 pin 与 `moon.mod` 版本对齐为 `0.3.1`，发布后 `0.3.1` 包内嵌的 `examples/` 与包版本一致。注：`examples/` 仍无法从发布包排除（工具链解析器不接受 `include` / `exclude`），故以「包内 pin 始终等于包版本」作为发版约束。
 
 ## `v0.5.0`：`#valtype` / `v128` SIMD 热点加速与形式化验证探索
 

@@ -69,7 +69,7 @@ node examples/http-auth-demo/smoke_http.mjs
 cd examples/async_auth_server && moon test --target native -d
 ```
 
-### 5. 外部消费端包验证（`examples/consumer`，`moonvoprf@0.3.0`，4/4 PASS）
+### 5. 外部消费端包验证（`examples/consumer`，`moonvoprf@0.3.1`，4/4 PASS）
 ```bash
 cd examples/consumer
 moon update && moon check -d
@@ -77,7 +77,7 @@ moon test --target wasm -d
 moon test --target js -d
 ```
 
-> 已发布 `0.3.0` 包内随附的 `examples/consumer/moon.mod` 记录的是 `0.2.0` pin，属发布时快照；仓库 HEAD 已 pin 至 `0.3.0`，**以仓库 HEAD 为准**（详见 [`README.md`](./README.md) 第 5 节与 [`docs/ROADMAP.md`](docs/ROADMAP.md)）。
+> 自 `0.3.1` 起，发布包内随附的 `examples/consumer/moon.mod` 与包自身版本保持同一 pin（`@0.3.1`）；此前 `0.3.0` 包内记录 `0.2.0` 属该版本的既成快照，已修正（详见 [`README.md`](./README.md) 第 5 节与 [`docs/ROADMAP.md`](docs/ROADMAP.md)）。
 
 ### 6. 代码调用示例（统一协议栈）
 ```moonbit nocheck
