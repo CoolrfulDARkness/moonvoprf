@@ -35,7 +35,7 @@ moon add CoolrfulDARkness/moonvoprf
   - 逐字节 100% 通过 **RFC 9807 Appendix C 全部 9 组官方向量** + **27 项对抗安全测试**，附带交互式四协议 Web Lab（Node.js 冒烟 **28/28 全绿**）以及基于真实 HTTP `fetch()` 的 OPAQUE-3DH 与 Privacy Pass 匿名配额网关演示（`examples/http-auth-demo`，**6/6 全绿**）。
 - **RFC 9591 FROST 门限 Schnorr 签名 + Pedersen DKG + Feldman VSS（`frost`）**：
   - 基于泛型 `SuiteOps[S, E]` **直接实例化于共享 `crypto/ristretto255` 与 `crypto/p256`**，提供可信分发者（Trusted Dealer）、去中心化 3 轮 Pedersen DKG（带 Schnorr PoK 与跨轮 Transcript 绑定）、一次性 Nonce 强制清零消费与 **Identifiable Abort 作弊者精准归因**；
-  - 逐字节 100% 通过 **RFC 9591 Appendix E.3 & E.4 全部官方向量** + **26 项安全对抗测试**。
+  - 逐字节 100% 通过 **RFC 9591 Appendix E.3 & E.4 全部官方向量** + **34 项安全对抗测试**。
 
 ---
 

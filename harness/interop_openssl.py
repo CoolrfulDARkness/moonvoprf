@@ -336,6 +336,7 @@ def main() -> int:
     env["PATH"] = str(Path(moon).parent) + os.pathsep + env.get("PATH", "")
 
     ossl_ver = run_cmd([openssl, "version"]).stdout.decode().strip()
+    ossl_short = run_cmd([openssl, "version"]).stdout.decode().split()[1] if len(ossl_ver.split()) > 1 else ossl_ver
     seed_desc = f"seeded ({opts.seed})" if opts.seed is not None else "unseeded (--random)"
     print("=== MoonVOPRF <-> OpenSSL Cross-Language Interop Harness ===")
     print(f"OpenSSL : {ossl_ver} ({openssl})")
@@ -356,7 +357,7 @@ def main() -> int:
             # =================================================================
             # PHASE 1: MoonVOPRF Wasm -> OpenSSL 3.5.6 + Python hashlib
             # =================================================================
-            print("[Phase 1] MoonVOPRF Wasm -> OpenSSL 3.5.6 + Python hashlib")
+            print(f"[Phase 1] MoonVOPRF Wasm -> OpenSSL {ossl_short} + Python hashlib")
             cli_out = run_cmd(
                 [
                     moon,
@@ -430,7 +431,7 @@ def main() -> int:
             # =================================================================
             # PHASE 2: OpenSSL 3.5.6 Live -> MoonVOPRF (Wasm & JS)
             # =================================================================
-            print("\n[Phase 2] OpenSSL 3.5.6 Live -> MoonVOPRF (Wasm & JS)")
+            print(f"\n[Phase 2] OpenSSL {ossl_short} Live -> MoonVOPRF (Wasm & JS)")
             o_msg = b"OpenSSL 3.5.6 live random vector -> MoonVOPRF: " + rng.hex(16).encode("ascii")
             o_sha256 = run_cmd([openssl, "dgst", "-sha256", "-hex"], inp=o_msg).stdout.decode().strip().split()[-1].lower()
             o_sha512 = run_cmd([openssl, "dgst", "-sha512", "-hex"], inp=o_msg).stdout.decode().strip().split()[-1].lower()
@@ -592,7 +593,7 @@ test "{label}OpenSSL 3.5.6 -> MoonVOPRF: live P-256 keypairs (33B compressed) & 
 
     passed = sum(1 for _, ok, _ in results if ok)
     total = len(results)
-    print(f"\n=== SUMMARY: {passed}/{total} PASSED (OpenSSL 3.5.6 <-> MoonVOPRF 100% Bidirectional Interop) ===")
+    print(f"\n=== SUMMARY: {passed}/{total} PASSED (OpenSSL {ossl_short} <-> MoonVOPRF 100% Bidirectional Interop) ===")
     return 0 if passed == total else 1
 
 
