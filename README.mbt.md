@@ -121,3 +121,5 @@ let (r1_sec, r1_pkg) = @frost.dkg_part1(ops, 1, 3, 2, drbg).unwrap()
 ## 开源协议
 
 本项目采用 [Apache-2.0](LICENSE) 开源协议。
+
+> 许可与第三方署名（License & Third-Party Notices）：本仓库以 Apache-2.0 发布；Pages 编译产物内嵌 `moonbitlang/core`（Apache-2.0 · © IDEA），其 NOTICE 署名依 Apache-2.0 §4(d) 保留于根目录 `NOTICE`、Pages 随包 `NOTICE.txt` / `LICENSE.txt` 与产物头部横幅。详见 [`README.md`](./README.md) 同名章节。

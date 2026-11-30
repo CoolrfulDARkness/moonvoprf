@@ -38,7 +38,7 @@ jobs:
         run: |
           mkdir -p _site
           cp examples/web-demo/index.html _site/index.html
-          cp _build/js/release/build/opaque/js_api/js_api.js _site/js_api.js
+          node scripts/stamp-notices.mjs _build/js/release/build/opaque/js_api/js_api.js _site/js_api.js
           touch _site/.nojekyll
 
       - name: Verify staged JS ESM bundle with Node.js smoke suite
