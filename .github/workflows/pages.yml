@@ -31,6 +31,18 @@ jobs:
       - name: Print toolchain version
         run: moon version --all
 
+      - name: Assert pinned MoonBit toolchain version
+        run: |
+          # Pinned toolchain: 0.1.20261119 (see README "Toolchain Pin"); keep this
+          # pin in sync with ci.yml, consumer-verify.yml and README.md.
+          moon version --all
+          if ! moon version --all | grep -q '0\.1\.20261119'; then
+            echo "::error::Expected MoonBit toolchain 0.1.20261119, but 'moon version --all' reports:"
+            moon version --all || true
+            echo "::error::Install the pinned toolchain, or update the pin in ci.yml / pages.yml / consumer-verify.yml / README.md together."
+            exit 1
+          fi
+
       - name: Build unified JS ESM bundle
         run: moon build opaque/js_api --target js --release
 

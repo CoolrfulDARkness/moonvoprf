@@ -34,6 +34,55 @@ jobs:
           python3 --version
           openssl version || true
 
+      - name: Assert pinned MoonBit toolchain version
+        run: |
+          # Pinned toolchain: 0.1.20261119 (see README "Toolchain Pin").
+          # Bumping it means updating this pin, the pins in pages.yml and
+          # consumer-verify.yml, and the README version record in the same change.
+          moon version --all
+          if ! moon version --all | grep -q '0\.1\.20261119'; then
+            echo "::error::Expected MoonBit toolchain 0.1.20261119, but 'moon version --all' reports:"
+            moon version --all || true
+            echo "::error::Install the pinned toolchain, or update the pin in ci.yml / pages.yml / consumer-verify.yml / README.md together."
+            exit 1
+          fi
+
+      - name: Verify NOTICE reproduces the moonbitlang/core NOTICE verbatim
+        run: |
+          core_notice="$HOME/.moon/lib/core/NOTICE"
+          if [ ! -f "$core_notice" ]; then
+            echo "::error::moonbitlang/core NOTICE not found at $core_notice; cannot verify the Apache-2.0 section 4(d) attribution."
+            exit 1
+          fi
+          begin='BEGIN verbatim copy of the moonbitlang/core NOTICE file'
+          end='END verbatim copy of the moonbitlang/core NOTICE file'
+          if ! grep -qF "$begin" NOTICE; then
+            echo "::error::NOTICE is missing the '$begin' marker."
+            exit 1
+          fi
+          if ! grep -qF "$end" NOTICE; then
+            echo "::error::NOTICE is missing the '$end' marker."
+            exit 1
+          fi
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          awk -v b="$begin" -v e="$end" '
+            $0 == b { inside = 1; next }
+            $0 == e { inside = 0; next }
+            inside  { print }
+          ' NOTICE | tr -d '\r' | grep -v -E '^-{10,}$' > "$tmp/extracted.raw" || true
+          tr -d '\r' < "$core_notice" > "$tmp/core.raw"
+          trim_trailing_blank_lines() {
+            awk '{ line[NR] = $0 } END { last = NR; while (last > 0 && line[last] ~ /^[[:space:]]*$/) last--; for (i = 1; i <= last; i++) print line[i] }' "$1"
+          }
+          trim_trailing_blank_lines "$tmp/extracted.raw" > "$tmp/extracted.txt"
+          trim_trailing_blank_lines "$tmp/core.raw" > "$tmp/core.txt"
+          if ! diff -u "$tmp/core.txt" "$tmp/extracted.txt"; then
+            echo "::error::NOTICE no longer reproduces the moonbitlang/core NOTICE verbatim (trailing blank lines ignored). Re-copy the block between the BEGIN/END markers from $core_notice."
+            exit 1
+          fi
+          echo "NOTICE core block matches $core_notice ($(wc -l < "$tmp/core.txt") lines)."
+
       - name: Check formatting
         run: moon fmt --check
 
@@ -95,6 +144,20 @@ jobs:
           moon version --all
           python --version
           if (Get-Command openssl -ErrorAction SilentlyContinue) { openssl version }
+
+      - name: Assert pinned MoonBit toolchain version
+        shell: pwsh
+        run: |
+          # Same pin as the Linux job (see README "Toolchain Pin"); the NOTICE
+          # verbatim check runs in the Linux job only.
+          moon version --all
+          $reported = (moon version --all | Out-String)
+          if ($reported -notmatch '0\.1\.20261119') {
+            Write-Host "::error::Expected MoonBit toolchain 0.1.20261119, but 'moon version --all' reports:"
+            Write-Host $reported
+            Write-Host "::error::Install the pinned toolchain, or update the pin in ci.yml / pages.yml / consumer-verify.yml / README.md together."
+            exit 1
+          }
 
       - name: Check formatting
         shell: pwsh
