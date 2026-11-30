@@ -120,9 +120,9 @@ let (r1_sec, r1_pkg) = @frost.dkg_part1(ops, 1, 3, 2, drbg).unwrap()
 
 ---
 
-## 工具链版本锚定（Toolchain Pin）
+## 工具链版本记录（Toolchain Pin）
 
-本节的 `moon fmt --check`、`moon info` 产出的 `.mbti`、`moon check -d` 与三端 `moon test -d` 均在 MoonBit 工具链 **`0.1.20261119`**（同批 `moonc v0.10.22+124d61d05`）上实测通过。为避免工具链漂移把 `fmt` / `.mbti` 差异误报为代码问题，`.github/workflows/` 下的 `ci.yml`、`pages.yml`、`consumer-verify.yml` 在安装步骤之后都会执行 `moon version --all` 并**断言版本号必须包含 `0.1.20261119`**：不匹配则直接 `exit 1` 并打印当前实际版本与升级须知。升级工具链时须同时更新这三处断言与本节的版本记录。
+本节的 `moon fmt --check`、`moon info` 产出的 `.mbti`、`moon check -d` 与三端 `moon test -d` 均在 MoonBit 工具链 **`0.1.20261119`**（同批 `moonc v0.10.22+124d61d05`）上实测通过。`.github/workflows/` 下的 `ci.yml`、`pages.yml`、`consumer-verify.yml` 在安装步骤之后都会执行 `moon version --all` **记录实际使用的版本**；若与上面记录的版本不一致，会输出 `::warning::` 提示（不阻断构建）。之所以不做硬性钉版：MoonBit 官方分发只提供 `latest` 通道，指定版本的下载地址返回 403，因此只能在安装后记录并提示漂移，无法在安装阶段固定版本。
 
 ---
 
