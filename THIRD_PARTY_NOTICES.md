@@ -4,7 +4,8 @@
 
 ## 1. Runtime & Build Dependencies
 
-- **External third-party MoonBit packages**: **None (`0` dependencies in `moon.mod`)**.
+- **External third-party MoonBit packages**: **None (`0` dependencies in `moon.mod`)** — the root module uses only `moonbitlang/core` and its own sub-packages.
+- **Example sub-modules** (`examples/consumer` and `examples/async_auth_server`, each with its own `moon.mod`): pin the published `CoolrfulDARkness/moonvoprf@0.3.0` (this project) and, for `async_auth_server`, `moonbitlang/async@0.22.10` — Apache-2.0, Copyright International Digital Economy Academy (IDEA). `moonbitlang/async` ships **no NOTICE file**, so Apache-2.0 Section 4(d) imposes no additional attribution duty for it. None of these dependencies enter the GitHub Pages JS bundle (`opaque/js_api`); their vendored copies live only in git-ignored `.mooncakes/` directories.
 - **Native / C / FFI libraries**: **None (`0` FFI bindings)**.
 - **Standard Library**: Uses only the official MoonBit core standard library (`moonbitlang/core`, Apache-2.0).
 
