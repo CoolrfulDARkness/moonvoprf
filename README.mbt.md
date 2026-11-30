@@ -60,6 +60,8 @@ python harness/interop_openssl.py
 python harness/interop_rfc_suite.py
 ```
 
+> 默认运行不产生脏工作树：实时向量写入未跟踪且已加入 `.gitignore` 的 `harness/openssl_vectors_live_test.mbt`（全部通过后自动删除，失败保留作证据，`--keep-vectors` 可保留），因此连续运行后 `git status --porcelain` 为空；跟踪的 `harness/openssl_vectors_generated_test.mbt` 是冻结快照，仅在显式传入 `--update-snapshot` 时刷新。默认使用固定种子（`--seed N` / `--random` 可调），OpenSSL 侧密钥材料每次运行都是全新的。
+
 ### 4. 构建并运行四协议 JS ESM 演示、Node HTTP 网关与原生 MoonBit Async HTTP 服务端
 ```bash
 moon build opaque/js_api --target js --release

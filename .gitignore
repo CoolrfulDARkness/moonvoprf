@@ -1,6 +1,10 @@
-.DS_Store
+﻿.DS_Store
 _build/
+_build_harness/
 target/
 target
 .mooncakes/
 .moonagent/
+# Live OpenSSL interop vectors for a single harness run (untracked scratch).
+# The committed snapshot is harness/openssl_vectors_generated_test.mbt.
+harness/openssl_vectors_live_test.mbt

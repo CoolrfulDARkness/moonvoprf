@@ -114,6 +114,21 @@ jobs:
             echo "OpenSSL not found on runner; skipping interop harness."
           fi
 
+      - name: Verify the OpenSSL interop harness left the worktree clean
+        shell: bash
+        run: |
+          # The harness writes live vectors to an untracked, git-ignored file and
+          # deletes it after a fully successful run; the committed snapshot is
+          # only refreshed by --update-snapshot. Any residue is a regression.
+          dirty="$(git status --porcelain)"
+          if [ -n "$dirty" ]; then
+            echo "::error::The OpenSSL interop harness dirtied the worktree; 'git status --porcelain' should be empty:"
+            printf '%s\n' "$dirty"
+            git --no-pager diff --stat
+            exit 1
+          fi
+          echo "Worktree clean after the OpenSSL interop harness."
+
       - name: Run pure-Python cross-language RFC wire interop suite
         run: |
           moon build opaque/js_api --target js --release
@@ -197,6 +212,20 @@ jobs:
             exit $LASTEXITCODE
           }
           Write-Host "OpenSSL not found on runner; skipping interop harness."
+
+      - name: Verify the OpenSSL interop harness left the worktree clean
+        shell: pwsh
+        run: |
+          # See the Linux job: the harness must only touch an untracked, git-ignored
+          # live-vector file and must delete it once every check passed.
+          $dirty = git status --porcelain
+          if ($dirty) {
+            Write-Host "::error::The OpenSSL interop harness dirtied the worktree; 'git status --porcelain' should be empty:"
+            $dirty | ForEach-Object { Write-Host $_ }
+            git --no-pager diff --stat
+            exit 1
+          }
+          Write-Host "Worktree clean after the OpenSSL interop harness."
 
       - name: Run pure-Python cross-language RFC wire interop suite
         shell: pwsh

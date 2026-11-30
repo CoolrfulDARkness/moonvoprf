@@ -25,3 +25,5 @@ moon test --target native -d
 python harness/interop_openssl.py
 moon build opaque/js_api --target js --release && node examples/web-demo/smoke.mjs
 ```
+
+> `python harness/interop_openssl.py` 默认不产生脏工作树：实时向量写入未跟踪的 `harness/openssl_vectors_live_test.mbt` 并在全部通过后删除（失败时保留作证据）。需要刷新 `harness/openssl_vectors_generated_test.mbt` 这一冻结快照时，显式传入 `--update-snapshot`，并在 PR 中说明。
