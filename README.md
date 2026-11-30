@@ -1,6 +1,6 @@
 # moonvoprf
 
-**纯 MoonBit、零 C/FFI 依赖、算法级恒定时间的 IETF 现代隐私认证与门限密码协议栈（RFC 9497 VOPRF + RFC 9578 Privacy Pass + RFC 9807 OPAQUE-3DH + RFC 9591 FROST）**
+**纯 MoonBit、项目源码零 C/FFI 绑定、算法级恒定时间的 IETF 现代隐私认证与门限密码协议栈（RFC 9497 VOPRF + RFC 9578 Privacy Pass + RFC 9807 OPAQUE-3DH + RFC 9591 FROST）**
 
 > 在单一**零重复底层密码底座**之上完整构建 **RFC 9497（OPRF / VOPRF / POPRF）+ RFC 9578（Privacy Pass 匿名配额）+ RFC 9807（OPAQUE-3DH 增强口令认证密钥交换）+ RFC 9591（FROST 门限 Schnorr 签名 + Pedersen DKG + Feldman VSS）** 四大 IETF 现代隐私与门限密码标准。全仓 0 份重复 SHA-2、0 份重复 Ristretto255、0 份重复 P-256、0 份重复 OPRF 实现，零外部依赖（`moon.mod` 0 deps），一套纯 MoonBit 代码零修改运行于 **WebAssembly (Wasm) / JavaScript (JS / ESM) / Native (MSVC / Clang)** 三端。
 
@@ -89,13 +89,15 @@ python -m http.server 8080
 # 打开 http://localhost:8080/examples/web-demo/
 ```
 
-### 5. 验证已发布 `mooncakes.io` 包外部消费端（`examples/consumer`，`moonvoprf@0.2.0`，4/4 PASS）
+### 5. 验证已发布 `mooncakes.io` 包外部消费端（`examples/consumer`，`moonvoprf@0.3.0`，4/4 PASS）
 ```bash
 cd examples/consumer
 moon update && moon check -d
 moon test --target wasm -d
 moon test --target js -d
 ```
+
+> **已发布包快照说明**：已发布 `CoolrfulDARkness/moonvoprf@0.3.0` 包内随附的 `examples/consumer/moon.mod` 记录的是 `0.2.0` pin，属**发布当时的历史快照**（该文件随包固化，不随仓库 HEAD 变动）；仓库 HEAD 的 `examples/consumer/moon.mod` 已 pin 至 `0.3.0`，**以仓库 HEAD 为准**。`examples/` 目录无法通过 `moon.mod` 字段排除（当前 MoonBit 工具链的清单解析器不接受 `include` / `exclude` 键，实测会报 `Unexpected key` 错误），因此发布包内嵌 `examples/` 是既成事实，后续同步待办登记于 [`docs/ROADMAP.md`](docs/ROADMAP.md)。
 
 ### 6. 代码调用示例（统一协议栈）
 ```moonbit nocheck
@@ -118,12 +120,19 @@ let (r1_sec, r1_pkg) = @frost.dkg_part1(ops, 1, 3, 2, drbg).unwrap()
 
 ---
 
+## 工具链版本锚定（Toolchain Pin）
+
+本节的 `moon fmt --check`、`moon info` 产出的 `.mbti`、`moon check -d` 与三端 `moon test -d` 均在 MoonBit 工具链 **`0.1.20261119`**（同批 `moonc v0.10.22+124d61d05`）上实测通过。为避免工具链漂移把 `fmt` / `.mbti` 差异误报为代码问题，`.github/workflows/` 下的 `ci.yml`、`pages.yml`、`consumer-verify.yml` 在安装步骤之后都会执行 `moon version --all` 并**断言版本号必须包含 `0.1.20261119`**：不匹配则直接 `exit 1` 并打印当前实际版本与升级须知。升级工具链时须同时更新这三处断言与本节的版本记录。
+
+---
+
 ## 威胁模型与非目标（Threat Model & Non-Goals）
 
 本库致力于在纯 MoonBit 源码层实现严格的密码学规范与算法级恒定时间防护，但明确声明以下安全边界与非目标（详见 [`docs/SECURITY_AUDIT.md`](docs/SECURITY_AUDIT.md)）：
 
+- **「零 C/FFI」的准确口径**：**项目源码零 C/FFI 绑定**——根 `moon.mod` 外部依赖为 0，源码中不含 `extern` 声明、不含 C/C++ 源文件、不链接任何第三方原生库；**native 产物仅链接 MoonBit 工具链自带标准 runtime**（由 `moonc` 工具链随包提供，非本仓源码引入，其原生实现不在本仓的可审计与可修改范围内）。
 - **算法级恒定时间 vs. 宿主运行时侧信道**：源码采用无分支 `crypto/ct`、4-bit 固定窗口标量乘、完备无分支 P-256 Jacobian 加法、无分支 Ristretto255 标量规约以及防死代码消除内存清零；但编译运行于 JavaScript JIT、WebAssembly VM 或带 GC 的托管堆时，运行时优化与 GC 搬移不在本库控制范围内，**不承诺硬件 CPU 周期级防微架构/缓存侧信道或物理内存零残留**。
-- **外部 CSPRNG 熵源责任**：为保持 100% Zero-FFI 与 Wasm/JS/Native 三端零依赖，本库不内置操作系统熵源调用；生产环境**必须**由宿主密码学安全随机源（浏览器 `crypto.getRandomValues`、Node.js `node:crypto.randomBytes`、OS `getrandom`/`BCryptGenRandom`）提供所有随机种子与 Nonce。
+- **外部 CSPRNG 熵源责任**：为保持源码层零 C/FFI 绑定与 Wasm/JS/Native 三端零依赖，本库不内置操作系统熵源调用；生产环境**必须**由宿主密码学安全随机源（浏览器 `crypto.getRandomValues`、Node.js `node:crypto.randomBytes`、OS `getrandom`/`BCryptGenRandom`）提供所有随机种子与 Nonce。
 - **防双花持久化责任**：`privacypass::NonceRegistry` 是内存参考实现；多副本生产网关须将已消费 Nonce 原子写入外部共享持久化存储（如 Redis `SET NX` 或唯一键数据库）。
 - **第三方审计状态**：全栈已通过全部 IETF 官方向量、OpenSSL 3.5.6 实时互验与内部红队审计（见 [`docs/SECURITY_AUDIT.md`](docs/SECURITY_AUDIT.md)），但**尚未经过独立第三方商业密码机构正式审计**。
 
@@ -171,6 +180,27 @@ moonvoprf/                          # 16 packages · Zero external deps · 177/1
 
 ---
 
+## AI 辅助使用说明
+
+本仓库在开发过程中使用了**大语言模型（LLM）编程助手**（对话式代码生成／重构工具，运行于本机开发环境），参与范围与人工核验方式如下：
+
+- **参与环节**：文档撰写与校对（`README.md`、`docs/*.md`、`THIRD_PARTY_NOTICES.md`）、CI 工作流与辅助脚本配置（`.github/workflows/`、`scripts/`、`harness/`）、零重复合并中的机械性重构与接口对齐、测试用例的组织与补充、代码评审意见的整理。
+- **密码学结论由可执行证据判定，不由助手自述判定**：所有协议实现须逐字节通过 RFC 9497（`voprf/` 全部 16 组官方向量）、RFC 9807（`opaque/` 全部 9 组官方向量）、RFC 9591（`frost/` Appendix E.3 & E.4）与 RFC 9578（`privacypass/` Wire 格式与核销语义）官方向量；并由 `harness/interop_rfc_suite.py` 这一**零 pip 依赖纯 Python 独立预言机**对同一批 Wire 帧做差分复核，`harness/interop_openssl.py` 另行与 OpenSSL 3.5.6 实时双向对拍。
+- **门禁式人工核验**：每组改动须依次通过 `moon fmt --check`、`moon info` + `git diff --exit-code -- '*.mbti'`（确认公开 ABI 未被意外改动）、`moon check -d`（警告即失败）与 `moon test -d`（Wasm / JS / Native 三端，共 177 项）；任一环节不通过即视为未完成。
+- **范围界定**：助手不产出任何「密码学安全性已获证明」的独立论断；威胁模型与残余风险由维护者确认（见 [`docs/SECURITY_AUDIT.md`](docs/SECURITY_AUDIT.md)），且本项目**尚未经过独立第三方商业密码审计**（见上节「威胁模型与非目标」）。
+
+---
+
+## 作者 / 维护者
+
+- **GitHub**：[@CoolrfulDARkness](https://github.com/CoolrfulDARkness)
+- **仓库**：<https://github.com/CoolrfulDARkness/moonvoprf>
+- **在线实验室**：<https://coolrfuldarkness.github.io/moonvoprf/>
+- **许可证**：Apache-2.0（全文见 [`LICENSE`](LICENSE)）
+- **署名与合规**：第三方署名见 [`NOTICE`](NOTICE) 与 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)；贡献与问题反馈渠道见 [`CONTRIBUTING.md`](CONTRIBUTING.md)
+
+---
+
 ## 开源协议
 
 本项目采用 [Apache-2.0](LICENSE) 开源协议。
@@ -184,4 +214,5 @@ moonvoprf/                          # 16 packages · Zero external deps · 177/1
   2. Pages 产物随附的 `NOTICE.txt` 与 `LICENSE.txt`，由 `scripts/stamp-notices.mjs` 在 Pages 构建时自动复制并随包分发；
   3. 编译产物文件头部的署名横幅（由 `scripts/stamp-notices.mjs` 自动写入）；
   4. 演示页面页脚的 Apache-2.0 / `moonbitlang/core` / NOTICE 署名链接。
+- **`opaque/` 与 `frost/` 子树的来源（自查披露）**：本仓库的 `opaque/`（RFC 9807）与 `frost/`（RFC 9591）子树由作者本人的前序独立项目 **`moonopaque`**（<https://github.com/CoolrfulDARkness/moonopaque>）与 **`moonfrost`**（<https://github.com/CoolrfulDARkness/moonfrost>）合并重写而来。二者的著作权均属作者本人，**属本仓第一方代码，非第三方代码，不涉及任何第三方许可、版权或署名义务**。合并时统一了 SHA-2、P-256、Ristretto255 与恒定时间（CT）核心，并删除了全部重复实现——去重审计数字见 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)：累计删除 **32 个重复密码原语源码与测试文件（9,613 LOC）**。`moonopaque` 与 `moonfrost` 均未作为独立作品申报本次赛事。
 - 本项目为对公开技术标准（RFC 9497、RFC 9578、RFC 9807、RFC 9591、RFC 9496、RFC 9380、RFC 7748、RFC 2104、RFC 5869、RFC 8018、RFC 7693、FIPS 180-4 等公开标准文本）的自主实现，未移植或改编任何第三方项目的源码；引用来源即上述公开标准文本。

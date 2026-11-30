@@ -1,6 +1,6 @@
 # moonvoprf
 
-**纯 MoonBit、零 C/FFI 依赖、算法级恒定时间的 IETF 现代隐私认证与门限密码协议栈（RFC 9497 VOPRF + RFC 9578 Privacy Pass + RFC 9807 OPAQUE-3DH + RFC 9591 FROST）**
+**纯 MoonBit、项目源码零 C/FFI 绑定、算法级恒定时间的 IETF 现代隐私认证与门限密码协议栈（RFC 9497 VOPRF + RFC 9578 Privacy Pass + RFC 9807 OPAQUE-3DH + RFC 9591 FROST）**
 
 > 在单一**零重复底层密码底座**之上完整构建 **RFC 9497（OPRF / VOPRF / POPRF）+ RFC 9578（Privacy Pass 匿名配额）+ RFC 9807（OPAQUE-3DH 增强口令认证密钥交换）+ RFC 9591（FROST 门限 Schnorr 签名 + Pedersen DKG + Feldman VSS）** 四大 IETF 现代隐私与门限密码标准。全仓 0 份重复 SHA-2、0 份重复 Ristretto255、0 份重复 P-256、0 份重复 OPRF 实现，一套纯 MoonBit 代码零修改运行于 **WebAssembly (Wasm) / JavaScript (JS / ESM) / Native (MSVC / Clang)** 三端。
 
@@ -69,13 +69,15 @@ node examples/http-auth-demo/smoke_http.mjs
 cd examples/async_auth_server && moon test --target native -d
 ```
 
-### 5. 外部消费端包验证（`examples/consumer`，`moonvoprf@0.2.0`，4/4 PASS）
+### 5. 外部消费端包验证（`examples/consumer`，`moonvoprf@0.3.0`，4/4 PASS）
 ```bash
 cd examples/consumer
 moon update && moon check -d
 moon test --target wasm -d
 moon test --target js -d
 ```
+
+> 已发布 `0.3.0` 包内随附的 `examples/consumer/moon.mod` 记录的是 `0.2.0` pin，属发布时快照；仓库 HEAD 已 pin 至 `0.3.0`，**以仓库 HEAD 为准**（详见 [`README.md`](./README.md) 第 5 节与 [`docs/ROADMAP.md`](docs/ROADMAP.md)）。
 
 ### 6. 代码调用示例（统一协议栈）
 ```moonbit nocheck
@@ -101,7 +103,7 @@ let (r1_sec, r1_pkg) = @frost.dkg_part1(ops, 1, 3, 2, drbg).unwrap()
 ## 威胁模型与非目标（Threat Model & Non-Goals）
 
 - **算法级恒定时间 vs. 宿主运行时侧信道**：源码层实现了无分支恒定时间比较、4-bit 固定窗口标量乘、完备无分支 P-256 Jacobian 加法与防死代码消除内存清零；但 JS JIT、Wasm 运行时及 GC 托管堆优化不在本库控制范围内，不承诺硬件周期级防微架构侧信道或物理内存零残留。
-- **外部 CSPRNG 责任**：为保持 100% Zero-FFI 跨三端零依赖，生产调用方必须通过宿主安全随机源（如 `crypto.getRandomValues` / `node:crypto.randomBytes` / OS CSPRNG）注入全部随机种子与 Nonce。
+- **外部 CSPRNG 责任**：为保持源码层零 C/FFI 绑定与 Wasm/JS/Native 三端零依赖，生产调用方必须通过宿主安全随机源（如 `crypto.getRandomValues` / `node:crypto.randomBytes` / OS CSPRNG）注入全部随机种子与 Nonce。
 - **防双花持久化责任**：`privacypass::NonceRegistry` 仅作单实例内存参考，多副本生产网关须接入外部原子持久化防重放存储。
 - **第三方审计状态**：已通过全部 IETF 官方向量、OpenSSL 3.5.6 实时互验与内部红队安全审计，尚未经过外部商业密码机构正式认证。
 
@@ -115,6 +117,7 @@ let (r1_sec, r1_pkg) = @frost.dkg_part1(ops, 1, 3, 2, drbg).unwrap()
 - 评审答辩白板 Q&A 速查表：见 [`docs/DEFENSE_QA.md`](docs/DEFENSE_QA.md)。
 - 未来版本演进路线图：见 [`docs/ROADMAP.md`](docs/ROADMAP.md)。
 - IETF / FIPS 官方向量与跨语言对拍基准声明：见 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)。
+- AI 辅助使用说明、作者 / 维护者、工具链版本锚定与完整许可披露：见 [`README.md`](./README.md) 同名章节。
 
 ---
 
