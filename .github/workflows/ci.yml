@@ -122,10 +122,18 @@ jobs:
           # only refreshed by --update-snapshot. Any residue is a regression.
           dirty="$(git status --porcelain)"
           if [ -n "$dirty" ]; then
-            echo "::error::The OpenSSL interop harness dirtied the worktree; 'git status --porcelain' should be empty:"
-            printf '%s\n' "$dirty"
-            git --no-pager diff --stat
-            exit 1
+            # A Windows checkout with core.autocrlf may rewrite moon.pkg with CRLF
+            # without changing content; that is not a harness regression. Ignore
+            # EOL-only differences, but still fail on any real edit or new file.
+            if git diff --quiet --ignore-cr-at-eol && ! printf '%s\n' "$dirty" | grep -q '^??'; then
+              echo "::warning::Only line-ending differences after the harness; treating the worktree as clean."
+              printf '%s\n' "$dirty"
+            else
+              echo "::error::The OpenSSL interop harness dirtied the worktree; 'git status --porcelain' should be empty:"
+              printf '%s\n' "$dirty"
+              git --no-pager diff --stat
+              exit 1
+            fi
           fi
           echo "Worktree clean after the OpenSSL interop harness."
 
