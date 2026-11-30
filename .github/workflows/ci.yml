@@ -35,6 +35,7 @@ jobs:
           openssl version || true
 
       - name: Report MoonBit toolchain version
+        shell: bash
         run: |
           # The MoonBit CDN only serves the `latest` channel (versioned tarball
           # URLs return 403), so the toolchain cannot be pinned at install time.
