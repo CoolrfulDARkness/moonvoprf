@@ -122,7 +122,7 @@ let (r1_sec, r1_pkg) = @frost.dkg_part1(ops, 1, 3, 2, drbg).unwrap()
 
 ## 工具链版本记录（Toolchain Pin）
 
-本节的 `moon fmt --check`、`moon info` 产出的 `.mbti`、`moon check -d` 与三端 `moon test -d` 均在 MoonBit 工具链 **`0.1.20261119`**（同批 `moonc v0.10.22+124d61d05`）上实测通过。`.github/workflows/` 下的 `ci.yml`、`pages.yml`、`consumer-verify.yml` 在安装步骤之后都会执行 `moon version --all` **记录实际使用的版本**；若与上面记录的版本不一致，会输出 `::warning::` 提示（不阻断构建）。之所以不做硬性钉版：MoonBit 官方分发只提供 `latest` 通道，指定版本的下载地址返回 403，因此只能在安装后记录并提示漂移，无法在安装阶段固定版本。
+本节的 `moon fmt --check`、`moon info` 产出的 `.mbti`、`moon check -d` 与三端 `moon test -d` 均在 MoonBit 工具链 **`0.1.20261119`**（同批 `moonc v0.10.22+124d61d05`）上实测通过。`.github/workflows/` 下的 `ci.yml`、`pages.yml`、`consumer-verify.yml` 在安装步骤之后都会执行 `moon version --all` **记录实际使用的版本**；若与上面记录的版本不一致，会输出 `::warning::` 提示（不阻断构建）。之所以不做硬性钉版：MoonBit 官方分发只提供 `latest` 通道，指定版本的下载地址返回 403，因此只能在安装后记录并提示漂移，无法在安装阶段固定版本。 截至 2026-11-30，CI 实际安装到的是 `moon 0.1.20261126`（`moonc v1.0.0-rc1`）——比记录版本更新；在该版本下 `moon fmt --check`、`.mbti` 契约校验、`moon check -d`、三端各 177 项测试与 NOTICE 逐字比对全部通过，说明本项目对新版工具链前向兼容。
 
 ---
 
