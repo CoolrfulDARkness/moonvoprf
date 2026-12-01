@@ -1,3 +1,17 @@
+// Official test vectors embedded in this file: RFC 7748 §5.2 (including
+// the 1,000-iteration vectors) & §6.1 Diffie-Hellman vectors, plus
+// RFC 9807 Appendix C.1.3/C.2.2 Curve25519 cross-check values, extracted
+// for byte-for-byte specification conformance verification of this
+// repository's pure MoonBit implementation.
+// Sources: https://www.rfc-editor.org/rfc/rfc7748 and
+// https://www.rfc-editor.org/rfc/rfc9807
+//
+// Copyright (c) IETF Trust and the persons identified as the document
+// authors. All rights reserved. Per Section 4.e of the IETF Trust Legal
+// Provisions, these Code Components are distributed under the Simplified
+// BSD License (BSD-2-Clause); the complete license text is reproduced in
+// THIRD_PARTY_NOTICES.md (Section 2.1).
+
 ///|
 fn hex_to_bytes(hex : String) -> Bytes {
   let out : Array[Byte] = []

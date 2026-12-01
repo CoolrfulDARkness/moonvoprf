@@ -1,3 +1,17 @@
+// Official test vectors embedded in this file: RFC 9496 Appendix A.1/A.2
+// (canonical encode/decode, invalid encodings) & Elligator-2
+// from_uniform_bytes vectors, and RFC 9497 ristretto255-SHA512 official
+// vectors, extracted for byte-for-byte specification conformance
+// verification of this repository's pure MoonBit implementation.
+// Sources: https://www.rfc-editor.org/rfc/rfc9496 and
+// https://www.rfc-editor.org/rfc/rfc9497
+//
+// Copyright (c) IETF Trust and the persons identified as the document
+// authors. All rights reserved. Per Section 4.e of the IETF Trust Legal
+// Provisions, these Code Components are distributed under the Simplified
+// BSD License (BSD-2-Clause); the complete license text is reproduced in
+// THIRD_PARTY_NOTICES.md (Section 2.1).
+
 ///|
 fn to_hex(data : Bytes) -> String {
   let digits = "0123456789abcdef"

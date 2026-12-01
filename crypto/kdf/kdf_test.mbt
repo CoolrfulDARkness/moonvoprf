@@ -1,3 +1,18 @@
+// Official/published test vectors embedded in this file, used solely for
+// byte-for-byte specification conformance verification of this
+// repository's pure MoonBit implementations:
+// - RFC 4231 §4 (HMAC-SHA256/512), RFC 5869 Appendix A (HKDF),
+//   RFC 6070 §5 & RFC 8018 (PBKDF2), RFC 9106 §5.3 (Argon2id),
+//   RFC 9380 Appendix K.2 & K.3 (expand_message_xmd)
+// - RFC 7693 (BLAKE2b published reference vectors)
+//
+// Vectors that are Code Components extracted from IETF RFC documents:
+// Copyright (c) IETF Trust and the persons identified as the document
+// authors. All rights reserved. Per Section 4.e of the IETF Trust Legal
+// Provisions, such Code Components are distributed under the Simplified
+// BSD License (BSD-2-Clause); the complete license text is reproduced in
+// THIRD_PARTY_NOTICES.md (Section 2.1).
+
 ///|
 fn repeat_byte(b : Byte, count : Int32) -> Bytes {
   Bytes::make(count, b)

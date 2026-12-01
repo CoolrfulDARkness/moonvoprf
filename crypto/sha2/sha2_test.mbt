@@ -1,3 +1,18 @@
+// Official test vectors embedded in this file, used solely for
+// byte-for-byte specification conformance verification of this
+// repository's pure MoonBit implementations:
+// - FIPS 180-4 SHA-256/SHA-512 example vectors: works of the U.S.
+//   Government (NIST), not subject to copyright. Source:
+//   https://csrc.nist.gov/publications/detail/fips/180/4/final
+// - RFC 9380 Appendix K.1 expand_message_xmd SHA-256 vector: a Code
+//   Component extracted from an IETF RFC document.
+//
+// RFC 9380 vectors: Copyright (c) IETF Trust and the persons identified
+// as the document authors. All rights reserved. Per Section 4.e of the
+// IETF Trust Legal Provisions, such Code Components are distributed under
+// the Simplified BSD License (BSD-2-Clause); the complete license text is
+// reproduced in THIRD_PARTY_NOTICES.md (Section 2.1).
+
 ///|
 fn to_hex(data : Bytes) -> String {
   let digits = "0123456789abcdef"

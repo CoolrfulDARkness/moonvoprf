@@ -1,3 +1,15 @@
+// This file embeds the official IETF RFC 9591 Appendix E.3 & E.4 test
+// vectors (in addition to frost/rfc9591_vectors_test.mbt) for
+// byte-for-byte specification conformance verification of this
+// repository's pure MoonBit implementation.
+// Source: https://www.rfc-editor.org/rfc/rfc9591
+//
+// Copyright (c) IETF Trust and the persons identified as the document
+// authors. All rights reserved. Per Section 4.e of the IETF Trust Legal
+// Provisions, these Code Components are distributed under the Simplified
+// BSD License (BSD-2-Clause); the complete license text is reproduced in
+// THIRD_PARTY_NOTICES.md (Section 2.1).
+
 ///|
 fn must_hex(hex : String) -> Bytes {
   match @kdf.hex_to_bytes(hex) {

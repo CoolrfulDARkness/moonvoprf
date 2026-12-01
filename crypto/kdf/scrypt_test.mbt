@@ -1,3 +1,40 @@
+// Official scrypt test vectors, extracted verbatim from IETF RFC 7914,
+// Section 12 "Test Vectors for scrypt" (August 2016):
+// https://www.rfc-editor.org/rfc/rfc7914
+//
+// Copyright (c) 2016 IETF Trust and the persons identified as the document
+// authors. All rights reserved.
+//
+// Per Section 4.e of the IETF Trust Legal Provisions, this Code Component
+// extracted from the RFC is distributed under the Simplified BSD License
+// (BSD-2-Clause):
+//
+// Redistribution and use in source and binary forms, with or without
+// modification, is permitted provided that the following conditions are met:
+//
+// 1. Redistributions of source code must retain the above copyright notice,
+//    this list of conditions and the following disclaimer.
+//
+// 2. Redistributions in binary form must reproduce the above copyright
+//    notice, this list of conditions and the following disclaimer in the
+//    documentation and/or other materials provided with the distribution.
+//
+// THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+// AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+// IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+// ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE
+// LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+// CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+// SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+// INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+// CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+// ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+// POSSIBILITY OF SUCH DAMAGE.
+//
+// The vectors below are used solely for byte-for-byte specification
+// conformance verification of this repository's pure MoonBit scrypt
+// implementation; no other RFC text is redistributed in this file.
+
 ///|
 test "RFC 7914 §12 scrypt test vector 1 (empty P/S, N=16, r=1, p=1)" {
   let dk = @kdf.scrypt(b"", b"", 16, 1, 1, 64)

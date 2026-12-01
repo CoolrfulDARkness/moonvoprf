@@ -188,3 +188,23 @@ SUCH DAMAGE.
 --------------------------------------------------------------------------
 END verbatim copy of the moonbitlang/core NOTICE file
 --------------------------------------------------------------------------
+
+
+--------------------------------------------------------------------------
+Third-party conformance test vectors extracted from IETF RFCs
+--------------------------------------------------------------------------
+Official test vectors from IETF RFC documents are embedded in this
+repository's *_test.mbt files solely for byte-for-byte specification
+conformance verification of the pure MoonBit implementations.
+
+These vectors are Code Components extracted from IETF RFC documents:
+
+    Copyright (c) IETF Trust and the persons identified as the document
+    authors. All rights reserved.
+
+Per Section 4.e of the IETF Trust Legal Provisions, such Code Components
+are distributed under the Simplified BSD License (BSD-2-Clause). The
+complete license text, the list of embedded vector sets (including
+RFC 7914 Section 12 scrypt vectors in crypto/kdf/scrypt_test.mbt), and
+per-file source references are provided in THIRD_PARTY_NOTICES.md at the
+repository root (Section 2.1).

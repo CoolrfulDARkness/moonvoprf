@@ -1,3 +1,16 @@
+// Official test vectors embedded in this file: RFC 9380 Appendix J.1.1
+// (P256_XMD:SHA-256_SSWU_RO_) and RFC 9497 allVectors.json P256-SHA256
+// elements, extracted for byte-for-byte specification conformance
+// verification of this repository's pure MoonBit implementation.
+// Sources: https://www.rfc-editor.org/rfc/rfc9380 and
+// https://www.rfc-editor.org/rfc/rfc9497
+//
+// Copyright (c) IETF Trust and the persons identified as the document
+// authors. All rights reserved. Per Section 4.e of the IETF Trust Legal
+// Provisions, these Code Components are distributed under the Simplified
+// BSD License (BSD-2-Clause); the complete license text is reproduced in
+// THIRD_PARTY_NOTICES.md (Section 2.1).
+
 ///|
 fn from_hex(s : String) -> Bytes {
   let n = s.length() / 2

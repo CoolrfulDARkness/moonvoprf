@@ -1,3 +1,14 @@
+// Official test vectors embedded in this file: IETF RFC 9497 Appendix A
+// (allVectors.json, 16/16 vectors), extracted for byte-for-byte
+// specification conformance verification of this repository's pure MoonBit
+// implementation. Source: https://www.rfc-editor.org/rfc/rfc9497
+//
+// Copyright (c) IETF Trust and the persons identified as the document
+// authors. All rights reserved. Per Section 4.e of the IETF Trust Legal
+// Provisions, these Code Components are distributed under the Simplified
+// BSD License (BSD-2-Clause); the complete license text is reproduced in
+// THIRD_PARTY_NOTICES.md (Section 2.1).
+
 ///|
 /// Complete IETF RFC 9497 Appendix A Official Test Vectors (allVectors.json):
 /// - ristretto255-SHA512: Mode 0 (2), Mode 1 (3 incl. batch), Mode 2 (3 incl. batch) = 8 vectors

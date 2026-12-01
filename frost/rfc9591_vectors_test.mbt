@@ -1,3 +1,14 @@
+// Official test vectors embedded in this file: IETF RFC 9591 Appendix E.3
+// & E.4, extracted for byte-for-byte specification conformance
+// verification of this repository's pure MoonBit implementation.
+// Source: https://www.rfc-editor.org/rfc/rfc9591
+//
+// Copyright (c) IETF Trust and the persons identified as the document
+// authors. All rights reserved. Per Section 4.e of the IETF Trust Legal
+// Provisions, these Code Components are distributed under the Simplified
+// BSD License (BSD-2-Clause); the complete license text is reproduced in
+// THIRD_PARTY_NOTICES.md (Section 2.1).
+
 ///|
 /// Byte-exact IETF RFC 9591 Appendix E official test vectors for:
 /// - Appendix E.3: FROST(ristretto255, SHA-512)

@@ -1,3 +1,15 @@
+// Official test vectors embedded in this file: IETF RFC 9807 Appendix C
+// (C.1.1-C.1.6 real & C.2.1-C.2.3 fake vectors), extracted for
+// byte-for-byte specification conformance verification of this
+// repository's pure MoonBit implementation.
+// Source: https://www.rfc-editor.org/rfc/rfc9807
+//
+// Copyright (c) IETF Trust and the persons identified as the document
+// authors. All rights reserved. Per Section 4.e of the IETF Trust Legal
+// Provisions, these Code Components are distributed under the Simplified
+// BSD License (BSD-2-Clause); the complete license text is reproduced in
+// THIRD_PARTY_NOTICES.md (Section 2.1).
+
 ///|
 fn must_hex(hex : String) -> Bytes {
   match @kdf.hex_decode(hex) {

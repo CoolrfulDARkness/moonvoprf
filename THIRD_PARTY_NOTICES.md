@@ -30,7 +30,21 @@ All cryptographic algorithms and wire formats in this repository are clean-room 
 | **IETF RFC 2104 / 4231 / 5869 / 7693 / 8018** | HMAC, HKDF, BLAKE2b, and PBKDF2 | `crypto/kdf/` | Published RFC reference test vectors (`crypto/kdf/kdf_test.mbt`) |
 | **NIST FIPS 180-4** | *Secure Hash Standard (SHS)* — SHA-256 and SHA-512 | `crypto/sha2/` | NIST SHA-256 / SHA-512 reference vectors |
 
-IETF RFC documents and test vectors are subject to the IETF Trust Legal Provisions (TLP / Revised BSD License for code components extracted from RFCs).
+### 2.1 IETF Trust attribution for RFC-extracted test vectors (Simplified BSD License)
+
+Every official test vector embedded in this repository's `*_test.mbt` files is a **Code Component extracted from the corresponding IETF RFC document** (each vector-bearing test file carries a header identifying the exact RFC and section). Such components are redistributed under the **Simplified BSD License (BSD-2-Clause)**, as required by Section 4.e of the IETF Trust Legal Provisions (TLP):
+
+> Copyright (c) IETF Trust and the persons identified as the document authors. All rights reserved.
+>
+> Redistribution and use in source and binary forms, with or without modification, is permitted provided that the following conditions are met:
+>
+> 1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
+>
+> 2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
+>
+> THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+The per-RFC copyright notices carry the publication year of each document (for example RFC 7914: "Copyright (c) 2016 IETF Trust and the persons identified as the document authors. All rights reserved."). This applies in particular to the **RFC 7914 (scrypt) Section 12 official test vectors** embedded in [`crypto/kdf/scrypt_test.mbt`](crypto/kdf/scrypt_test.mbt) (source: <https://www.rfc-editor.org/rfc/rfc7914>), and likewise to the RFC 9497, RFC 9380, RFC 9496, RFC 7748, RFC 9106, RFC 5869, RFC 6070, RFC 4231, RFC 9591 and RFC 9807 vector sets cited in the table above. NIST FIPS 180-4 reference vectors are works of the U.S. Government (NIST) and are not subject to copyright. All embedded vectors are used exclusively for byte-for-byte specification conformance verification.
 
 ---
 
