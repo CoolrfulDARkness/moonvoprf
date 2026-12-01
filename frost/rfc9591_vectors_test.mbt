@@ -3,11 +3,17 @@
 // verification of this repository's pure MoonBit implementation.
 // Source: https://www.rfc-editor.org/rfc/rfc9591
 //
-// Copyright (c) IETF Trust and the persons identified as the document
-// authors. All rights reserved. Per Section 4.e of the IETF Trust Legal
-// Provisions, these Code Components are distributed under the Simplified
-// BSD License (BSD-2-Clause); the complete license text is reproduced in
-// THIRD_PARTY_NOTICES.md (Section 2.1).
+// Copyright (c) 2024 IETF Trust and the persons identified as authors
+// of the code. All rights reserved.
+//
+// Redistribution and use in source and binary forms, with or without
+// modification, is permitted pursuant to, and subject to the license
+// terms contained in, the Revised BSD License set forth in Section 4.c
+// of the IETF Trust's Legal Provisions Relating to IETF Documents
+// (https://trustee.ietf.org/license-info).
+//
+// This code is derived from IETF RFC 9591. Please reproduce this note
+// if possible.
 
 ///|
 /// Byte-exact IETF RFC 9591 Appendix E official test vectors for:

@@ -1,3 +1,21 @@
+// Official RFC 9496 Appendix A.2 invalid Ristretto255 encodings are
+// embedded in this file (security/adversarial rejection tests), used
+// solely for byte-for-byte specification conformance verification of
+// this repository's pure MoonBit implementation.
+//
+// These vectors are Code Components extracted from IETF RFC 9496 (2023):
+// Copyright (c) 2023 IETF Trust and the persons identified as authors
+// of the code. All rights reserved.
+//
+// Redistribution and use in source and binary forms, with or without
+// modification, is permitted pursuant to, and subject to the license
+// terms contained in, the Revised BSD License set forth in Section 4.c
+// of the IETF Trust's Legal Provisions Relating to IETF Documents
+// (https://trustee.ietf.org/license-info).
+//
+// This code is derived from IETF RFC 9496. Please reproduce this note
+// if possible.
+
 ///|
 fn sec_hex(hex : String) -> Bytes {
   match @kdf.hex_decode(hex) {

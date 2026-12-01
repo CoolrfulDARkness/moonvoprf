@@ -1,17 +1,32 @@
-// Official/published test vectors embedded in this file, used solely for
-// byte-for-byte specification conformance verification of this
-// repository's pure MoonBit implementations:
-// - RFC 4231 §4 (HMAC-SHA256/512), RFC 5869 Appendix A (HKDF),
-//   RFC 6070 §5 & RFC 8018 (PBKDF2), RFC 9106 §5.3 (Argon2id),
-//   RFC 9380 Appendix K.2 & K.3 (expand_message_xmd)
-// - RFC 7693 (BLAKE2b published reference vectors)
+// Test data embedded in this file, used solely for byte-for-byte
+// specification conformance verification of this repository's pure
+// MoonBit implementations:
 //
-// Vectors that are Code Components extracted from IETF RFC documents:
-// Copyright (c) IETF Trust and the persons identified as the document
-// authors. All rights reserved. Per Section 4.e of the IETF Trust Legal
-// Provisions, such Code Components are distributed under the Simplified
-// BSD License (BSD-2-Clause); the complete license text is reproduced in
-// THIRD_PARTY_NOTICES.md (Section 2.1).
+// - RFC 4231 §4 HMAC-SHA256/512 official vectors — Copyright (C) The
+//   Internet Society (2005). All rights reserved. RFC 4231 is a
+//   Pre-Existing IETF Document; its redistribution terms are governed by
+//   the IETF copyright policy in effect at publication (BCP 78 / RFC
+//   3978), preserved by Section 2.c of the IETF Trust Legal Provisions.
+// - RFC 5869 Appendix A HKDF vectors (2010), RFC 9106 §5.3 Argon2id
+//   vector (2021), RFC 9380 Appendix K.2/K.3 expand_message_xmd vectors
+//   (2023), and RFC 7693 Appendix A BLAKE2b-512("abc") vector (2015) —
+//   Code Components extracted from IETF RFC documents.
+//   Copyright (c) IETF Trust and the persons identified as authors of
+//   the code (RFC 5869, 2010; RFC 7693, 2015; RFC 9106, 2021; RFC 9380,
+//   2023). All rights reserved.
+//
+//   Redistribution and use in source and binary forms, with or without
+//   modification, is permitted pursuant to, and subject to the license
+//   terms contained in, the Revised BSD License set forth in Section
+//   4.c of the IETF Trust's Legal Provisions Relating to IETF Documents
+//   (https://trustee.ietf.org/license-info).
+//   This code is derived from the IETF RFCs cited above. Please
+//   reproduce this note if possible.
+//
+// - The PBKDF2-HMAC-SHA256/512 values and the remaining BLAKE2b values
+//   are published conformance test data for the algorithms specified in
+//   RFC 8018 and RFC 7693 (deterministic algorithm outputs used as
+//   reference test data; not extracted from any RFC).
 
 ///|
 fn repeat_byte(b : Byte, count : Int32) -> Bytes {

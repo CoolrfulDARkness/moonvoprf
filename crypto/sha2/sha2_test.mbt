@@ -7,11 +7,18 @@
 // - RFC 9380 Appendix K.1 expand_message_xmd SHA-256 vector: a Code
 //   Component extracted from an IETF RFC document.
 //
-// RFC 9380 vectors: Copyright (c) IETF Trust and the persons identified
-// as the document authors. All rights reserved. Per Section 4.e of the
-// IETF Trust Legal Provisions, such Code Components are distributed under
-// the Simplified BSD License (BSD-2-Clause); the complete license text is
-// reproduced in THIRD_PARTY_NOTICES.md (Section 2.1).
+// RFC 9380 vectors: Code Components extracted from IETF RFC 9380 (2023).
+// Copyright (c) 2023 IETF Trust and the persons identified as authors
+// of the code. All rights reserved.
+//
+// Redistribution and use in source and binary forms, with or without
+// modification, is permitted pursuant to, and subject to the license
+// terms contained in, the Revised BSD License set forth in Section 4.c
+// of the IETF Trust's Legal Provisions Relating to IETF Documents
+// (https://trustee.ietf.org/license-info).
+//
+// This code is derived from IETF RFC 9380. Please reproduce this note
+// if possible.
 
 ///|
 fn to_hex(data : Bytes) -> String {

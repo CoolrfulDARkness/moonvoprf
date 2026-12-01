@@ -199,12 +199,15 @@ conformance verification of the pure MoonBit implementations.
 
 These vectors are Code Components extracted from IETF RFC documents:
 
-    Copyright (c) IETF Trust and the persons identified as the document
-    authors. All rights reserved.
+    Copyright (c) IETF Trust and the persons identified as authors of
+    the code. All rights reserved.
 
 Per Section 4.e of the IETF Trust Legal Provisions, such Code Components
-are distributed under the Simplified BSD License (BSD-2-Clause). The
+are distributed under the Revised BSD License (TLP Section 4.c; the
+per-file headers use the Section 6.d notification and
+crypto/kdf/scrypt_test.mbt reproduces the full Section 4.c text). The
 complete license text, the list of embedded vector sets (including
-RFC 7914 Section 12 scrypt vectors in crypto/kdf/scrypt_test.mbt), and
-per-file source references are provided in THIRD_PARTY_NOTICES.md at the
+RFC 7914 Section 12 scrypt vectors in crypto/kdf/scrypt_test.mbt),
+per-file source references, and the distinct terms for the pre-TLP
+RFC 4231 vectors are provided in THIRD_PARTY_NOTICES.md at the
 repository root (Section 2.1).

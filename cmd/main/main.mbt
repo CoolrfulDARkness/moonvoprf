@@ -1,3 +1,28 @@
+// Self-check values in this demo CLI are official published test vectors
+// and encodings, used solely for live conformance verification of this
+// repository's pure MoonBit implementations:
+// - RFC 9496 (2023): Ristretto255 encoded generator and Appendix A.2
+//   invalid encodings
+// - RFC 9380 (2023): Appendix J.1.1 P256_XMD:SHA-256_SSWU_RO_ expected
+//   output
+// - RFC 7748 (2016): Section 5.2 Diffie-Hellman test vector
+// - RFC 9106 (2021): Section 5.3 Argon2id reference test vector
+// - RFC 7914 (2016): Section 12 scrypt test vector 1 (output prefix)
+//
+// These are Code Components extracted from IETF RFC documents:
+// Copyright (c) IETF Trust and the persons identified as authors of the
+// code (RFC 7748, 2016; RFC 7914, 2016; RFC 9106, 2021; RFC 9380, 2023;
+// RFC 9496, 2023). All rights reserved.
+//
+// Redistribution and use in source and binary forms, with or without
+// modification, is permitted pursuant to, and subject to the license
+// terms contained in, the Revised BSD License set forth in Section 4.c
+// of the IETF Trust's Legal Provisions Relating to IETF Documents
+// (https://trustee.ietf.org/license-info).
+//
+// This code is derived from the IETF RFCs cited above. Please reproduce
+// this note if possible.
+
 ///|
 /// Unified 7-Stage Live Verification & Security Demo CLI for:
 /// - RFC 9497 OPRF / VOPRF / POPRF + RFC 9578 Privacy Pass
