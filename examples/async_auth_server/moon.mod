@@ -6,5 +6,5 @@ preferred_target = "native"
 
 import {
   "moonbitlang/async@0.22.10",
-  "CoolrfulDARkness/moonvoprf@0.3.3",
+  "CoolrfulDARkness/moonvoprf@0.3.4",
 }
