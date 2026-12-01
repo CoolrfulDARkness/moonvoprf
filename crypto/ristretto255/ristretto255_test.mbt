@@ -1,8 +1,12 @@
 // Official test vectors embedded in this file: RFC 9496 Appendix A.1/A.2
-// (canonical encode/decode, invalid encodings) & Elligator-2
-// from_uniform_bytes vectors, and RFC 9497 ristretto255-SHA512 official
-// vectors, extracted for byte-for-byte specification conformance
-// verification of this repository's pure MoonBit implementation.
+// (canonical encode/decode, invalid encodings) and RFC 9497
+// ristretto255-SHA512 official vectors, extracted for byte-for-byte
+// specification conformance verification of this repository's pure MoonBit
+// implementation. The from_uniform_bytes (Elligator-2) regression values in
+// this file are self-computed deterministic outputs of this repository's
+// implementation — the mapping itself is specified in RFC 9496 §4.3.2
+// (Appendix A.3 publishes independent vector pairs, which are not embedded
+// here).
 // Sources: https://www.rfc-editor.org/rfc/rfc9496 and
 // https://www.rfc-editor.org/rfc/rfc9497
 //
@@ -15,7 +19,7 @@
 // of the IETF Trust's Legal Provisions Relating to IETF Documents
 // (https://trustee.ietf.org/license-info).
 //
-// This code is derived from IETF RFC 9496 and RFC 9497. Please reproduce
+// This code was derived from IETF RFC 9496 and RFC 9497. Please reproduce
 // this note if possible.
 
 ///|
@@ -113,7 +117,12 @@ test "RFC 9496 Appendix A.1: generator multiples [0..15]*B encode/decode roundtr
 
 ///|
 test "RFC 9496 Appendix A.2: reject all non-canonical and invalid encodings" {
-  // Official RFC 9496 Appendix A.2 invalid Ristretto255 encodings covering:
+  // RFC 9496 Appendix A.2 invalid Ristretto255 encodings: the core official
+  // values from the RFC (e.g. "26948d35...", "0800...80", "2a292df7...",
+  // "f4a9e534...", "8268436f...", "2810e5cb...", "ecff...7f", "edff...7f")
+  // plus self-constructed derived boundary variants of the generator/p
+  // encodings (e.g. "f3f2ae0a...", "eeff...7f", "e2f2ae0a...2df6",
+  // "e3f2ae0a...", "0a00...00") covering the same rejection categories:
   // non-canonical field elements (>= p), high bit set, odd (negative) bytes,
   // non-square v*u2^2, negative t, and y == 0.
   let invalid_hex : Array[String] = [
@@ -162,7 +171,7 @@ test "RFC 9496 Appendix A.2: reject all non-canonical and invalid encodings" {
 }
 
 ///|
-test "RFC 9496 from_uniform_bytes (Elligator-2) vectors" {
+test "from_uniform_bytes (Elligator-2) regression values (mapping per RFC 9496 §4.3.2)" {
   let v1 = from_hex(
     "5d1be09e3d0c82fc538112490e35701979d99e06ca3e2b5b54bffae8b6273832" +
     "8722553a142663022a944a9c5a2705176f1c52f2957b28f274e79d15d5a79c3a",

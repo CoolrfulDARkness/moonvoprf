@@ -6,13 +6,16 @@
 // - RFC 9380 (2023): Appendix J.1.1 P256_XMD:SHA-256_SSWU_RO_ expected
 //   output
 // - RFC 7748 (2016): Section 5.2 Diffie-Hellman test vector
-// - RFC 9106 (2021): Section 5.3 Argon2id reference test vector
+// - Argon2id self-check vector (t=2, m=64, p=1): deterministic output of
+//   this repository's implementation; its conformance to the RFC 9106
+//   (2021) Section 5.3 official test vector is verified byte-for-byte in
+//   crypto/kdf/kdf_test.mbt
 // - RFC 7914 (2016): Section 12 scrypt test vector 1 (output prefix)
 //
 // These are Code Components extracted from IETF RFC documents:
 // Copyright (c) IETF Trust and the persons identified as authors of the
-// code (RFC 7748, 2016; RFC 7914, 2016; RFC 9106, 2021; RFC 9380, 2023;
-// RFC 9496, 2023). All rights reserved.
+// code (RFC 7748, 2016; RFC 7914, 2016; RFC 9380, 2023; RFC 9496, 2023).
+// All rights reserved.
 //
 // Redistribution and use in source and binary forms, with or without
 // modification, is permitted pursuant to, and subject to the license
@@ -20,7 +23,7 @@
 // of the IETF Trust's Legal Provisions Relating to IETF Documents
 // (https://trustee.ietf.org/license-info).
 //
-// This code is derived from the IETF RFCs cited above. Please reproduce
+// This code was derived from the IETF RFCs cited above. Please reproduce
 // this note if possible.
 
 ///|

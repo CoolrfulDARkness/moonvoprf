@@ -20,13 +20,15 @@
 //   terms contained in, the Revised BSD License set forth in Section
 //   4.c of the IETF Trust's Legal Provisions Relating to IETF Documents
 //   (https://trustee.ietf.org/license-info).
-//   This code is derived from the IETF RFCs cited above. Please
+//   This code was derived from the IETF RFCs cited above. Please
 //   reproduce this note if possible.
 //
-// - The PBKDF2-HMAC-SHA256/512 values and the remaining BLAKE2b values
-//   are published conformance test data for the algorithms specified in
-//   RFC 8018 and RFC 7693 (deterministic algorithm outputs used as
-//   reference test data; not extracted from any RFC).
+// - The PBKDF2-HMAC-SHA256/512 values, the HKDF-SHA512 values, and the
+//   remaining BLAKE2b values are published conformance test data for the
+//   algorithms specified in RFC 8018 and RFC 7693 (deterministic
+//   algorithm outputs used as reference test data; not extracted from any
+//   RFC — RFC 5869 Appendix A defines HKDF test cases only for SHA-256
+//   and SHA-1, and those SHA-256 cases are reproduced here verbatim).
 
 ///|
 fn repeat_byte(b : Byte, count : Int32) -> Bytes {
@@ -243,7 +245,7 @@ test "RFC 5869 HKDF-SHA256 test vectors (Cases 1, 2, 3)" {
 }
 
 ///|
-test "RFC 5869 HKDF-SHA512 test vectors" {
+test "HKDF-SHA512 conformance vectors (algorithm per RFC 5869; RFC 5869 App. A defines SHA-256/SHA-1 cases only)" {
   let ikm = repeat_byte(b'\x0b', 22)
   let salt = must_hex("000102030405060708090a0b0c")
   let info = must_hex("f0f1f2f3f4f5f6f7f8f9")
@@ -478,6 +480,8 @@ test "shared @sha2 RFC 9380 Appendix K.2 long DST & Appendix K.3 SHA-512 XMD" {
     @kdf.hex_encode(try! @sha2.expand_message_xmd_sha512(b"abc", dst512, 0x20)),
     "0da749f12fbe5483eb066a5f595055679b976e93abe9be6f0f6318bce7aca8dc",
   )
+  // The following case uses a non-RFC DST ("OPAQUE-OVERSIZE-SHA512-"); the
+  // expected output is a self-computed deterministic regression value.
   let long_dst_512 = @kdf.concat_bytes([
     b"OPAQUE-OVERSIZE-SHA512-",
     repeat_byte(b'x', 237),

@@ -1,5 +1,6 @@
 // Official test vectors embedded in this file: IETF RFC 9497 Appendix A
-// (allVectors.json, 16/16 vectors), extracted for byte-for-byte
+// (allVectors.json, 16 of the 40 Appendix A vectors — all 8 of each
+// implemented suite, A.1 & A.3), extracted for byte-for-byte
 // specification conformance verification of this repository's pure MoonBit
 // implementation. Source: https://www.rfc-editor.org/rfc/rfc9497
 //
@@ -12,11 +13,12 @@
 // of the IETF Trust's Legal Provisions Relating to IETF Documents
 // (https://trustee.ietf.org/license-info).
 //
-// This code is derived from IETF RFC 9497. Please reproduce this note
+// This code was derived from IETF RFC 9497. Please reproduce this note
 // if possible.
 
 ///|
-/// Complete IETF RFC 9497 Appendix A Official Test Vectors (allVectors.json):
+/// IETF RFC 9497 Appendix A official test vectors (allVectors.json) for both
+/// implemented ciphersuites:
 /// - ristretto255-SHA512: Mode 0 (2), Mode 1 (3 incl. batch), Mode 2 (3 incl. batch) = 8 vectors
 /// - P256-SHA256:         Mode 0 (2), Mode 1 (3 incl. batch), Mode 2 (3 incl. batch) = 8 vectors
 /// Total: 16 official IETF test vectors verifying DeriveKeyPair, pkSm, BlindedElement,

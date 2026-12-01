@@ -13,11 +13,11 @@
 // of the IETF Trust's Legal Provisions Relating to IETF Documents
 // (https://trustee.ietf.org/license-info).
 //
-// This code is derived from IETF RFC 9496. Please reproduce this note
+// This code was derived from IETF RFC 9496. Please reproduce this note
 // if possible.
 
 ///|
-/// 26 independent security & adversarial tests covering both RFC 9591 suites:
+/// 34 independent security & adversarial tests covering both RFC 9591 suites:
 /// - FROST(ristretto255, SHA-512)
 /// - FROST(P-256, SHA-256)
 

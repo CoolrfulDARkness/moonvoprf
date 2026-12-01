@@ -1,3 +1,18 @@
+// The P-256 sample private key used for the interop self-test below is
+// taken verbatim from IETF RFC 6979, Appendix A.2.5 ("sample" P-256 key,
+// August 2013):
+// Copyright (c) 2013 IETF Trust and the persons identified as the document
+// authors. All rights reserved.
+//
+// Redistribution and use in source and binary forms, with or without
+// modification, is permitted pursuant to, and subject to the license
+// terms contained in, the Revised BSD License set forth in Section 4.c
+// of the IETF Trust's Legal Provisions Relating to IETF Documents
+// (https://trustee.ietf.org/license-info).
+//
+// This file incorporates data extracted from IETF RFC 6979. Please
+// reproduce this note if possible.
+
 ///|
 fn to_hex(data : Bytes) -> String {
   let digits = "0123456789abcdef"

@@ -14,7 +14,7 @@
 // of the IETF Trust's Legal Provisions Relating to IETF Documents
 // (https://trustee.ietf.org/license-info).
 //
-// This code is derived from IETF RFC 9380 and RFC 9497. Please reproduce
+// This code was derived from IETF RFC 9380 and RFC 9497. Please reproduce
 // this note if possible.
 
 ///|
@@ -53,6 +53,9 @@ fn to_hex(data : Bytes) -> String {
 ///|
 test "RFC 9380 Appendix J.1.1 official P256_XMD:SHA-256_SSWU_RO_ vectors" {
   let dst = b"QUUX-V01-CS02-with-P256_XMD:SHA-256_SSWU_RO_"
+  // The first two cases ("", "abc") are the RFC 9380 Appendix J.1.1
+  // official vectors; the third case is a self-computed deterministic
+  // regression value.
   let cases : Array[(Bytes, String)] = [
     (b"", "032c15230b26dbc6fc9a37051158c95b79656e17a1a920b11394ca91c44247d3e4"),
     (

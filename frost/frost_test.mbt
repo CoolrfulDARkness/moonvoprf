@@ -13,7 +13,7 @@
 // of the IETF Trust's Legal Provisions Relating to IETF Documents
 // (https://trustee.ietf.org/license-info).
 //
-// This code is derived from IETF RFC 9591. Please reproduce this note
+// This code was derived from IETF RFC 9591. Please reproduce this note
 // if possible.
 
 ///|

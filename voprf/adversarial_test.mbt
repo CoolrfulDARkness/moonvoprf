@@ -13,11 +13,11 @@
 // of the IETF Trust's Legal Provisions Relating to IETF Documents
 // (https://trustee.ietf.org/license-info).
 //
-// This code is derived from IETF RFC 9496. Please reproduce this note
+// This code was derived from IETF RFC 9496. Please reproduce this note
 // if possible.
 
 ///|
-/// 22 Independent Security Adversarial Tests for RFC 9497 OPRF / VOPRF / POPRF.
+/// 24 Independent Security Adversarial Tests for RFC 9497 OPRF / VOPRF / POPRF.
 
 ///|
 fn adv_flip(data : Bytes, idx : Int32, mask : UInt32) -> Bytes {

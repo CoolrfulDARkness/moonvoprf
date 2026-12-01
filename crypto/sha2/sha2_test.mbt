@@ -17,7 +17,7 @@
 // of the IETF Trust's Legal Provisions Relating to IETF Documents
 // (https://trustee.ietf.org/license-info).
 //
-// This code is derived from IETF RFC 9380. Please reproduce this note
+// This code was derived from IETF RFC 9380. Please reproduce this note
 // if possible.
 
 ///|
@@ -33,7 +33,7 @@ fn to_hex(data : Bytes) -> String {
 }
 
 ///|
-test "FIPS 180-4 SHA-256 and SHA-512 official vectors" {
+test "SHA-256/SHA-512 vectors (FIPS 180-4 'abc' examples; empty-input deterministic outputs)" {
   assert_eq(
     to_hex(@sha2.sha256(b"")),
     "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
