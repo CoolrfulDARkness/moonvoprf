@@ -38,19 +38,20 @@ flowchart LR
 | :--- | :---: | :--- |
 | `.` (`moonvoprf`) | 4 | 顶层门面 smoke 与 API 兼容回归 |
 | `crypto/ct` | 1 | 恒定时间比较、选择与防 DSE 清零 |
-| `crypto/sha2` | 2 | FIPS 180-4 SHA-256/512 + RFC 9380 XMD 官方向量 |
+| `crypto/sha2` | 3 | FIPS 180-4 SHA-256/384/512 + RFC 9380 XMD 官方向量（SHA-384 含两块消息与流式/clone KAT） |
 | `crypto/ristretto255` | 5 | RFC 9496 编解码、非规范点拒绝、Elligator-2、标量算术 |
 | `crypto/p256` | 6 | CIOS Montgomery 域/标量、完备 Jacobian 点加、SEC1 压缩、RFC 9380 SSWU |
+| `crypto/p384` | 5 | 12×32-bit limb CIOS Montgomery 域/标量、SEC1 49B 压缩编解码、标量乘同态性与 `(n−1)G = −G`、确定性 hash_to_group（RFC 9380 §8.7 P384 套件） |
 | `crypto/kdf` | 15 | RFC 4231 HMAC、RFC 5869 HKDF、RFC 8018 PBKDF2、RFC 7693 BLAKE2b、RFC 9106 §5.3 Argon2id、RFC 7914 §12 scrypt（含 `N=16384` 与参数溢出防护）、ChaCha20 DRBG 快速密钥擦除与重播种子、RFC 9380 K.2/K.3 超长 DST 校验 |
 | `crypto/x25519` | 7 | RFC 7748 §5.2（含 1,000 次迭代向量）、§6.1 ECDH、全部 14 个低阶/非规范小阶点拒收、RFC 9807 Curve25519 交叉校验、域算术白盒测试 |
-| `voprf` | 30 | IETF RFC 9497 `allVectors.json` **16/16 官方向量**（双套件 × 三模式，含单条与批量 DLEQ）+ 22+ 项安全对抗回归 |
-| `privacypass` | 10 | RFC 9578 Type `0x0001` 单次/批量签发与核销、双花阻断、伪造证明与跨上下文拦截 |
+| `voprf` | 33 | IETF RFC 9497 `allVectors.json` **24/24 官方向量**（三套件 × 三模式，含单条与批量 DLEQ；A.4 P384-SHA384 8 组见 `rfc9497_p384_vectors_test.mbt`）+ 22+ 项安全对抗回归 |
+| `privacypass` | 15 | RFC 9578 Type `0x0001` **标准 VOPRF(P-384, SHA-384) 套件**：**Appendix A.1 全部 5 组官方向量端到端逐字节校验**（`rfc9578_vectors_test.mbt`）+ 单次/批量签发与核销、双花阻断、伪造证明与跨上下文拦截 |
 | `opaque` | 39 | **RFC 9807 Appendix C 全部 9 组官方向量**（Real 1–6 + Fake 1–3，覆盖 Ristretto255 / Curve25519 / P-256）+ **27 项对抗安全测试**（错口令、Fake `KE2` 抗枚举、Envelope/MAC 1-bit 翻转、重放、跨上下文/身份绑定、Argon2id/scrypt/PBKDF2 KSF） |
 | `opaque/js_api` | 5 | 3 套件全流程 + 单次句柄防重放 + UTF-8（中/日/Emoji）+ 非法输入边界 |
 | `frost` | 44 | **RFC 9591 Appendix E.3 & E.4 逐字节官方向量** + 2-of-3 / 3-of-5 Pedersen DKG + Feldman VSS + **26 项安全对抗测试**（Identifiable Abort 单/多作弊者归因、Nonce 复用拦截、未排序/重复/缺席承诺拒绝、DKG PoK 伪造与 Split-View 替换拦截、单位元注入、非规范点/标量拒绝） |
 | `bench` | 1 | 基准套件健全性测试（另有 23 项 `@bench.T` 基准供 `moon bench bench` 运行） |
 | `harness` | 2 | OpenSSL 3.5.6 实时动态生成的 P-256 密钥对/ECDH/SHA-2 反向互验向量 |
-| **总计** | **171** | **全量通过（Wasm / JS / Native MSVC 三端一致，0 警告，0 失败）** |
+| **总计** | **191** | **全量通过（0 警告，0 失败）** |
 
 ---
 
@@ -64,6 +65,13 @@ flowchart LR
    - 在 Windows PowerShell 5.1 下，`Get-Content` 默认使用本地代码页读取，会导致 `js_api_test.mbt` 中 UTF-8 测试用例（含中文/日文/Emoji）出现词法截断。采用 `.NET [System.IO.File]` 无 BOM UTF-8 读写后，Wasm / JS / Native 三端及 Node.js UTF-8 冒烟测试全部逐字节通过。
 3. **MoonBit `v0.10.22` 错误处理语法对齐**：
    - `v0.10.22` 已移除 `try?` 简写；将 FROST 底层曲线异常解码测试统一改写为显式 `try Some(...) catch { _ => None }`，实现全仓 `-d` 严格模式 0 警告编译。
+4. **`0.3.5` — RFC 9578 Type `0x0001` 标准套件合规整改（赛事驳回修复实录）**：
+   - **驳回事由**：Type `0x0001` 指定 P-384/SHA-384，但既有签发/核销闭环绑定在 Ristretto255/SHA-512 或 P-256/SHA-256 上，请求与令牌与标准不兼容。
+   - **整改**：新增 `crypto/p384`（12×32-bit limb CIOS Montgomery、恒定时间 4-bit 窗口标量乘、SEC1 49B 压缩、RFC 9380 §8.7 `P384_XMD:SHA-384_SSWU_RO_`，Z = −12、L = 72、k = 192）与 `crypto/sha2` SHA-384（SHA-512 换 IV + 48 字节截断，`expand_message_xmd` 参数 b=48/s=128）；`voprf` 增列 `P384Sha384` 套件并全模式接通；`privacypass` Type `0x0001` 全链路切换至标准套件。
+   - **全部 P-384 常量独立复核**：p、a、b、Gx、Gy、n 逐字对照 SEC2/NIST 与 RFC 9497 §4.4，`n·G = O`（独立 EC 二进制法验证）、`G` 在曲线上、`p ≡ 3 (mod 4)`、R¹² ≡ R²（mod p 与 mod n）、`n·n₀ ≡ 1 (mod 2³²)`（与 P-256 既有 `n₀ = 0xEE00BC4F` 交叉验证同法）、SSWU `c1 = −B/A`、`c2 = B/(Z·A)`（与既有通过向量测试的 P-256 常量同式复核）。
+   - **官方向量铁证**：RFC 9497 A.4 全部 8 组 P384-SHA384 向量（来源 cfrg/draft-irtf-cfrg-voprf `allVectors.json`，与 RFC 9497 发布文本 A.4.1 逐字段比对一致）与 RFC 9578 A.1 全部 5 组 VOPRF(P-384, SHA-384) 端到端向量（来源 RFC 9578 发布文本）均**一次性逐字节通过**；向量值提取后经 40 字段有序机器 diff 与源文本零差异确认。
+   - **过程中的两处实现级防错**：(1) 常量 limb 誊写方向错误（12-limb 大端序打印顺序误读为 l0-first）由包内 `(n−1)·G = −G` 测试即时暴露并修正；(2) RFC 9578 A.1 向量测试首版误用 MoonBit 已弃用的字符串字面量直接转 `Bytes`（得到 ASCII 字节而非 hex 解码），以探针测试定位后改为显式 `a1_hex` 解码，随即 5/5 全绿。
+   - 全量回归 **191/191 PASS**（新增 14 项：p384 核心 5 + A.4 向量 3 + A.1 向量 5 + SHA-384 KAT 1），`moon fmt --check` 与 `moon info` 干净，`.mbti` 变更均为预期新增导出。
 
 ---
 

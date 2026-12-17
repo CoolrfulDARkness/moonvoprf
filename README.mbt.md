@@ -24,12 +24,14 @@ moon add CoolrfulDARkness/moonvoprf
   - `crypto/kdf`：直接复用 `crypto/sha2` 的流式 `clone()` 构建 **RFC 2104 HMAC-SHA256/512**、**RFC 5869 HKDF-SHA256/512**、**RFC 8018 PBKDF2**、**RFC 7693 BLAKE2b**、**RFC 9106 Argon2id**、**RFC 7914 scrypt** 与带 DJB 快速密钥擦除棘轮的 **ChaCha20 DRBG**。
   - `crypto/ristretto255`：**RFC 9496 Ristretto255** 恒定时间 4-bit 固定窗口标量乘、无分支标量算术、严格规范 32B 编解码与 Elligator-2 `from_uniform_bytes`。
   - `crypto/p256`：**NIST P-256 (`secp256r1`)** CIOS Montgomery 恒定时间算术、完备无分支 Jacobian 点加、严格 33B SEC1 压缩编解码与 **RFC 9380 Simplified SWU (`Z = -10`)**。
+  - `crypto/p384`：**NIST P-384 (`secp384r1`)** 12×32-bit limb CIOS Montgomery 恒定时间算术、完备无分支 Jacobian 点加、严格 49B SEC1 压缩编解码与 **RFC 9380 Simplified SWU (`Z = -12`, §8.7)**。
   - `crypto/x25519`：**RFC 7748 X25519** 恒定时间 Montgomery Ladder 与全 12 类小阶点拒收（`x25519_checked`）。
 - **RFC 9497 OPRF / VOPRF / POPRF + 批量 DLEQ 零知识证明（`voprf`）**：
-  - 支持 `ristretto255-SHA512` 与 `P256-SHA256` 双套件 × 全部 3 种模式（`Mode::Oprf` / `Mode::Voprf` / `Mode::Poprf`）；
-  - 逐字节 100% 通过官方 IETF `allVectors.json` **16/16 官方向量** + 22+ 项安全对抗测试。
+  - 支持 `ristretto255-SHA512`、`P256-SHA256` 与 `P384-SHA384` 三套件 × 全部 3 种模式（`Mode::Oprf` / `Mode::Voprf` / `Mode::Poprf`）；
+  - 逐字节 100% 通过官方 IETF `allVectors.json` **24/24 官方向量**（A.1/A.3/A.4 三套件全量）+ 22+ 项安全对抗测试。
 - **RFC 9578 Privacy Pass AI API 匿名配额令牌（`privacypass`）**：
-  - Type `0x0001` 盲签发与匿名核销（`Issuer` / `Client` / `NonceRegistry`），防双花重放且防止伪造令牌污染正常 Nonce。
+  - Type `0x0001` = **VOPRF(P-384, SHA-384) 标准套件**（RFC 9578 §5/§8.2.1 指定）：盲签发与匿名核销（`Issuer` / `Client` / `NonceRegistry`），防双花重放且防止伪造令牌污染正常 Nonce；
+  - 逐字节 100% 通过 **RFC 9578 Appendix A.1 全部 5 组 VOPRF(P-384, SHA-384) 官方向量**（Client Blind → TokenRequest、Issuer 评估 → TokenResponse、Finalize → Token、§5.4 核销验证端到端逐字节一致）。
 - **RFC 9807 OPAQUE-3DH 增强口令认证（`opaque` + `opaque/js_api` + `examples/web-demo` + `examples/http-auth-demo`）**：
   - **直接复用 `voprf` 包执行 RFC 9497 Base OPRF（Mode `0x00`）**，支持 `OPAQUE-Ristretto255-SHA512`、`OPAQUE-Ristretto255-Curve25519-SHA512`（X25519 AKE）与 `OPAQUE-P256-SHA256` 全部 3 套密码套件，内置 Argon2id / scrypt / PBKDF2 KSF 与抗用户枚举 Fake `KE2`；
   - 逐字节 100% 通过 **RFC 9807 Appendix C 全部 9 组官方向量** + **27 项对抗安全测试**，附带交互式四协议 Web Lab（Node.js 冒烟 **28/28 全绿**）以及基于真实 HTTP `fetch()` 的 OPAQUE-3DH 与 Privacy Pass 匿名配额网关演示（`examples/http-auth-demo`，**6/6 全绿**）。
@@ -46,7 +48,7 @@ moon add CoolrfulDARkness/moonvoprf
 moon run --target wasm cmd/main
 ```
 
-### 2. 运行全量三端零警告回归测试（177/177 PASS）
+### 2. 运行全量三端零警告回归测试（191/191 PASS）
 ```bash
 moon info && moon fmt --check && moon check -d
 moon test --target wasm -d
@@ -71,7 +73,7 @@ node examples/http-auth-demo/smoke_http.mjs
 cd examples/async_auth_server && moon test --target native -d
 ```
 
-### 5. 外部消费端包验证（`examples/consumer`，`moonvoprf@0.3.4`，4/4 PASS）
+### 5. 外部消费端包验证（`examples/consumer`，`moonvoprf@0.3.5`，4/4 PASS）
 ```bash
 cd examples/consumer
 moon update && moon check -d
@@ -79,7 +81,7 @@ moon test --target wasm -d
 moon test --target js -d
 ```
 
-> 自 `0.3.1` 起，发布包内随附的 `examples/consumer/moon.mod` 与包自身版本保持同一 pin（`0.3.4` 包内为 `@0.3.4`）；此前 `0.3.0` 包内记录 `0.2.0` 属该版本的既成快照，已修正（详见 [`README.md`](./README.md) 第 5 节与 [`docs/ROADMAP.md`](docs/ROADMAP.md)）。
+> 自 `0.3.1` 起，发布包内随附的 `examples/consumer/moon.mod` 与包自身版本保持同一 pin（`0.3.5` 包内为 `@0.3.5`）；此前 `0.3.0` 包内记录 `0.2.0` 属该版本的既成快照，已修正（详见 [`README.md`](./README.md) 第 5 节与 [`docs/ROADMAP.md`](docs/ROADMAP.md)）。
 
 ### 6. 代码调用示例（统一协议栈）
 ```moonbit nocheck

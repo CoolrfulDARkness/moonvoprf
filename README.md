@@ -28,12 +28,14 @@ moon add CoolrfulDARkness/moonvoprf
   - `crypto/kdf`：直接复用 `crypto/sha2` 的流式 `clone()` 构建 **RFC 2104 HMAC-SHA256/512**、**RFC 5869 HKDF-SHA256/512**、**RFC 8018 PBKDF2**、**RFC 7693 BLAKE2b**、**RFC 9106 Argon2id**、**RFC 7914 scrypt** 与带 DJB 快速密钥擦除棘轮的 **ChaCha20 DRBG**。
   - `crypto/ristretto255`：**RFC 9496 Ristretto255** 恒定时间 4-bit 固定窗口标量乘、无分支标量算术、严格规范 32B 编解码与 Elligator-2 `from_uniform_bytes`。
   - `crypto/p256`：**NIST P-256 (`secp256r1`)** CIOS Montgomery 恒定时间算术、完备无分支 Jacobian 点加、严格 33B SEC1 压缩编解码与 **RFC 9380 Simplified SWU (`Z = -10`)**。
+  - `crypto/p384`：**NIST P-384 (`secp384r1`)** 12×32-bit limb CIOS Montgomery 恒定时间算术、完备无分支 Jacobian 点加、严格 49B SEC1 压缩编解码与 **RFC 9380 Simplified SWU (`Z = -12`, §8.7)**。
   - `crypto/x25519`：**RFC 7748 X25519** 恒定时间 Montgomery Ladder 与全 12 类小阶点拒收（`x25519_checked`）。
 - **RFC 9497 OPRF / VOPRF / POPRF + 批量 DLEQ 零知识证明（`voprf`）**：
-  - 支持 `ristretto255-SHA512` 与 `P256-SHA256` 双套件 × 全部 3 种模式（`Mode::Oprf` / `Mode::Voprf` / `Mode::Poprf`），采用绑定输入与 `info` 的 Hedged DLEQ Nonce 防私钥恢复；
-  - 逐字节 100% 通过官方 IETF `allVectors.json` **16/16 官方向量** + 22+ 项安全对抗测试。
+  - 支持 `ristretto255-SHA512`、`P256-SHA256` 与 `P384-SHA384` 三套件 × 全部 3 种模式（`Mode::Oprf` / `Mode::Voprf` / `Mode::Poprf`），采用绑定输入与 `info` 的 Hedged DLEQ Nonce 防私钥恢复；
+  - 逐字节 100% 通过官方 IETF `allVectors.json` **24/24 官方向量**（A.1/A.3/A.4 三套件全量）+ 22+ 项安全对抗测试。
 - **RFC 9578 Privacy Pass AI API 匿名配额令牌（`privacypass`）**：
-  - Type `0x0001` 盲签发与匿名核销（`Issuer` / `Client` / `NonceRegistry`），先恒定时间验签后标记 Nonce，防双花重放且防止伪造令牌污染正常 Nonce。
+  - Type `0x0001` = **VOPRF(P-384, SHA-384) 标准套件**（RFC 9578 §5/§8.2.1 指定）：`SetupVOPRFClient/Server("P384-SHA384")`、§5.5 `token_key_id = SHA256(SerializeElement(pkI))`、97 字节 `TokenRequest` / 145 字节 `TokenResponse` / 146 字节 `Token` 线格式，盲签发与匿名核销（`Issuer` / `Client` / `NonceRegistry`），先恒定时间验签后标记 Nonce，防双花重放且防止伪造令牌污染正常 Nonce；
+  - 逐字节 100% 通过 **RFC 9578 Appendix A.1 全部 5 组 VOPRF(P-384, SHA-384) 官方向量**（Client Blind → TokenRequest、Issuer 评估 → TokenResponse、Finalize → Token、§5.4 核销验证端到端逐字节一致）。
 - **RFC 9807 OPAQUE-3DH 增强口令认证（`opaque` + `opaque/js_api` + `examples/web-demo` + `examples/http-auth-demo`）**：
   - **直接复用 `voprf` 包执行 RFC 9497 Base OPRF（Mode `0x00`）**，支持 `OPAQUE-Ristretto255-SHA512`、`OPAQUE-Ristretto255-Curve25519-SHA512`（X25519 AKE）与 `OPAQUE-P256-SHA256` 全部 3 套密码套件，内置 Argon2id / scrypt / PBKDF2 KSF 与抗用户枚举 Fake `KE2`；
   - 逐字节 100% 通过 **RFC 9807 Appendix C 全部 9 组官方向量** + **27 项对抗安全测试**；`opaque/js_api` 编译为零依赖 JS ESM，提供四协议交互式实验室（Node.js 冒烟 **28/28 全绿**）与状态化 Privacy Pass 网关辅助接口，驱动真实零依赖 HTTP 认证与匿名配额网关演示（`examples/http-auth-demo`，**6/6 HTTP 端到端全绿**）。
@@ -58,7 +60,7 @@ moon run --target wasm cmd/main
 6. RFC 9591 FROST 2-of-3 Pedersen DKG + 门限签名 + Identifiable Abort 捕获作弊节点 `[3]` + Nonce 复用拦截；
 7. 综合对抗安全演练（伪造 DLEQ / 非规范 Ristretto255 / POPRF `info` 替换）。
 
-### 2. 运行全量三端零警告回归测试（177/177 PASS）
+### 2. 运行全量三端零警告回归测试（191/191 PASS）
 ```bash
 moon info && moon fmt --check && moon check -d
 moon test --target wasm -d
@@ -91,7 +93,7 @@ python -m http.server 8080
 # 打开 http://localhost:8080/examples/web-demo/
 ```
 
-### 5. 验证已发布 `mooncakes.io` 包外部消费端（`examples/consumer`，`moonvoprf@0.3.4`，4/4 PASS）
+### 5. 验证已发布 `mooncakes.io` 包外部消费端（`examples/consumer`，`moonvoprf@0.3.5`，4/4 PASS）
 ```bash
 cd examples/consumer
 moon update && moon check -d
@@ -99,7 +101,7 @@ moon test --target wasm -d
 moon test --target js -d
 ```
 
-> **发布包一致性说明**：自 `0.3.1` 起，发布包内随附的 `examples/consumer/moon.mod` 与包自身版本**保持同一 pin**（`0.3.4` 包内为 `@0.3.4`），不再出现「包内 pin 落后于包版本」的情况。历史说明：`0.3.0` 包内嵌的 `examples/consumer/moon.mod` 记录的是当时的 `0.2.0`，属该版本的既成快照，已在 `0.3.1` 修正。`examples/` 目录无法通过 `moon.mod` 字段排除（当前 MoonBit 工具链的清单解析器不接受 `include` / `exclude` 键，实测报 `Unexpected key` 错误），因此「发布包内嵌 `examples/`」是既成事实；保证包内 pin 与包版本一致，是可控范围内的正确做法。
+> **发布包一致性说明**：自 `0.3.1` 起，发布包内随附的 `examples/consumer/moon.mod` 与包自身版本**保持同一 pin**（`0.3.5` 包内为 `@0.3.5`），不再出现「包内 pin 落后于包版本」的情况。历史说明：`0.3.0` 包内嵌的 `examples/consumer/moon.mod` 记录的是当时的 `0.2.0`，属该版本的既成快照，已在 `0.3.1` 修正。`examples/` 目录无法通过 `moon.mod` 字段排除（当前 MoonBit 工具链的清单解析器不接受 `include` / `exclude` 键，实测报 `Unexpected key` 错误），因此「发布包内嵌 `examples/`」是既成事实；保证包内 pin 与包版本一致，是可控范围内的正确做法。
 
 ### 6. 代码调用示例（统一协议栈）
 ```moonbit nocheck
@@ -146,13 +148,14 @@ let (r1_sec, r1_pkg) = @frost.dkg_part1(ops, 1, 3, 2, drbg).unwrap()
 moonvoprf/                          # 16 packages · Zero external deps · 177/177 tests (3 targets)
 ├── crypto/                         # 单一共享密码底座（ZERO duplicate SHA-2 / Ristretto255 / P-256 / OPRF）
 │   ├── ct/                         # 无分支恒定时间原语与防 DSE 内存清零
-│   ├── sha2/                       # FIPS 180-4 SHA-256 / SHA-512 + RFC 9380 expand_message_xmd
+│   ├── sha2/                       # FIPS 180-4 SHA-256 / SHA-384 / SHA-512 + RFC 9380 expand_message_xmd
 │   ├── kdf/                        # HMAC / HKDF / PBKDF2 / BLAKE2b / Argon2id / scrypt / ChaCha20 DRBG
 │   ├── ristretto255/               # RFC 9496 Ristretto255 素数阶群 + Elligator-2 hash_to_group
 │   ├── p256/                       # NIST P-256 + RFC 9380 Simplified SWU P256_XMD:SHA-256_SSWU_RO_
+│   ├── p384/                       # NIST P-384 + RFC 9380 Simplified SWU P384_XMD:SHA-384_SSWU_RO_
 │   └── x25519/                     # RFC 7748 X25519 Montgomery Ladder + 小阶点拒收
-├── voprf/                          # RFC 9497 Base OPRF / VOPRF / POPRF + 批量 DLEQ (16 官方向量 + 对抗测试)
-├── privacypass/                    # RFC 9578 Type 0x0001 Privacy Pass / AI API 匿名配额令牌
+├── voprf/                          # RFC 9497 Base OPRF / VOPRF / POPRF + 批量 DLEQ (24 官方向量 + 对抗测试)
+├── privacypass/                    # RFC 9578 Type 0x0001 Privacy Pass / AI API 匿名配额令牌 (标准 P-384/SHA-384 套件, A.1 全 5 组端到端官方向量)
 ├── opaque/                         # RFC 9807 OPAQUE-3DH aPAKE（直接委托 voprf + 9 官方向量 + 27 对抗测试）
 │   └── js_api/                     # 纯 String / JSON 协议桥接与状态化 Privacy Pass 网关辅助，编译为零依赖 JS ESM
 ├── frost/                          # RFC 9591 FROST 门限 Schnorr + Pedersen DKG + Feldman VSS (44 项测试)
@@ -187,7 +190,7 @@ moonvoprf/                          # 16 packages · Zero external deps · 177/1
 本仓库在开发过程中使用了**大语言模型（LLM）编程助手**（对话式代码生成／重构工具，运行于本机开发环境），参与范围与人工核验方式如下：
 
 - **参与环节**：文档撰写与校对（`README.md`、`docs/*.md`、`THIRD_PARTY_NOTICES.md`）、CI 工作流与辅助脚本配置（`.github/workflows/`、`scripts/`、`harness/`）、零重复合并中的机械性重构与接口对齐、测试用例的组织与补充、代码评审意见的整理。
-- **密码学结论由可执行证据判定，不由助手自述判定**：所有协议实现须逐字节通过 RFC 9497（`voprf/` 全部 16 组官方向量）、RFC 9807（`opaque/` 全部 9 组官方向量）、RFC 9591（`frost/` Appendix E.3 & E.4）与 RFC 9578（`privacypass/` Wire 格式与核销语义）官方向量；并由 `harness/interop_rfc_suite.py` 这一**零 pip 依赖纯 Python 独立预言机**对同一批 Wire 帧做差分复核，`harness/interop_openssl.py` 另行与 OpenSSL 3.5.6 实时双向对拍。
+- **密码学结论由可执行证据判定，不由助手自述判定**：所有协议实现须逐字节通过 RFC 9497（`voprf/` 全部 24 组官方向量，覆盖 ristretto255-SHA512、P256-SHA256 与 P384-SHA384 三套件）、RFC 9807（`opaque/` 全部 9 组官方向量）、RFC 9591（`frost/` Appendix E.3 & E.4）与 RFC 9578（`privacypass/` Appendix A.1 全部 5 组 VOPRF(P-384, SHA-384) 端到端官方向量 + Wire 格式与核销语义）官方向量；并由 `harness/interop_rfc_suite.py` 这一**零 pip 依赖纯 Python 独立预言机**对同一批 Wire 帧做差分复核，`harness/interop_openssl.py` 另行与 OpenSSL 3.5.6 实时双向对拍。
 - **门禁式人工核验**：每组改动须依次通过 `moon fmt --check`、`moon info` + `git diff --exit-code -- '*.mbti'`（确认公开 ABI 未被意外改动）、`moon check -d`（警告即失败）与 `moon test -d`（Wasm / JS / Native 三端，共 177 项）；任一环节不通过即视为未完成。
 - **范围界定**：助手不产出任何「密码学安全性已获证明」的独立论断；威胁模型与残余风险由维护者确认（见 [`docs/SECURITY_AUDIT.md`](docs/SECURITY_AUDIT.md)），且本项目**尚未经过独立第三方商业密码审计**（见上节「威胁模型与非目标」）。
 
