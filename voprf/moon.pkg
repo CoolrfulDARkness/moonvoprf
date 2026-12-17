@@ -3,4 +3,5 @@ import {
   "CoolrfulDARkness/moonvoprf/crypto/sha2",
   "CoolrfulDARkness/moonvoprf/crypto/ristretto255" @r255,
   "CoolrfulDARkness/moonvoprf/crypto/p256",
+  "CoolrfulDARkness/moonvoprf/crypto/p384",
 }

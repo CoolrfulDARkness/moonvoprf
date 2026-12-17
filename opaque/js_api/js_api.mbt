@@ -758,6 +758,8 @@ pub fn voprf_privacypass_demo(
       (@voprf.CipherSuite::Ristretto255Sha512, "ristretto255-SHA512")
     "p256" | "P256" | "P256Sha256" | "P256-SHA256" =>
       (@voprf.CipherSuite::P256Sha256, "P256-SHA256")
+    "p384" | "P384" | "P384Sha384" | "P384-SHA384" =>
+      (@voprf.CipherSuite::P384Sha384, "P384-SHA384")
     _ =>
       return build_voprf_pp_json(
         false, suite_name, effective_route, "", "", false, false, false, false, "",
@@ -1334,6 +1336,10 @@ pub fn frost_threshold_demo(
 ///|
 fn parse_pp_suite(suite : String) -> Result[@voprf.CipherSuite, String] {
   match suite {
+    "p384" | "P384" | "P384Sha384" | "P384-SHA384" =>
+      // RFC 9578 Type 0x0001 tokens are fixed to the standard
+      // VOPRF(P-384, SHA-384) suite; it is the default Privacy Pass suite.
+      Ok(@voprf.CipherSuite::P384Sha384)
     "ristretto255" | "Ristretto255Sha512" | "ristretto255-SHA512" =>
       Ok(@voprf.CipherSuite::Ristretto255Sha512)
     "p256" | "P256" | "P256Sha256" | "P256-SHA256" =>

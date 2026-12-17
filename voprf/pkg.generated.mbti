@@ -81,6 +81,7 @@ pub(all) struct BlindState {
 pub(all) enum CipherSuite {
   Ristretto255Sha512
   P256Sha256
+  P384Sha384
 }
 pub fn CipherSuite::element_size(Self) -> Int32
 pub fn CipherSuite::hash_size(Self) -> Int32

@@ -1,12 +1,13 @@
 ///|
 /// IETF RFC 9497 Core Types, Ciphersuites, Modes, Errors, and Unified Prime-Order
-/// Group Abstraction over Ristretto255-SHA512 and P256-SHA256.
+/// Group Abstraction over Ristretto255-SHA512, P256-SHA256, and P384-SHA384.
 
 ///|
 #derive(Debug, Eq)
 pub(all) enum CipherSuite {
   Ristretto255Sha512
   P256Sha256
+  P384Sha384
 }
 
 ///|
@@ -15,33 +16,38 @@ pub fn CipherSuite::identifier(self : CipherSuite) -> Bytes {
   match self {
     Ristretto255Sha512 => b"ristretto255-SHA512"
     P256Sha256 => b"P256-SHA256"
+    P384Sha384 => b"P384-SHA384"
   }
 }
 
 ///|
-/// Serialized group element length `Ne` in bytes (32 for Ristretto255, 33 for P-256).
+/// Serialized group element length `Ne` in bytes (32 for Ristretto255, 33 for
+/// P-256 compressed, 49 for P-384 compressed).
 pub fn CipherSuite::element_size(self : CipherSuite) -> Int32 {
   match self {
     Ristretto255Sha512 => 32
     P256Sha256 => 33
+    P384Sha384 => 49
   }
 }
 
 ///|
-/// Serialized scalar length `Ns` in bytes (32 for both suites).
+/// Serialized scalar length `Ns` in bytes (32 for Ristretto255/P-256, 48 for P-384).
 pub fn CipherSuite::scalar_size(self : CipherSuite) -> Int32 {
   match self {
     Ristretto255Sha512 => 32
     P256Sha256 => 32
+    P384Sha384 => 48
   }
 }
 
 ///|
-/// Hash output length `Nh` in bytes (64 for SHA-512, 32 for SHA-256).
+/// Hash output length `Nh` in bytes (64 for SHA-512, 32 for SHA-256, 48 for SHA-384).
 pub fn CipherSuite::hash_size(self : CipherSuite) -> Int32 {
   match self {
     Ristretto255Sha512 => 64
     P256Sha256 => 32
+    P384Sha384 => 48
   }
 }
 
@@ -196,6 +202,7 @@ fn suite_hash(suite : CipherSuite, parts : Array[BytesView]) -> Bytes {
   match suite {
     Ristretto255Sha512 => @sha2.sha512_parts(parts)
     P256Sha256 => @sha2.sha256_parts(parts)
+    P384Sha384 => @sha2.sha384_parts(parts)
   }
 }
 
@@ -203,12 +210,14 @@ fn suite_hash(suite : CipherSuite, parts : Array[BytesView]) -> Bytes {
 priv enum GroupScalar {
   R255(@r255.Scalar)
   P256(@p256.Scalar)
+  P384(@p384.Scalar)
 }
 
 ///|
 priv enum GroupElem {
   R255(@r255.Point)
   P256(@p256.Point)
+  P384(@p384.Point)
 }
 
 ///|
@@ -216,6 +225,7 @@ fn elem_identity(suite : CipherSuite) -> GroupElem {
   match suite {
     Ristretto255Sha512 => R255(@r255.Point::identity())
     P256Sha256 => P256(@p256.Point::identity())
+    P384Sha384 => P384(@p384.Point::identity())
   }
 }
 
@@ -224,6 +234,7 @@ fn elem_generator(suite : CipherSuite) -> GroupElem {
   match suite {
     Ristretto255Sha512 => R255(@r255.Point::generator())
     P256Sha256 => P256(@p256.Point::generator())
+    P384Sha384 => P384(@p384.Point::generator())
   }
 }
 
@@ -232,6 +243,7 @@ fn elem_is_identity(e : GroupElem) -> Bool {
   match e {
     R255(p) => p.is_identity()
     P256(p) => p.is_identity()
+    P384(p) => p.is_identity()
   }
 }
 
@@ -240,6 +252,7 @@ fn elem_equals(a : GroupElem, b : GroupElem) -> Bool {
   match (a, b) {
     (R255(p), R255(q)) => p.equals(q)
     (P256(p), P256(q)) => p.equals(q)
+    (P384(p), P384(q)) => p.equals(q)
     _ => false
   }
 }
@@ -249,6 +262,7 @@ fn elem_add(a : GroupElem, b : GroupElem) -> GroupElem raise VoprfError {
   match (a, b) {
     (R255(p), R255(q)) => R255(p.add(q))
     (P256(p), P256(q)) => P256(p.add(q))
+    (P384(p), P384(q)) => P384(p.add(q))
     _ => raise InternalError("suite mismatch in elem_add")
   }
 }
@@ -258,6 +272,7 @@ fn elem_mul(e : GroupElem, s : GroupScalar) -> GroupElem raise VoprfError {
   match (e, s) {
     (R255(p), R255(k)) => R255(p.mul(k))
     (P256(p), P256(k)) => P256(p.mul(k))
+    (P384(p), P384(k)) => P384(p.mul(k))
     _ => raise InternalError("suite mismatch in elem_mul")
   }
 }
@@ -267,6 +282,7 @@ fn elem_mul_base(s : GroupScalar) -> GroupElem {
   match s {
     R255(k) => R255(@r255.Point::mul_base(k))
     P256(k) => P256(@p256.Point::mul_base(k))
+    P384(k) => P384(@p384.Point::mul_base(k))
   }
 }
 
@@ -277,6 +293,11 @@ fn serialize_element(e : GroupElem) -> Bytes raise VoprfError {
     P256(p) =>
       p.encode_compressed() catch {
         @p256.IdentityElement => raise InvalidElement
+        _ => raise InvalidElement
+      }
+    P384(p) =>
+      p.encode_compressed() catch {
+        @p384.IdentityElement => raise InvalidElement
         _ => raise InvalidElement
       }
   }
@@ -306,6 +327,15 @@ fn deserialize_element(
       }
       P256(pt)
     }
+    P384Sha384 => {
+      let pt = @p384.Point::decode_compressed(buf) catch {
+        _ => raise InvalidElement
+      }
+      if pt.is_identity() {
+        raise InvalidElement
+      }
+      P384(pt)
+    }
   }
 }
 
@@ -314,6 +344,7 @@ fn scalar_is_zero(s : GroupScalar) -> Bool {
   match s {
     R255(k) => k.is_zero()
     P256(k) => k.is_zero()
+    P384(k) => k.is_zero()
   }
 }
 
@@ -322,6 +353,7 @@ fn scalar_add(a : GroupScalar, b : GroupScalar) -> GroupScalar raise VoprfError 
   match (a, b) {
     (R255(x), R255(y)) => R255(x.add(y))
     (P256(x), P256(y)) => P256(x.add(y))
+    (P384(x), P384(y)) => P384(x.add(y))
     _ => raise InternalError("suite mismatch in scalar_add")
   }
 }
@@ -331,6 +363,7 @@ fn scalar_sub(a : GroupScalar, b : GroupScalar) -> GroupScalar raise VoprfError 
   match (a, b) {
     (R255(x), R255(y)) => R255(x.sub(y))
     (P256(x), P256(y)) => P256(x.sub(y))
+    (P384(x), P384(y)) => P384(x.sub(y))
     _ => raise InternalError("suite mismatch in scalar_sub")
   }
 }
@@ -340,6 +373,7 @@ fn scalar_mul(a : GroupScalar, b : GroupScalar) -> GroupScalar raise VoprfError 
   match (a, b) {
     (R255(x), R255(y)) => R255(x.mul(y))
     (P256(x), P256(y)) => P256(x.mul(y))
+    (P384(x), P384(y)) => P384(x.mul(y))
     _ => raise InternalError("suite mismatch in scalar_mul")
   }
 }
@@ -349,6 +383,7 @@ fn scalar_invert(s : GroupScalar) -> GroupScalar raise VoprfError {
   match s {
     R255(k) => R255(k.invert()) catch { _ => raise InverseError }
     P256(k) => P256(k.invert()) catch { _ => raise InverseError }
+    P384(k) => P384(k.invert()) catch { _ => raise InverseError }
   }
 }
 
@@ -357,6 +392,7 @@ fn serialize_scalar(s : GroupScalar) -> Bytes {
   match s {
     R255(k) => k.to_bytes()
     P256(k) => k.to_bytes()
+    P384(k) => k.to_bytes()
   }
 }
 
@@ -372,6 +408,10 @@ fn deserialize_scalar(
       }
     P256Sha256 =>
       P256(@p256.Scalar::from_bytes_canonical(buf)) catch {
+        _ => raise InvalidScalar
+      }
+    P384Sha384 =>
+      P384(@p384.Scalar::from_bytes_canonical(buf)) catch {
         _ => raise InvalidScalar
       }
   }
@@ -405,6 +445,10 @@ fn hash_to_group(
       P256(@p256.Point::hash_to_group(msg, dst)) catch {
         _ => raise InvalidInput
       }
+    P384Sha384 =>
+      P384(@p384.Point::hash_to_group(msg, dst)) catch {
+        _ => raise InvalidInput
+      }
   }
 }
 
@@ -422,6 +466,10 @@ fn hash_to_scalar_with_dst(
     P256Sha256 =>
       P256(@p256.Scalar::hash_to_scalar(msg, dst)) catch {
         _ => raise InternalError("p256 hash_to_scalar failed")
+      }
+    P384Sha384 =>
+      P384(@p384.Scalar::hash_to_scalar(msg, dst)) catch {
+        _ => raise InternalError("p384 hash_to_scalar failed")
       }
   }
 }

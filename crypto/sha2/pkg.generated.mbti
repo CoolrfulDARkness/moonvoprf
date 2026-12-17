@@ -10,17 +10,25 @@ pub const SHA256_BLOCK_SIZE : Int32 = 64
 
 pub const SHA256_DIGEST_SIZE : Int32 = 32
 
+pub const SHA384_DIGEST_SIZE : Int32 = 48
+
 pub const SHA512_BLOCK_SIZE : Int32 = 128
 
 pub const SHA512_DIGEST_SIZE : Int32 = 64
 
 pub fn expand_message_xmd_sha256(Bytes, Bytes, Int32) -> Bytes raise XmdError
 
+pub fn expand_message_xmd_sha384(Bytes, Bytes, Int32) -> Bytes raise XmdError
+
 pub fn expand_message_xmd_sha512(Bytes, Bytes, Int32) -> Bytes raise XmdError
 
 pub fn sha256(Bytes) -> Bytes
 
 pub fn sha256_parts(Array[BytesView]) -> Bytes
+
+pub fn sha384(Bytes) -> Bytes
+
+pub fn sha384_parts(Array[BytesView]) -> Bytes
 
 pub fn sha512(Bytes) -> Bytes
 
@@ -44,6 +52,15 @@ pub fn Sha256::finalize(Self) -> Bytes
 pub fn Sha256::new() -> Self
 pub fn Sha256::update(Self, Bytes) -> Unit
 pub fn Sha256::update_view(Self, BytesView) -> Unit
+
+pub struct Sha384 {
+  // private fields
+}
+pub fn Sha384::clone(Self) -> Self
+pub fn Sha384::finalize(Self) -> Bytes
+pub fn Sha384::new() -> Self
+pub fn Sha384::update(Self, Bytes) -> Unit
+pub fn Sha384::update_view(Self, BytesView) -> Unit
 
 pub struct Sha512 {
   state : FixedArray[UInt64]

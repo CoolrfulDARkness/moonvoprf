@@ -6,6 +6,8 @@
 //   https://csrc.nist.gov/publications/detail/fips/180/4/final
 // - RFC 9380 Appendix K.1 expand_message_xmd SHA-256 vector: a Code
 //   Component extracted from an IETF RFC document.
+// - FIPS 180-4 SHA-384 example vectors: works of the U.S. Government
+//   (NIST), not subject to copyright.
 //
 // RFC 9380 vectors: Code Components extracted from IETF RFC 9380 (2023).
 // Copyright (c) 2023 IETF Trust and the persons identified as authors
@@ -49,6 +51,36 @@ test "SHA-256/SHA-512 vectors (FIPS 180-4 'abc' examples; empty-input determinis
   assert_eq(
     to_hex(@sha2.sha512(b"abc")),
     "ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f",
+  )
+}
+
+///|
+test "SHA-384 vectors (FIPS 180-4 examples: empty, 'abc', two-block 896-bit message)" {
+  assert_eq(
+    to_hex(@sha2.sha384(b"")),
+    "38b060a751ac96384cd9327eb1b1e36a21fdb71114be07434c0cc7bf63f6e1da274edebfe76f65fbd51ad2f14898b95b",
+  )
+  assert_eq(
+    to_hex(@sha2.sha384(b"abc")),
+    "cb00753f45a35e8bb5a03d699ac65007272c32ab0eded1631a8b605a43ff5bed8086072ba1e7cc2358baeca134c825a7",
+  )
+  let two_block = b"abcdefghbcdefghicdefghijdefghijkefghijklfghijklmghijklmnhijklmnoijklmnopjklmnopqklmnopqrlmnopqrsmnopqrstnopqrstu"
+  assert_eq(
+    to_hex(@sha2.sha384(two_block)),
+    "09330c33f71147e83d192fc782cd1b4753111b173b3b05d22fa08086e3b0f712fcc7c71a557e2db966c3e9fa91746039",
+  )
+  // Streaming update equivalence and clone independence.
+  let h1 = @sha2.Sha384::new()
+  h1.update_view(two_block[0:50][:])
+  let h1_clone = h1.clone()
+  h1.update_view(two_block[50:112][:])
+  assert_eq(
+    to_hex(h1.finalize()),
+    "09330c33f71147e83d192fc782cd1b4753111b173b3b05d22fa08086e3b0f712fcc7c71a557e2db966c3e9fa91746039",
+  )
+  assert_eq(
+    to_hex(h1_clone.finalize()),
+    "656ba0143946cc6a03fcb760634599c5c3267c25f61bd2977390217b3fad3ce050db51b9ede86e7c96cb4afdde25baff",
   )
 }
 

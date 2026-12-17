@@ -1,5 +1,6 @@
 import {
   "CoolrfulDARkness/moonvoprf/crypto/ct",
+  "CoolrfulDARkness/moonvoprf/crypto/p384",
   "CoolrfulDARkness/moonvoprf/crypto/sha2",
   "CoolrfulDARkness/moonvoprf/voprf",
 }

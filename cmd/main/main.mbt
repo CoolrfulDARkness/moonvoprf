@@ -63,6 +63,7 @@ fn suite_label(suite : @voprf.CipherSuite) -> String {
   match suite {
     @voprf.Ristretto255Sha512 => "ristretto255-SHA512"
     @voprf.P256Sha256 => "P256-SHA256"
+    @voprf.P384Sha384 => "P384-SHA384"
   }
 }
 

@@ -9,43 +9,51 @@ fn pp_flip(data : Bytes, idx : Int32, mask : UInt32) -> Bytes {
 }
 
 ///|
-test "Privacy Pass single token issuance, wire round-trip, and redemption on both suites" {
-  for suite in [@voprf.Ristretto255Sha512, @voprf.P256Sha256] {
-    let issuer = @privacypass.Issuer::from_seed(
-      suite,
-      Bytes::make(32, b'\x10'),
-      b"ai-api-issuer-v1",
-    )
-    let client = @privacypass.Client::new(suite, issuer.public_key())
-    let challenge = @privacypass.TokenChallenge::new(
-      b"issuer.ai-quota.example",
-      Bytes::make(32, b'\xab'),
-      b"api.llm.example",
-    )
-    let nonce = Bytes::make(32, b'\x42')
-    let (req, st) = client.create_request(challenge, nonce, b"client-blind-1")
-    // Wire round-trip of TokenRequest
-    let req_decoded = @privacypass.TokenRequest::decode(suite, req.encode())
-    assert_eq(req_decoded, req)
-    // Issuer signs blindly
-    let resp = issuer.issue(req_decoded, b"issuer-proof-seed-1")
-    let resp_decoded = @privacypass.TokenResponse::decode(suite, resp.encode())
-    assert_eq(resp_decoded, resp)
-    // Client verifies DLEQ & unblinds
-    let token = client.finalize_token(st, resp_decoded, issuer.public_key())
-    let tok_decoded = @privacypass.Token::decode(suite, token.encode())
-    assert_eq(tok_decoded, token)
-    // Redemption succeeds
-    let registry = @privacypass.NonceRegistry::new()
-    issuer.verify_and_redeem(tok_decoded, challenge, registry)
-    assert_eq(registry.count(), 1)
-    assert_true(registry.is_spent(nonce))
+fn pp_slice(src : Bytes, off : Int32, len : Int32) -> Bytes {
+  let out = FixedArray::make(len, b'\x00')
+  for i = 0; i < len; i = i + 1 {
+    out[i] = src[off + i]
   }
+  Bytes::from_array(out)
+}
+
+///|
+test "Privacy Pass single token issuance, wire round-trip, and redemption on the standard P-384 suite" {
+  let suite = @voprf.P384Sha384
+  let issuer = @privacypass.Issuer::from_seed(
+    suite,
+    Bytes::make(32, b'\x10'),
+    b"ai-api-issuer-v1",
+  )
+  let client = @privacypass.Client::new(suite, issuer.public_key())
+  let challenge = @privacypass.TokenChallenge::new(
+    b"issuer.ai-quota.example",
+    Bytes::make(32, b'\xab'),
+    b"api.llm.example",
+  )
+  let nonce = Bytes::make(32, b'\x42')
+  let (req, st) = client.create_request(challenge, nonce, b"client-blind-1")
+  // Wire round-trip of TokenRequest
+  let req_decoded = @privacypass.TokenRequest::decode(suite, req.encode())
+  assert_eq(req_decoded, req)
+  // Issuer signs blindly
+  let resp = issuer.issue(req_decoded, b"issuer-proof-seed-1")
+  let resp_decoded = @privacypass.TokenResponse::decode(suite, resp.encode())
+  assert_eq(resp_decoded, resp)
+  // Client verifies DLEQ & unblinds
+  let token = client.finalize_token(st, resp_decoded, issuer.public_key())
+  let tok_decoded = @privacypass.Token::decode(suite, token.encode())
+  assert_eq(tok_decoded, token)
+  // Redemption succeeds
+  let registry = @privacypass.NonceRegistry::new()
+  issuer.verify_and_redeem(tok_decoded, challenge, registry)
+  assert_eq(registry.count(), 1)
+  assert_true(registry.is_spent(nonce))
 }
 
 ///|
 test "Privacy Pass batched AI API quota issuance (3 tokens) and independent anonymous redemptions" {
-  let suite = @voprf.Ristretto255Sha512
+  let suite = @voprf.P384Sha384
   let issuer = @privacypass.Issuer::from_seed(
     suite,
     Bytes::make(32, b'\x20'),
@@ -85,7 +93,7 @@ test "Privacy Pass batched AI API quota issuance (3 tokens) and independent anon
 
 ///|
 test "Privacy Pass blocks double-spend replay attack via NonceRegistry" {
-  let suite = @voprf.P256Sha256
+  let suite = @voprf.P384Sha384
   let issuer = @privacypass.Issuer::from_seed(
     suite,
     Bytes::make(32, b'\x30'),
@@ -119,7 +127,7 @@ test "Privacy Pass blocks double-spend replay attack via NonceRegistry" {
 
 ///|
 test "Privacy Pass blocks tampered authenticator and does not burn unused nonce" {
-  let suite = @voprf.Ristretto255Sha512
+  let suite = @voprf.P384Sha384
   let issuer = @privacypass.Issuer::from_seed(
     suite,
     Bytes::make(32, b'\x40'),
@@ -160,7 +168,7 @@ test "Privacy Pass blocks tampered authenticator and does not burn unused nonce"
 
 ///|
 test "Privacy Pass blocks tampered nonce and tampered challenge_digest" {
-  let suite = @voprf.P256Sha256
+  let suite = @voprf.P384Sha384
   let issuer = @privacypass.Issuer::from_seed(
     suite,
     Bytes::make(32, b'\x50'),
@@ -212,7 +220,7 @@ test "Privacy Pass blocks tampered nonce and tampered challenge_digest" {
 
 ///|
 test "Privacy Pass blocks forged Issuer DLEQ proof on client finalize" {
-  let suite = @voprf.Ristretto255Sha512
+  let suite = @voprf.P384Sha384
   let issuer = @privacypass.Issuer::from_seed(
     suite,
     Bytes::make(32, b'\x60'),
@@ -244,7 +252,7 @@ test "Privacy Pass blocks forged Issuer DLEQ proof on client finalize" {
 
 ///|
 test "Privacy Pass blocks cross-Origin / cross-Challenge token misuse" {
-  let suite = @voprf.Ristretto255Sha512
+  let suite = @voprf.P384Sha384
   let issuer = @privacypass.Issuer::from_seed(
     suite,
     Bytes::make(32, b'\x70'),
@@ -277,7 +285,7 @@ test "Privacy Pass blocks cross-Origin / cross-Challenge token misuse" {
 
 ///|
 test "Privacy Pass unlinkability: distinct blinds yield distinct blinded_msg but identical valid authenticator" {
-  let suite = @voprf.P256Sha256
+  let suite = @voprf.P384Sha384
   let issuer = @privacypass.Issuer::from_seed(
     suite,
     Bytes::make(32, b'\x80'),
@@ -303,24 +311,10 @@ test "Privacy Pass unlinkability: distinct blinds yield distinct blinded_msg but
 
 ///|
 test "Privacy Pass Client::new rejects identity and invalid issuer public keys" {
-  // All-zero Ristretto255 identity (32B) and non-canonical point
-  let r_zero = try {
-    ignore(
-      @privacypass.Client::new(
-        @voprf.Ristretto255Sha512,
-        Bytes::make(32, b'\x00'),
-      ),
-    )
-    false
-  } catch {
-    @privacypass.VoprfFailed(_) => true
-    _ => false
-  }
-  assert_true(r_zero)
-  // All-zero P-256 (33B) and off-curve P-256 point
+  // All-zero P-384 encoding (0x00 identity prefix, 49B) must be rejected
   let p_zero = try {
     ignore(
-      @privacypass.Client::new(@voprf.P256Sha256, Bytes::make(33, b'\x00')),
+      @privacypass.Client::new(@voprf.P384Sha384, Bytes::make(49, b'\x00')),
     )
     false
   } catch {
@@ -328,54 +322,80 @@ test "Privacy Pass Client::new rejects identity and invalid issuer public keys" 
     _ => false
   }
   assert_true(p_zero)
-  let off_curve = FixedArray::make(33, b'\x00')
-  off_curve[0] = b'\x02'
-  off_curve[32] = b'\x01'
-  let p_off = try {
+  // Non-canonical X >= p (49B with 0x02 prefix and maximal X) must be rejected
+  let non_canonical = FixedArray::make(49, b'\xff')
+  non_canonical[0] = b'\x02'
+  let p_nc = try {
     ignore(
-      @privacypass.Client::new(@voprf.P256Sha256, Bytes::from_array(off_curve)),
+      @privacypass.Client::new(
+        @voprf.P384Sha384,
+        Bytes::from_array(non_canonical),
+      ),
     )
     false
   } catch {
     @privacypass.VoprfFailed(_) => true
     _ => false
   }
-  assert_true(p_off)
+  assert_true(p_nc)
+  // Invalid SEC1 prefix (0x04 uncompressed is not the canonical VOPRF encoding)
+  let bad_prefix = FixedArray::make(49, b'\x00')
+  bad_prefix[0] = b'\x04'
+  let p_bp = try {
+    ignore(
+      @privacypass.Client::new(@voprf.P384Sha384, Bytes::from_array(bad_prefix)),
+    )
+    false
+  } catch {
+    @privacypass.VoprfFailed(_) => true
+    _ => false
+  }
+  assert_true(p_bp)
+  // Wrong element length for the suite must be rejected before decoding
+  let wrong_len = try {
+    ignore(
+      @privacypass.Client::new(@voprf.P384Sha384, Bytes::make(33, b'\x02')),
+    )
+    false
+  } catch {
+    @privacypass.InvalidLength(33) => true
+    _ => false
+  }
+  assert_true(wrong_len)
 }
 
 ///|
 test "Privacy Pass Client::finalize_batch rejects mismatched ClientRequestState (key_id and suite)" {
+  let suite = @voprf.P384Sha384
   let issuer1 = @privacypass.Issuer::from_seed(
-    @voprf.Ristretto255Sha512,
+    suite,
     Bytes::make(32, b'\xa1'),
     b"i1",
   )
   let issuer2 = @privacypass.Issuer::from_seed(
-    @voprf.Ristretto255Sha512,
+    suite,
     Bytes::make(32, b'\xa2'),
     b"i2",
   )
-  let issuer_p256 = @privacypass.Issuer::from_seed(
-    @voprf.P256Sha256,
+  let issuer_other = @privacypass.Issuer::from_seed(
+    @voprf.Ristretto255Sha512,
     Bytes::make(32, b'\xa3'),
     b"i3",
   )
-  let c1 = @privacypass.Client::new(
+  let c1 = @privacypass.Client::new(suite, issuer1.public_key())
+  let c2 = @privacypass.Client::new(suite, issuer2.public_key())
+  let c_other = @privacypass.Client::new(
     @voprf.Ristretto255Sha512,
-    issuer1.public_key(),
-  )
-  let c2 = @privacypass.Client::new(
-    @voprf.Ristretto255Sha512,
-    issuer2.public_key(),
-  )
-  let c_p256 = @privacypass.Client::new(
-    @voprf.P256Sha256,
-    issuer_p256.public_key(),
+    issuer_other.public_key(),
   )
   let ch = @privacypass.TokenChallenge::new(b"issuer.ai", b"", b"api.ai")
   let (req1, st1) = c1.create_request(ch, Bytes::make(32, b'\x11'), b"b1")
   let (_, st2) = c2.create_request(ch, Bytes::make(32, b'\x12'), b"b2")
-  let (_, st_p256) = c_p256.create_request(ch, Bytes::make(32, b'\x13'), b"b3")
+  let (_, st_other) = c_other.create_request(
+    ch,
+    Bytes::make(32, b'\x13'),
+    b"b3",
+  )
   let resp1 = issuer1.issue(req1, b"r1")
   // Passing c2's state (different key_id) to c1.finalize_batch MUST raise KeyIdMismatch
   let key_mismatch = try {
@@ -393,11 +413,11 @@ test "Privacy Pass Client::finalize_batch rejects mismatched ClientRequestState 
     _ => false
   }
   assert_true(key_mismatch)
-  // Passing P-256 state (different suite) to Ristretto255 c1.finalize_batch MUST raise VoprfFailed
+  // Passing a foreign-suite state to c1.finalize_batch MUST raise VoprfFailed
   let suite_mismatch = try {
     ignore(
       c1.finalize_batch(
-        [st_p256],
+        [st_other],
         [resp1.evaluated_msg],
         resp1.proof,
         issuer1.public_key(),
