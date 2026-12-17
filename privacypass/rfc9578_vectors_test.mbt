@@ -85,6 +85,14 @@ fn a1_run_vector(
   expected_token_hex : String,
 ) -> Unit raise {
   let suite = @voprf.P384Sha384
+  // Cross-check the suite against its underlying P-384 primitives: RFC 9578
+  // Section 8.2.1 fixes Ne = 49 (compressed P-384), Ns = 48, Nk = Nh = 48.
+  assert_eq(
+    suite.element_size(),
+    @p384.Point::generator().encode_compressed().length(),
+  )
+  assert_eq(suite.scalar_size(), 48)
+  assert_eq(suite.hash_size(), 48)
   let sk_i = a1_hex(sk_hex)
   let pk_i = a1_hex(pk_hex)
   let challenge = a1_hex(challenge_hex)
@@ -93,6 +101,9 @@ fn a1_run_vector(
   let expected_request = a1_hex(expected_request_hex)
   let expected_response = a1_hex(expected_response_hex)
   let expected_token = a1_hex(expected_token_hex)
+  // The official blind must be a canonical non-zero P-384 scalar.
+  let blind_scalar = @p384.Scalar::from_bytes_canonical(blind)
+  assert_false(blind_scalar.is_zero())
   // Issuer key pair: pkI = skI * G serialized per RFC 9497 Section 4.4
   assert_eq(@voprf.public_key_from_sk(suite, sk_i), pk_i)
   // RFC 9578 Section 5.5: token_key_id = SHA256(SerializeElement(pkI))
