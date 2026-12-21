@@ -141,7 +141,7 @@ fn stage2_three_modes() -> Unit {
     "======================================================================",
   )
   println(
-    " [2/7] RFC 9497 All 3 Modes (OPRF / VOPRF / POPRF) x Both Suites      ",
+    " [2/7] RFC 9497 All 3 Modes (OPRF / VOPRF / POPRF) x All 3 Suites     ",
   )
   println(
     "======================================================================",
@@ -149,7 +149,7 @@ fn stage2_three_modes() -> Unit {
   let seed = Bytes::make(32, b'\xa3')
   let input = b"user-secret-credential"
   let info = b"tenant=ai-gateway-2026"
-  for suite in [@voprf.Ristretto255Sha512, @voprf.P256Sha256] {
+  for suite in [@voprf.Ristretto255Sha512, @voprf.P256Sha256, @voprf.P384Sha384] {
     let name = suite_label(suite)
     let _ = try {
       let kp0 = @lib.derive_key_pair_for_mode(suite, @voprf.Oprf, seed, b"k0")
@@ -212,7 +212,7 @@ fn stage3_batch_dleq() -> Unit {
   )
   let inputs : Array[Bytes] = [b"req-0", b"req-1", b"req-2", b"req-3"]
   let seed = Bytes::make(32, b'\x55')
-  for suite in [@voprf.Ristretto255Sha512, @voprf.P256Sha256] {
+  for suite in [@voprf.Ristretto255Sha512, @voprf.P256Sha256, @voprf.P384Sha384] {
     let name = suite_label(suite)
     let _ = try {
       let kp_v = @lib.derive_key_pair(suite, seed, b"batch-v")
@@ -314,7 +314,7 @@ fn stage4_privacy_pass() -> Unit {
     "======================================================================",
   )
   let _ = try {
-    let suite = @voprf.Ristretto255Sha512
+    let suite = @voprf.P384Sha384
     let issuer = @lib.new_issuer(
       suite,
       Bytes::make(32, b'\x77'),
@@ -346,9 +346,11 @@ fn stage4_privacy_pass() -> Unit {
       issuer.public_key(),
     )
     println(
-      "  Issued 3 blind AI API quota tokens (Token=" +
+      "  Issued 3 blind AI API quota tokens (P384-SHA384, Token=" +
       tokens[0].encode().length().to_string() +
-      "B, Batched DLEQ=64B) [PASS]",
+      "B, Batched DLEQ=" +
+      batch_proof.to_bytes().length().to_string() +
+      "B) [PASS]",
     )
     for i = 0; i < 3; i = i + 1 {
       issuer.verify_and_redeem(tokens[i], challenge, registry)
@@ -680,7 +682,7 @@ fn stage7_adversarial_drill() -> Unit {
 ///|
 fn main {
   println(
-    "MoonVOPRF v0.1.0 — Unified Pure MoonBit IETF Privacy Auth & Threshold Crypto Stack",
+    "MoonVOPRF v0.3.6 — Unified Pure MoonBit IETF Privacy Auth & Threshold Crypto Stack",
   )
   println(
     "  RFC 9497 VOPRF + RFC 9578 Privacy Pass + RFC 9807 OPAQUE-3DH + RFC 9591 FROST",

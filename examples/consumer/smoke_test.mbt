@@ -4,11 +4,12 @@ fn bytes32(tag : Byte) -> Bytes {
 }
 
 ///|
-test "published consumer: RFC 9497 VOPRF & POPRF (ristretto255 + P-256)" {
+test "published consumer: RFC 9497 VOPRF & POPRF (ristretto255 + P-256 + P-384)" {
   for
     suite in [
       @voprf.CipherSuite::Ristretto255Sha512,
       @voprf.CipherSuite::P256Sha256,
+      @voprf.CipherSuite::P384Sha384,
     ] {
     let kp = @moonvoprf.derive_key_pair_for_mode(
       suite,
@@ -74,6 +75,7 @@ test "published consumer: RFC 9578 Privacy Pass issuance, redeem & replay block"
     suite in [
       @voprf.CipherSuite::Ristretto255Sha512,
       @voprf.CipherSuite::P256Sha256,
+      @voprf.CipherSuite::P384Sha384,
     ] {
     let issuer = @moonvoprf.new_issuer(
       suite,

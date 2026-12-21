@@ -102,7 +102,7 @@ fn raw_add8(
 }
 
 ///|
-/// Subtracts `b` from `a` (8 limbs) and returns `(diff, borrow_out)` (0U or 1U).
+/// Constant-time branchless subtraction `a - b` (8 limbs), returning `(diff, borrow_out)` (`0U` or `1U`).
 fn raw_sub8(
   a : FixedArray[UInt32],
   b : FixedArray[UInt32],
@@ -110,15 +110,9 @@ fn raw_sub8(
   let out = FixedArray::make(8, 0U)
   let mut borrow = 0UL
   for i = 0; i < 8; i = i + 1 {
-    let ai = a[i].to_uint64()
-    let bi = b[i].to_uint64() + borrow
-    if ai >= bi {
-      out[i] = (ai - bi).to_uint()
-      borrow = 0UL
-    } else {
-      out[i] = ((1UL << 32) + ai - bi).to_uint()
-      borrow = 1UL
-    }
+    let d = a[i].to_uint64() - b[i].to_uint64() - borrow
+    out[i] = d.to_uint()
+    borrow = (d >> 63) & 1UL
   }
   (out, borrow.to_uint())
 }

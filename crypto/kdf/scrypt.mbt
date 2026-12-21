@@ -237,7 +237,13 @@ pub fn scrypt_checked(
 
   // Step 3: DK = PBKDF2-HMAC-SHA256(P, B', 1, dkLen)
   let b_mixed = Bytes::makei(total_bytes, i => b_out[i])
-  Some(pbkdf2_hmac_sha256(password, b_mixed, 1, dk_len))
+  let dk = pbkdf2_hmac_sha256(password, b_mixed, 1, dk_len)
+  @ct.zeroize_u32(v)
+  @ct.zeroize_u32(x_buf)
+  @ct.zeroize_u32(y_buf)
+  @ct.zeroize_u32(tmp)
+  @ct.zeroize(b_out)
+  Some(dk)
 }
 
 ///|

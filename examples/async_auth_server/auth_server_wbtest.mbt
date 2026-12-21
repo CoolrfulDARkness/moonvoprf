@@ -225,3 +225,12 @@ async test "native async HTTP gateway: P-256 OPAQUE-3DH + Privacy Pass" {
     19,
   )
 }
+
+///|
+async test "native async HTTP gateway: Ristretto255 OPAQUE-3DH + P-384 Privacy Pass Type 0x0001" {
+  run_native_http_e2e(
+    @opaque.CipherSuite::Ristretto255Sha512,
+    @voprf.CipherSuite::P384Sha384,
+    37,
+  )
+}

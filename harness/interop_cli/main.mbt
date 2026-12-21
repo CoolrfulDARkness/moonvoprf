@@ -56,21 +56,27 @@ fn emit(key : String, val : Bytes) -> Unit {
 }
 
 ///|
-/// Emits deterministic MoonVOPRF SHA-256, SHA-512, RFC 9380 XMD, and NIST P-256
-/// compressed public key & scalar-multiplication outputs for live OpenSSL 3.5.6 verification.
+/// Emits deterministic MoonVOPRF SHA-256, SHA-384, SHA-512, RFC 9380 XMD, and
+/// NIST P-256 / P-384 compressed public key & scalar-multiplication outputs
+/// for live OpenSSL 3.5.6 verification.
 fn main {
-  // 1. SHA-256 & SHA-512
-  let hash_msg = b"MoonVOPRF <-> OpenSSL 3.5.6 bidirectional SHA-256/SHA-512 & P-256 interop!"
+  // 1. SHA-256, SHA-384 & SHA-512
+  let hash_msg = b"MoonVOPRF <-> OpenSSL 3.5.6 bidirectional SHA-256/SHA-384/SHA-512 & P-256/P-384 interop!"
   emit("HASH_MSG", hash_msg)
   emit("SHA256_DIGEST", @sha2.sha256(hash_msg))
+  emit("SHA384_DIGEST", @sha2.sha384(hash_msg))
   emit("SHA512_DIGEST", @sha2.sha512(hash_msg))
 
-  // 2. RFC 9380 expand_message_xmd (SHA-256 -> 96B, SHA-512 -> 64B)
+  // 2. RFC 9380 expand_message_xmd (SHA-256 -> 96B, SHA-384 -> 144B, SHA-512 -> 64B)
   let xmd_dst = b"OPRFV1-\x01-P256-SHA256-INTEROP-DST"
   emit("XMD_DST", xmd_dst)
   emit(
     "XMD_SHA256_96",
     try! @sha2.expand_message_xmd_sha256(hash_msg, xmd_dst, 96),
+  )
+  emit(
+    "XMD_SHA384_144",
+    try! @sha2.expand_message_xmd_sha384(hash_msg, xmd_dst, 144),
   )
   emit(
     "XMD_SHA512_64",
@@ -95,4 +101,23 @@ fn main {
   emit("P256_PRIV2", priv2_bytes)
   emit("P256_PUB2_COMP", try! pub2.encode_compressed())
   emit("P256_SHARED_COMP", try! shared.encode_compressed())
+
+  // 4. NIST P-384 key derivation (d * G) & scalar multiplication (d1 * (d2 * G))
+  let p384_priv1_bytes = from_hex(
+    "112233445566778899aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff01",
+  )
+  let p384_priv2_bytes = from_hex(
+    "2233445566778899aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff0022",
+  )
+  let p384_d1 = try! @p384.Scalar::from_bytes_canonical(p384_priv1_bytes)
+  let p384_d2 = try! @p384.Scalar::from_bytes_canonical(p384_priv2_bytes)
+  let p384_pub1 = @p384.Point::mul_base(p384_d1)
+  let p384_pub2 = @p384.Point::mul_base(p384_d2)
+  let p384_shared = p384_pub2.mul(p384_d1)
+
+  emit("P384_PRIV1", p384_priv1_bytes)
+  emit("P384_PUB1_COMP", try! p384_pub1.encode_compressed())
+  emit("P384_PRIV2", p384_priv2_bytes)
+  emit("P384_PUB2_COMP", try! p384_pub2.encode_compressed())
+  emit("P384_SHARED_COMP", try! p384_shared.encode_compressed())
 }

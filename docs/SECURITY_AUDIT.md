@@ -14,6 +14,7 @@
 | **AUD-03** | **P1** | `voprf/protocol.mbt` & `privacypass/privacypass.mbt` | RFC 9497 使用 `I2OSP(len, 2)` 编码批量大小及元素下标（上限 `65535`）。若未在入口拦截 `len > 65535`，超长批量不仅可能导致 16 位下标截断碰撞，还会触发无上限内存分配与 CPU DoS。 | 在 `derive_proof_r`、`voprf_blind_evaluate_with_r`、`voprf_finalize_batch`、`poprf_blind_evaluate_with_r`、`poprf_finalize_batch`、`Issuer::issue_batch`、`Client::finalize_batch` 全入口前置 `MAX_BATCH_SIZE = 65535` 强边界校验（提交 `8face6d`）。 | `voprf/adversarial_test.mbt` & `privacypass/privacypass_test.mbt` |
 | **AUD-04** | **P1** | `crypto/ristretto255/scalar.mbt` (`Scalar::add`, `sc_mont_mul`) | 标量模加与 Montgomery 乘法在判定是否减去群阶 $\ell$ 时曾存在数据相关分支 `if carry != 0U \|\| borrow == 0U` 与 `if t[8] != 0UL \|\| borrow == 0U`，对秘密标量（盲化因子、私钥份额、Nonce）存在分支预测/时序侧信道风险。 | 替换为完全无分支位掩码表达式 `carry \| (1U - borrow)` 与 `(1U - @ct.ct_is_zero_u64(t[8]).to_uint()) \| (1U - borrow)` 并送入 `sc_ct_select`（提交 `8face6d`）。 | `crypto/ristretto255` 全量标量算术与 RFC 9497/9807/9591 向量回归 |
 | **AUD-05** | **P1** | `privacypass/privacypass.mbt::Client::new` & `voprf/protocol.mbt::validate_public_key` | `Client::new` 此前仅校验 `issuer_pk.length() == suite.element_size()`，未立即验证公钥是否为合法的规范非单位元群元素，导致恶意或损坏的发行方公钥可延迟至 `finalize_token` 才被发现。 | 新增 `voprf::validate_public_key` 并在 `Client::new` 构造时强制执行严格规范解码与非单位元验证，立刻拒绝单位元、离线点与非规范编码（提交 `8face6d`）。 | `privacypass/privacypass_test.mbt`（零点、非规范 Ristretto255、离线 P-256 构造即拒） |
+| **AUD-06** | **P1** | `crypto/ristretto255/field.mbt::raw_sub8`, `crypto/{p256,p384}/curve.mbt::encode_compressed`, `crypto/kdf/{argon2id,scrypt}.mbt` | 深度恒定时间红队审计检出三处细节缺陷：(1) `raw_sub8` 存在数据相关借位分支 `if ai >= bi`（被 `Scalar::sub` / `sc_mont_mul` 与 `Fe` 减法调用）；(2) `p256`/`p384` 压缩编码前缀字节使用 `if fp_sgn0(y_aff) == 1U` 条件分支；(3) `argon2id` 与 `scrypt` 内部工作缓冲（含口令派生状态与大内存矩阵）在函数返回前未显式 `zeroize`。 | `raw_sub8` 改写为 64-bit 无符号无分支借位传播 `borrow = (d >> 63) & 1UL`；`p256`/`p384` 压缩前缀改为 `@ct.ct_select_byte(fp_sgn0(y_aff), b'\x03', b'\x02')`；`argon2id`/`scrypt` 在输出拷贝后统一调用 `@ct.zeroize*` 清零全部中间缓冲（`v0.3.6`）。 | 全量 193/193 三端回归 + RFC 9496/9497/9578/9807/9591 向量 + OpenSSL 10/10 与纯 Python RFC 11/11 互操作验证 |
 
 ---
 
@@ -52,8 +53,9 @@
 
 本库坚持诚实透明的安全工程边界声明：
 
-1. **算法级恒定时间 vs. 运行时微架构侧信道**：
-   - 源码层已实现无分支 `crypto/ct`、4-bit 固定窗口标量乘、完备无分支 P-256 Jacobian 点加、无分支 Ristretto255 标量规约以及带防死代码消除 sink 的 `zeroize`。
+1. **算法级恒定时间 vs. 运行时微架构侧信道与内存硬 KDF 规范边界**：
+   - 源码层已实现无分支 `crypto/ct`、4-bit 固定窗口标量乘、完备无分支 P-256 / P-384 Jacobian 点加与 SEC1 前缀选择、无分支 Ristretto255 域/标量算术（含 `raw_sub8` 与 `Scalar::add`/`sc_mont_mul`）以及带防死代码消除 sink 的 `zeroize`（含 `argon2id`/`scrypt` 工作缓冲清零）。
+   - **内存硬 KDF 规范限定说明（Argon2id / scrypt）**：RFC 9106 **Argon2id** 的后半程（第 1 轮后半段及后续轮次）与 RFC 7914 **scrypt** 的 `ROMix` 步骤均按**标准规范强制定义**以数据相关的块索引访问大内存矩阵（用于抵抗 ASIC/GPU 硬件暴力破解，而非隐藏缓存访问模式）；Argon2id 前半段严格执行数据无关寻址（Argon2i）以缓解同机缓存计时攻击，这是 RFC 9106 / RFC 7914 规范本身的预期行为。
    - **非目标 / 限制**：在 JavaScript V8/SpiderMonkey JIT、WebAssembly 运行时或带垃圾回收（GC）的托管堆环境中，底层引擎优化、JIT 去优化或 GC 对象搬移可能破坏严格的 CPU 周期级恒定时间或导致旧内存副本滞留堆中。对极端物理/同机共享缓存侧信道有硬性合规要求的高安全 HSM 场景，应在隔离进程或硬件安全模块内配合经形式化验证的汇编实现使用。
 2. **外部真随机源（CSPRNG）责任**：
    - 本库保持 **Zero-FFI、纯 MoonBit、跨 Wasm/JS/Native 零依赖**，因此不直接耦合宿主操作系统熵源 API。生产部署中，调用方**必须**使用宿主密码学安全随机源（浏览器 `crypto.getRandomValues`、Node.js `node:crypto.randomBytes`、OS `getrandom`/`BCryptGenRandom`）提供全部 `seed` / `random` / `nonce` 参数；切勿在生产环境中复用固定测试种子。

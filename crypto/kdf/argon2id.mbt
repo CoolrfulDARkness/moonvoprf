@@ -336,7 +336,17 @@ pub fn argon2id_full_checked(
   for w in 0..<128 {
     store_le64(c_bytes, w * 8, final_block[w])
   }
-  Some(argon2_h_prime(Bytes::makei(1024, i => c_bytes[i]), tag_len))
+  let tag = argon2_h_prime(Bytes::makei(1024, i => c_bytes[i]), tag_len)
+  @ct.zeroize_u64(mem)
+  @ct.zeroize_u64(r_buf)
+  @ct.zeroize_u64(q_buf)
+  @ct.zeroize_u64(p_buf)
+  @ct.zeroize_u64(input_block)
+  @ct.zeroize_u64(address_block)
+  @ct.zeroize_u64(tmp_block)
+  @ct.zeroize_u64(final_block)
+  @ct.zeroize(c_bytes)
+  Some(tag)
 }
 
 ///|

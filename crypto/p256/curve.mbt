@@ -283,7 +283,7 @@ pub fn Point::encode_compressed(self : Point) -> Bytes raise P256Error {
   let y_aff = fp_mul(self.y, z_inv3)
   let x_bytes = u256_to_be_bytes(fp_to_u256(x_aff))
   let out = FixedArray::make(33, b'\x00')
-  out[0] = if fp_sgn0(y_aff) == 1U { b'\x03' } else { b'\x02' }
+  out[0] = @ct.ct_select_byte(fp_sgn0(y_aff), b'\x03', b'\x02')
   for i = 0; i < 32; i = i + 1 {
     out[1 + i] = x_bytes[i]
   }

@@ -547,6 +547,13 @@ fn check_frost_suite(
 }
 
 ///|
+test "js_api: voprf_privacypass_demo p384 normal, tamper & double-spend" {
+  // RFC 9578 Type 0x0001 standard suite:
+  // TokenRequest = 3 + 49 = 52B (104 hex), Proof = 96B (192 hex), Auth = 48B (96 hex)
+  check_voprf_pp_suite("p384", "P384-SHA384", 104, 192, 96)
+}
+
+///|
 test "js_api: voprf_privacypass_demo ristretto255 normal, tamper & double-spend" {
   // TokenRequest = 3 + 32 = 35B (70 hex), Proof = 64B (128 hex), Auth = 64B (128 hex)
   check_voprf_pp_suite("ristretto255", "ristretto255-SHA512", 70, 128, 128)
@@ -635,7 +642,8 @@ fn run_pp_gateway_flow(suite : String, tag : Bytes) -> Unit raise {
   )
   assert_eq(issue_parts.length(), 2)
   let token_resp_hex = issue_parts[0]
-  assert_eq(issue_parts[1].length(), 128)
+  let expected_proof_hex_len = if suite == "p384" { 192 } else { 128 }
+  assert_eq(issue_parts[1].length(), expected_proof_hex_len)
 
   // 3. Client verifies DLEQ proof & unblinds token (single-use req_handle)
   let fin_parts = split_ok(
@@ -705,7 +713,8 @@ fn run_pp_gateway_flow(suite : String, tag : Bytes) -> Unit raise {
 }
 
 ///|
-test "js_api: stateful Privacy Pass HTTP gateway helpers (ristretto255 & p256)" {
+test "js_api: stateful Privacy Pass HTTP gateway helpers (p384, ristretto255 & p256)" {
+  run_pp_gateway_flow("p384", b"pp-gw-p384")
   run_pp_gateway_flow("ristretto255", b"pp-gw-ristretto255")
   run_pp_gateway_flow("p256", b"pp-gw-p256")
   assert_eq(

@@ -44,35 +44,38 @@ async function httpJson(url, method, payload) {
   return { status: resp.status, body };
 }
 
-async function runSuiteOverHttp(api, suiteId) {
+async function runSuiteOverHttp(api, opaqueSuite, ppSuite) {
   const t0 = performance.now();
+  const effectivePpSuite = ppSuite ?? "p384";
   const srv = await startAuthServer({
     host: "127.0.0.1",
     port: 0,
-    opaqueSuite: suiteId,
-    ppSuite: suiteId,
+    opaqueSuite,
+    ...(ppSuite ? { ppSuite } : {}),
   });
 
   let checks = 0;
   const username = "alice@moonvoprf.dev";
-  const secretPassword = `ultra-secret-password-${suiteId}-#9807!`;
+  const secretPassword = `ultra-secret-password-${opaqueSuite}-${effectivePpSuite}-#9807!`;
   const wrongPassword = "completely-wrong-password";
 
   try {
-    console.log(`\n[HTTP E2E Suite: ${suiteId}] Server listening at ${srv.baseUrl}`);
+    console.log(
+      `\n[HTTP E2E Suite: OPAQUE=${opaqueSuite}, PrivacyPass=${effectivePpSuite}] Server listening at ${srv.baseUrl}`,
+    );
 
     // 0. Health check
     const health = await httpJson(`${srv.baseUrl}/health`, "GET");
     assert.equal(health.status, 200);
     assert.equal(health.body.status, "ok");
-    assert.equal(health.body.opaque_suite, suiteId);
-    assert.equal(health.body.privacypass_suite, suiteId);
+    assert.equal(health.body.opaque_suite, opaqueSuite);
+    assert.equal(health.body.privacypass_suite, effectivePpSuite);
 
     // =========================================================================
     // 1. OPAQUE-3DH Registration + Valid Login over real HTTP
     // =========================================================================
     const [regHandle, regReqHex] = parseOk(
-      api.client_register_start(suiteId, secretPassword, randHex(32)),
+      api.client_register_start(opaqueSuite, secretPassword, randHex(32)),
       2,
       "client_register_start",
     );
@@ -85,7 +88,7 @@ async function runSuiteOverHttp(api, suiteId) {
 
     const [recordHex, regExportKey] = parseOk(
       api.client_register_finish(
-        suiteId,
+        opaqueSuite,
         regHandle,
         regStart.body.registration_response_hex,
         regStart.body.client_id,
@@ -106,7 +109,7 @@ async function runSuiteOverHttp(api, suiteId) {
 
     // Valid 3DH Login
     const [cLoginHandle, ke1Hex] = parseOk(
-      api.client_login_start(suiteId, srv.context, secretPassword, randHex(32)),
+      api.client_login_start(opaqueSuite, srv.context, secretPassword, randHex(32)),
       2,
       "client_login_start(valid)",
     );
@@ -120,7 +123,7 @@ async function runSuiteOverHttp(api, suiteId) {
 
     const [ke3Hex, clientSessionKey, loginExportKey] = parseOk(
       api.client_login_finish(
-        suiteId,
+        opaqueSuite,
         loginStart.body.context,
         cLoginHandle,
         loginStart.body.client_id,
@@ -170,7 +173,7 @@ async function runSuiteOverHttp(api, suiteId) {
     // 2. OPAQUE Wrong Password Rejection + Unknown User Anti-Enumeration Fake KE2
     // =========================================================================
     const [badCHandle, badKe1Hex] = parseOk(
-      api.client_login_start(suiteId, srv.context, wrongPassword, randHex(32)),
+      api.client_login_start(opaqueSuite, srv.context, wrongPassword, randHex(32)),
       2,
       "client_login_start(wrong pw)",
     );
@@ -181,7 +184,7 @@ async function runSuiteOverHttp(api, suiteId) {
     assert.equal(badStart.status, 200);
     assert.equal(
       api.client_login_finish(
-        suiteId,
+        opaqueSuite,
         badStart.body.context,
         badCHandle,
         badStart.body.client_id,
@@ -201,7 +204,7 @@ async function runSuiteOverHttp(api, suiteId) {
     // Unknown user -> indistinguishable Fake KE2 (same HTTP 200 + same KE2 length)
     const ghostUser = "nonexistent-ghost@moonvoprf.dev";
     const [ghostCHandle, ghostKe1Hex] = parseOk(
-      api.client_login_start(suiteId, srv.context, "guessed-password", randHex(32)),
+      api.client_login_start(opaqueSuite, srv.context, "guessed-password", randHex(32)),
       2,
       "client_login_start(ghost)",
     );
@@ -217,7 +220,7 @@ async function runSuiteOverHttp(api, suiteId) {
     );
     assert.equal(
       api.client_login_finish(
-        suiteId,
+        opaqueSuite,
         ghostStart.body.context,
         ghostCHandle,
         ghostStart.body.client_id,
@@ -243,7 +246,7 @@ async function runSuiteOverHttp(api, suiteId) {
     // =========================================================================
     const pkResp = await httpJson(`${srv.baseUrl}/privacypass/public-key`, "GET");
     assert.equal(pkResp.status, 200);
-    assert.equal(pkResp.body.suite, suiteId);
+    assert.equal(pkResp.body.suite, effectivePpSuite);
     const {
       issuer_name: issuerName,
       redemption_context_hex: redemptionCtxHex,
@@ -254,7 +257,7 @@ async function runSuiteOverHttp(api, suiteId) {
     // 3a. Tampered DLEQ proof check over HTTP
     const [tamperReqHandle, tamperReqHex] = parseOk(
       api.pp_client_request(
-        suiteId,
+        effectivePpSuite,
         issuerPkHex,
         issuerName,
         redemptionCtxHex,
@@ -281,7 +284,7 @@ async function runSuiteOverHttp(api, suiteId) {
     const clientNonceHex = randHex(32);
     const [ppReqHandle, tokenRequestHex] = parseOk(
       api.pp_client_request(
-        suiteId,
+        effectivePpSuite,
         issuerPkHex,
         issuerName,
         redemptionCtxHex,
@@ -297,7 +300,12 @@ async function runSuiteOverHttp(api, suiteId) {
     });
     assert.equal(issueHttp.status, 200);
     assert.ok(issueHttp.body.token_response_hex);
-    assert.equal(issueHttp.body.dleq_proof_hex.length, 128, "DLEQ proof must be 64 bytes");
+    const expectedProofHexLen = effectivePpSuite === "p384" ? 192 : 128;
+    assert.equal(
+      issueHttp.body.dleq_proof_hex.length,
+      expectedProofHexLen,
+      `DLEQ proof must be ${expectedProofHexLen / 2} bytes for ${effectivePpSuite}`,
+    );
 
     const [tokenHex, authHex, tokenNonceHex] = parseOk(
       api.pp_client_finalize(ppReqHandle, issueHttp.body.token_response_hex),
@@ -356,8 +364,12 @@ async function main() {
 
   const totalStart = performance.now();
   let totalChecks = 0;
-  for (const suiteId of ["ristretto255", "p256"]) {
-    totalChecks += await runSuiteOverHttp(api, suiteId);
+  for (const [opaqueSuite, ppSuite] of [
+    ["ristretto255", undefined],
+    ["ristretto255", "ristretto255"],
+    ["p256", "p256"],
+  ]) {
+    totalChecks += await runSuiteOverHttp(api, opaqueSuite, ppSuite);
   }
 
   console.log("\n====================================================================");

@@ -123,7 +123,7 @@ export async function startAuthServer(options = {}) {
   const host = options.host ?? "127.0.0.1";
   const port = options.port ?? 0;
   const opaqueSuite = options.opaqueSuite ?? "ristretto255";
-  const ppSuite = options.ppSuite ?? "ristretto255";
+  const ppSuite = options.ppSuite ?? "p384";
   const serverId = options.serverId ?? "auth.moonvoprf.local";
   const context = options.context ?? "moonvoprf-http-auth-demo-v1";
   const issuerName = options.issuerName ?? "quota.moonvoprf.local";
@@ -453,7 +453,7 @@ const isDirectMain =
 if (isDirectMain) {
   const port = Number(process.env.PORT || 8787);
   const opaqueSuite = process.env.OPAQUE_SUITE || "ristretto255";
-  const ppSuite = process.env.PP_SUITE || "ristretto255";
+  const ppSuite = process.env.PP_SUITE || "p384";
   const handle = await startAuthServer({ host: "127.0.0.1", port, opaqueSuite, ppSuite });
   console.log(`moonvoprf HTTP Auth & Privacy Pass Demo listening on ${handle.baseUrl}`);
   console.log(`  OPAQUE suite       : ${handle.opaqueSuite}`);

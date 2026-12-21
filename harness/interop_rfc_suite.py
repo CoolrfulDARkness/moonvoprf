@@ -5,9 +5,10 @@ and differential cryptographic verification suite for CoolrfulDARkness/moonvoprf
 
 Independently implements (using only Python 3 stdlib: hashlib, hmac, math,
 json, subprocess):
-  1. RFC 9380 expand_message_xmd (SHA-256 / SHA-512)
-  2. NIST P-256 (secp256r1) group arithmetic, strict SEC1 33-byte compressed
-     encoding/decoding, and RFC 9380 P256_XMD:SHA-256_SSWU_RO_ (Z = -10)
+  1. RFC 9380 expand_message_xmd (SHA-256 / SHA-384 / SHA-512)
+  2. NIST P-256 (secp256r1) & NIST P-384 (secp384r1) group arithmetic, strict
+     SEC1 33-byte / 49-byte compressed encoding/decoding, and RFC 9380
+     P256_XMD:SHA-256_SSWU_RO_ (Z = -10) + P384_XMD:SHA-384_SSWU_RO_ (Z = -12)
   3. RFC 9496 Ristretto255 prime-order group arithmetic (twisted Edwards
      extended coordinates), strict canonical 32-byte encode/decode, and
      Elligator-2 from_uniform_bytes
@@ -60,6 +61,10 @@ def expand_message_xmd(
         b_in_bytes = 32
         s_in_bytes = 64
         h_fn = lambda data: hashlib.sha256(data).digest()
+    elif hash_name == "sha384":
+        b_in_bytes = 48
+        s_in_bytes = 128
+        h_fn = lambda data: hashlib.sha384(data).digest()
     elif hash_name == "sha512":
         b_in_bytes = 64
         s_in_bytes = 128
@@ -231,6 +236,152 @@ def p256_hash_to_curve(msg: bytes, dst: bytes) -> Optional[Tuple[int, int]]:
     u0 = int.from_bytes(uniform[:48], "big") % P256_P
     u1 = int.from_bytes(uniform[48:], "big") % P256_P
     return p256_add(_p256_sswu_map(u0), _p256_sswu_map(u1))
+
+
+# ============================================================================
+# 2b. Pure Python NIST P-384 (secp384r1) + RFC 9380 Simplified SWU (Z = -12)
+# ============================================================================
+
+P384_P = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEFFFFFFFF0000000000000000FFFFFFFF
+P384_N = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFC7634D81F4372DDF581A0DB248B0A77AECEC196ACCC52973
+P384_A = P384_P - 3
+P384_B = 0xB3312FA7E23EE7E4988E056BE3F82D19181D9C6EFE8141120314088F5013875AC656398D8A2ED19D2A85C8EDD3EC2AEF
+P384_G = (
+    0xAA87CA22BE8B05378EB1C71EF320AD746E1D3B628BA79B9859F741E082542A385502F25DBF55296C3A545E3872760AB7,
+    0x3617DE4A96262C6F5D9E98BF9292DC29F8F41DBD289A147CE9DA3113B5F0B8C00A60B1CE1D7E819D7A431D7C90EA0E5F,
+)
+P384_Z = (P384_P - 12) % P384_P
+P384_SQRT_EXP = (P384_P + 1) // 4  # p == 3 (mod 4)
+
+
+def p384_is_on_curve(pt: Optional[Tuple[int, int]]) -> bool:
+    if pt is None:
+        return True
+    x, y = pt
+    if not (0 <= x < P384_P and 0 <= y < P384_P):
+        return False
+    return (y * y - (x * x * x + P384_A * x + P384_B)) % P384_P == 0
+
+
+def p384_add(
+    p1: Optional[Tuple[int, int]],
+    p2: Optional[Tuple[int, int]],
+) -> Optional[Tuple[int, int]]:
+    if p1 is None:
+        return p2
+    if p2 is None:
+        return p1
+    x1, y1 = p1
+    x2, y2 = p2
+    if x1 == x2:
+        if (y1 + y2) % P384_P == 0:
+            return None
+        lam = ((3 * x1 * x1 + P384_A) * pow(2 * y1, -1, P384_P)) % P384_P
+    else:
+        lam = ((y2 - y1) * pow(x2 - x1, -1, P384_P)) % P384_P
+    x3 = (lam * lam - x1 - x2) % P384_P
+    y3 = (lam * (x1 - x3) - y1) % P384_P
+    return (x3, y3)
+
+
+def p384_mul(pt: Optional[Tuple[int, int]], k: int) -> Optional[Tuple[int, int]]:
+    k %= P384_N
+    if pt is None or k == 0:
+        return None
+    acc: Optional[Tuple[int, int]] = None
+    addend: Optional[Tuple[int, int]] = pt
+    while k > 0:
+        if k & 1:
+            acc = p384_add(acc, addend)
+        addend = p384_add(addend, addend)
+        k >>= 1
+    return acc
+
+
+def p384_encode(pt: Optional[Tuple[int, int]]) -> bytes:
+    if pt is None:
+        raise ValueError("Cannot serialize P-384 identity element")
+    x, y = pt
+    prefix = b"\x03" if (y & 1) else b"\x02"
+    return prefix + x.to_bytes(48, "big")
+
+
+def p384_decode(data: bytes) -> Tuple[int, int]:
+    if len(data) != 49:
+        raise ValueError(f"P-384 compressed point must be 49 bytes, got {len(data)}")
+    prefix = data[0]
+    if prefix not in (2, 3):
+        raise ValueError(f"Invalid P-384 SEC1 prefix: 0x{prefix:02x}")
+    x = int.from_bytes(data[1:], "big")
+    if x >= P384_P:
+        raise ValueError("P-384 x coordinate >= p")
+    rhs = (pow(x, 3, P384_P) + P384_A * x + P384_B) % P384_P
+    y = pow(rhs, P384_SQRT_EXP, P384_P)
+    if (y * y) % P384_P != rhs:
+        raise ValueError("P-384 x coordinate has no square root on curve")
+    if (y & 1) != (prefix & 1):
+        y = (P384_P - y) % P384_P
+    pt = (x, y)
+    assert p384_is_on_curve(pt)
+    return pt
+
+
+def p384_decode_scalar(data: bytes) -> int:
+    if len(data) != 48:
+        raise ValueError("P-384 scalar must be 48 bytes")
+    s = int.from_bytes(data, "big")
+    if s >= P384_N:
+        raise ValueError("P-384 scalar non-canonical (>= n)")
+    return s
+
+
+def p384_encode_scalar(s: int) -> bytes:
+    return (s % P384_N).to_bytes(48, "big")
+
+
+def p384_hash_to_scalar(msg: bytes, dst: bytes) -> int:
+    uniform = expand_message_xmd(msg, dst, 72, "sha384")
+    return int.from_bytes(uniform, "big") % P384_N
+
+
+def _p384_sswu_map(u: int) -> Tuple[int, int]:
+    """RFC 9380 Section 6.6.2 Simplified SWU for P-384 (Z = -12)."""
+    p = P384_P
+    a = P384_A
+    b = P384_B
+    z = P384_Z
+
+    tv1 = (z * u * u) % p
+    tv2 = (tv1 * tv1 + tv1) % p
+    if tv2 == 0:
+        x1 = (b * pow((z * a) % p, -1, p)) % p
+    else:
+        x1 = ((-b * pow(a, -1, p)) * ((tv2 + 1) * pow(tv2, -1, p))) % p
+
+    gx1 = (pow(x1, 3, p) + a * x1 + b) % p
+    y1 = pow(gx1, P384_SQRT_EXP, p)
+    if (y1 * y1) % p == gx1:
+        x, y = x1, y1
+    else:
+        x2 = (tv1 * x1) % p
+        gx2 = (pow(x2, 3, p) + a * x2 + b) % p
+        y2 = pow(gx2, P384_SQRT_EXP, p)
+        if (y2 * y2) % p != gx2:
+            raise ValueError("P-384 SSWU invariant violated: neither gx1 nor gx2 is QR")
+        x, y = x2, y2
+
+    if (u & 1) != (y & 1):
+        y = (p - y) % p
+    pt = (x, y)
+    assert p384_is_on_curve(pt)
+    return pt
+
+
+def p384_hash_to_curve(msg: bytes, dst: bytes) -> Optional[Tuple[int, int]]:
+    uniform = expand_message_xmd(msg, dst, 144, "sha384")
+    u0 = int.from_bytes(uniform[:72], "big") % P384_P
+    u1 = int.from_bytes(uniform[72:], "big") % P384_P
+    return p384_add(_p384_sswu_map(u0), _p384_sswu_map(u1))
 
 
 # ============================================================================
@@ -491,18 +642,31 @@ def x25519_scalarmult(scalar_bytes: bytes, u_bytes: bytes) -> bytes:
 # ============================================================================
 
 def rfc9497_context_string(mode: int, suite: str) -> bytes:
-    ident = b"ristretto255-SHA512" if suite == "ristretto255" else b"P256-SHA256"
+    if suite == "ristretto255":
+        ident = b"ristretto255-SHA512"
+    elif suite == "p256":
+        ident = b"P256-SHA256"
+    elif suite == "p384":
+        ident = b"P384-SHA384"
+    else:
+        raise ValueError(f"Unsupported RFC 9497 suite: {suite}")
     return b"OPRFV1-" + bytes([mode]) + b"-" + ident
 
 
 def rfc9497_hash(suite: str, data: bytes) -> bytes:
-    return hashlib.sha512(data).digest() if suite == "ristretto255" else hashlib.sha256(data).digest()
+    if suite == "ristretto255":
+        return hashlib.sha512(data).digest()
+    if suite == "p384":
+        return hashlib.sha384(data).digest()
+    return hashlib.sha256(data).digest()
 
 
 def rfc9497_hash_to_scalar(suite: str, mode: int, msg: bytes) -> int:
     dst = b"HashToScalar-" + rfc9497_context_string(mode, suite)
     if suite == "ristretto255":
         return r255_hash_to_scalar_xmd(msg, dst)
+    if suite == "p384":
+        return p384_hash_to_scalar(msg, dst)
     return p256_hash_to_scalar(msg, dst)
 
 
@@ -516,7 +680,8 @@ def rfc9497_verify_dleq(
     proof_bytes: bytes,
 ) -> bool:
     """Independent RFC 9497 Section 2.2.2 VerifyProof(A, B, C, D, proof)."""
-    if len(proof_bytes) != 64 or len(c_list) == 0 or len(c_list) != len(d_list):
+    expected_proof_len = 96 if suite == "p384" else 64
+    if len(proof_bytes) != expected_proof_len or len(c_list) == 0 or len(c_list) != len(d_list):
         return False
     try:
         if suite == "ristretto255":
@@ -532,6 +697,19 @@ def rfc9497_verify_dleq(
             add_el = ed_add
             mul_el = ed_mul
             id_el = ED_ID
+        elif suite == "p384":
+            a_el = p384_decode(a_bytes)
+            b_el = p384_decode(b_bytes)
+            c_els = [p384_decode(x) for x in c_list]
+            d_els = [p384_decode(x) for x in d_list]
+            c_sc = p384_decode_scalar(proof_bytes[:48])
+            s_sc = p384_decode_scalar(proof_bytes[48:])
+            bm = p384_encode(b_el)
+            enc_el = p384_encode
+            enc_sc = p384_encode_scalar
+            add_el = p384_add
+            mul_el = p384_mul
+            id_el = None
         else:
             a_el = p256_decode(a_bytes)
             b_el = p256_decode(b_bytes)
@@ -610,6 +788,17 @@ def rfc9497_poprf_generate_and_verify_oracle(suite: str) -> None:
         enc_el = r255_encode
         enc_sc = r255_encode_scalar
         h2g = r255_hash_to_group
+        sk = 0x123456789ABCDEF % order
+        r_nonce = 0x987654321FEDCBA % order
+        blind = 0x5555555555555555 % order
+    elif suite == "p384":
+        order = P384_N
+        gen_el = P384_G
+        mul_el = p384_mul
+        add_el = p384_add
+        enc_el = p384_encode
+        enc_sc = p384_encode_scalar
+        h2g = p384_hash_to_curve
         sk = 0x123456789ABCDEF % order
         r_nonce = 0x987654321FEDCBA % order
         blind = 0x5555555555555555 % order
@@ -851,15 +1040,16 @@ function detHex(tag, bytes = 32) {
 
 const report = { privacypass: {}, opaque: {}, frost: {} };
 
-// 1. Live RFC 9497 VOPRF + RFC 9578 Privacy Pass traces (both suites)
-for (const suite of ["ristretto255", "p256"]) {
+// 1. Live RFC 9497 VOPRF + RFC 9578 Privacy Pass traces (all 3 suites)
+for (const [sIdx, suite] of ["ristretto255", "p256", "p384"].entries()) {
   const issuerName = "quota.interop.moonvoprf.dev";
   const originInfo = "/v1/chat/completions";
-  const redemptionCtx = detHex(suite === "p256" ? 11 : 12, 32);
-  const nonceHex = detHex(suite === "p256" ? 13 : 14, 32);
-  const blindSeed = detHex(suite === "p256" ? 15 : 16, 32);
-  const issueSeed = detHex(suite === "p256" ? 17 : 18, 32);
-  const issuerSeed = detHex(suite === "p256" ? 19 : 20, 32);
+  const tagBase = 10 + sIdx * 10;
+  const redemptionCtx = detHex(tagBase + 1, 32);
+  const nonceHex = detHex(tagBase + 2, 32);
+  const blindSeed = detHex(tagBase + 3, 32);
+  const issueSeed = detHex(tagBase + 4, 32);
+  const issuerSeed = detHex(tagBase + 5, 32);
 
   const [issuerH, issuerPkHex, tokenKeyIdHex] = okFields(
     api.pp_issuer_init(suite, issuerSeed, "rfc-interop-issuer"),
@@ -1084,8 +1274,15 @@ def find_or_build_js_bundle(repo_root: Path) -> Path:
 
 
 def verify_privacypass_trace(suite: str, tr: Dict[str, object]) -> None:
-    ne = 32 if suite == "ristretto255" else 33
-    nh = 64 if suite == "ristretto255" else 32
+    if suite == "ristretto255":
+        ne, nh, proof_len = 32, 64, 64
+        gen_bytes = r255_encode(ED_B)
+    elif suite == "p384":
+        ne, nh, proof_len = 49, 48, 96
+        gen_bytes = p384_encode(P384_G)
+    else:
+        ne, nh, proof_len = 33, 32, 64
+        gen_bytes = p256_encode(P256_G)
 
     issuer_pk = bytes.fromhex(str(tr["issuer_pk"]))
     token_key_id = bytes.fromhex(str(tr["token_key_id"]))
@@ -1120,13 +1317,12 @@ def verify_privacypass_trace(suite: str, tr: Dict[str, object]) -> None:
     assert token_req[2] == token_key_id[-1]
     blinded_elem = token_req[3:]
 
-    # 4. Independently dissect TokenResponse: evaluated[Ne] || proof[64]
-    assert len(token_resp) == ne + 64
+    # 4. Independently dissect TokenResponse: evaluated[Ne] || proof[2*Ns]
+    assert len(token_resp) == ne + proof_len
     evaluated_elem = token_resp[:ne]
     assert token_resp[ne:] == dleq_proof
 
     # 5. Independently verify RFC 9497 Section 2.2.2 VOPRF DLEQ proof in pure Python!
-    gen_bytes = r255_encode(ED_B) if suite == "ristretto255" else p256_encode(P256_G)
     assert rfc9497_verify_dleq(
         suite, 0x01, gen_bytes, issuer_pk, [blinded_elem], [evaluated_elem], dleq_proof
     ), f"Independent Python DLEQ verification failed for Privacy Pass ({suite})"
@@ -1207,14 +1403,14 @@ def main() -> int:
     traces = json.loads(proc.stdout)
     passed = 0
 
-    # Check 1-2: RFC 9380 + RFC 9497 POPRF independent oracle (both suites)
-    for suite in ("ristretto255", "p256"):
+    # Check 1-3: RFC 9380 + RFC 9497 POPRF independent oracle (all 3 suites)
+    for suite in ("ristretto255", "p256", "p384"):
         rfc9497_poprf_generate_and_verify_oracle(suite)
         passed += 1
         print(f"  [{passed:02d}] RFC 9380 + RFC 9497 POPRF DLEQ Oracle ({suite:12s}) PASS")
 
-    # Check 3-4: Live MoonVOPRF <-> Python RFC 9497 VOPRF + RFC 9578 Privacy Pass
-    for suite in ("ristretto255", "p256"):
+    # Check 4-6: Live MoonVOPRF <-> Python RFC 9497 VOPRF + RFC 9578 Privacy Pass (all 3 suites)
+    for suite in ("ristretto255", "p256", "p384"):
         verify_privacypass_trace(suite, traces["privacypass"][suite])
         passed += 1
         print(

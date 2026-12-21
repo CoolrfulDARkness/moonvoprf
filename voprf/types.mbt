@@ -52,7 +52,7 @@ pub fn CipherSuite::hash_size(self : CipherSuite) -> Int32 {
 }
 
 ///|
-/// Serialized DLEQ proof length `2 * Ns` in bytes (64 for both suites).
+/// Serialized DLEQ proof length `2 * Ns` in bytes (64 for Ristretto255/P-256, 96 for P-384).
 pub fn CipherSuite::proof_size(self : CipherSuite) -> Int32 {
   self.scalar_size() * 2
 }

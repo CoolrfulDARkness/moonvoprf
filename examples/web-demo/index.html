@@ -1085,6 +1085,7 @@ python -m http.server 8080
               <div class="field">
                 <label for="ppSuiteSelect">RFC 9497 VOPRF Ciphersuite</label>
                 <select id="ppSuiteSelect">
+                  <option value="p384" selected>P384-SHA384 (RFC 9578 Type 0x0001 Standard — NIST P-384 SSWU + SHA-384)</option>
                   <option value="ristretto255">ristretto255-SHA512 (RFC 9496 + SHA-512)</option>
                   <option value="p256">P256-SHA256 (NIST P-256 SSWU + SHA-256)</option>
                 </select>
@@ -1144,7 +1145,7 @@ python -m http.server 8080
               <span class="k">Unlinkability</span>
               <span class="v">Issuer signs blinded point B = r &middot; H2G(token_input); cannot correlate issuance with redemption.</span>
               <span class="k">Verifiability</span>
-              <span class="v">Chaum-Pedersen DLEQ proof (64 B) proves issuer used committed public key pkS with hedged nonce.</span>
+              <span class="v">Chaum-Pedersen DLEQ proof (96 B for P-384; 64 B for Ristretto255/P-256) proves issuer used committed public key pkS with hedged nonce.</span>
               <span class="k">Anti-Double-Spend</span>
               <span class="v">Authenticator verified in constant time BEFORE recording nonce in NonceRegistry (no nonce poisoning).</span>
             </div>

@@ -737,7 +737,8 @@ fn build_voprf_pp_json(
 /// Runs an end-to-end pure-MoonBit RFC 9497 VOPRF + RFC 9578 Privacy Pass
 /// Type `0x0001` anonymous quota issuance & redemption demo.
 ///
-/// Supported `suite_name` values: `"ristretto255"` and `"p256"`.
+/// Supported `suite_name` values: `"p384"` (RFC 9578 Type `0x0001` standard),
+/// `"ristretto255"`, and `"p256"`.
 /// - When `tamper_proof` is `true`, flips 1 bit in the issuer DLEQ proof `c`
 ///   to demonstrate client-side `InvalidProof` rejection before unblinding.
 /// - When `test_double_spend` is `true`, replays the redeemed token against the

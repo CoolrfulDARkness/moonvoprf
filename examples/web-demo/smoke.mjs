@@ -129,6 +129,13 @@ const SUITES = [
 
 const VOPRF_PP_SUITES = [
   {
+    id: "p384",
+    label: "P384-SHA384",
+    reqBytes: 52,
+    proofBytes: 96,
+    authBytes: 48,
+  },
+  {
     id: "ristretto255",
     label: "ristretto255-SHA512",
     reqBytes: 35,
@@ -578,7 +585,7 @@ async function main() {
   }
 
   // =========================================================================
-  // PART 2: RFC 9497 VOPRF + RFC 9578 Privacy Pass (6 checks: 2 suites x 3)
+  // PART 2: RFC 9497 VOPRF + RFC 9578 Privacy Pass (9 checks: 3 suites x 3)
   // =========================================================================
   for (const suite of VOPRF_PP_SUITES) {
     const t0 = performance.now();

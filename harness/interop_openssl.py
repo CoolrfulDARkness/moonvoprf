@@ -75,6 +75,8 @@ DEFAULT_SEED = 20261130
 
 # OID prime256v1 (1.2.840.10045.3.1.7)
 OID_PRIME256V1 = bytes.fromhex("06082a8648ce3d030107")
+# OID secp384r1 (1.3.132.0.34)
+OID_SECP384R1 = bytes.fromhex("06052b81040022")
 
 
 def supports_p256_and_sha2(openssl_bin: str) -> bool:
@@ -157,6 +159,17 @@ def p256_sec1_priv_der(priv32: bytes) -> bytes:
     )
 
 
+def p384_sec1_priv_der(priv48: bytes) -> bytes:
+    """Wrap raw 48-byte big-endian P-384 scalar into SEC1 ECPrivateKey DER (no pubkey embedded)."""
+    assert len(priv48) == 48
+    return der_tlv(
+        0x30,
+        der_tlv(0x02, b"\x01")
+        + der_tlv(0x04, priv48)
+        + der_tlv(0xA0, OID_SECP384R1),
+    )
+
+
 def to_pem(label: str, der: bytes) -> str:
     b64 = base64.b64encode(der).decode("ascii")
     lines = [b64[i : i + 64] for i in range(0, len(b64), 64)]
@@ -179,8 +192,10 @@ def run_cmd(
     return res
 
 
-def extract_p256_priv_and_compressed_pub(openssl: str, key_pem: Path) -> tuple[bytes, bytes]:
-    """Extract raw 32B big-endian private key and 33B SEC1 compressed public key from OpenSSL P-256 key."""
+def extract_ec_priv_and_compressed_pub(
+    openssl: str, key_pem: Path, priv_len: int, pub_len: int
+) -> tuple[bytes, bytes]:
+    """Extract raw big-endian private key and SEC1 compressed public key from an OpenSSL EC key."""
     txt = run_cmd(
         [openssl, "ec", "-in", str(key_pem), "-conv_form", "compressed", "-text", "-noout"]
     ).stdout.decode("utf-8")
@@ -203,19 +218,29 @@ def extract_p256_priv_and_compressed_pub(openssl: str, key_pem: Path) -> tuple[b
         elif section == "pub":
             pub_parts.append(s.replace(":", ""))
     priv_raw = bytes.fromhex("".join(priv_parts))
-    if len(priv_raw) == 33 and priv_raw[0] == 0:
+    if len(priv_raw) == priv_len + 1 and priv_raw[0] == 0:
         priv_raw = priv_raw[1:]
-    priv32 = priv_raw.rjust(32, b"\x00")
-    pub33 = bytes.fromhex("".join(pub_parts))
-    assert len(priv32) == 32, f"unexpected priv len {len(priv32)}"
-    assert len(pub33) == 33 and pub33[0] in (0x02, 0x03), f"unexpected compressed pub len {len(pub33)}"
-    return priv32, pub33
+    priv = priv_raw.rjust(priv_len, b"\x00")
+    pub = bytes.fromhex("".join(pub_parts))
+    assert len(priv) == priv_len, f"unexpected priv len {len(priv)}"
+    assert len(pub) == pub_len and pub[0] in (0x02, 0x03), f"unexpected compressed pub len {len(pub)}"
+    return priv, pub
+
+
+def extract_p256_priv_and_compressed_pub(openssl: str, key_pem: Path) -> tuple[bytes, bytes]:
+    return extract_ec_priv_and_compressed_pub(openssl, key_pem, 32, 33)
+
+
+def extract_p384_priv_and_compressed_pub(openssl: str, key_pem: Path) -> tuple[bytes, bytes]:
+    return extract_ec_priv_and_compressed_pub(openssl, key_pem, 48, 49)
 
 
 def ref_expand_message_xmd(msg: bytes, dst: bytes, len_in_bytes: int, hash_name: str) -> bytes:
     """Independent Python reference implementation of RFC 9380 §5.3.1 expand_message_xmd."""
     if hash_name == "sha256":
         hfn, b_len, s_len = hashlib.sha256, 32, 64
+    elif hash_name == "sha384":
+        hfn, b_len, s_len = hashlib.sha384, 48, 128
     elif hash_name == "sha512":
         hfn, b_len, s_len = hashlib.sha512, 64, 128
     else:
@@ -385,20 +410,28 @@ def main() -> int:
             assert ossl_sha256 == py_sha256 == kv["SHA256_DIGEST"].hex()
             record("MoonVOPRF->OpenSSL SHA-256", True, f"32B digest matched ({ossl_sha256[:16]}...)")
 
-            # 1.2 SHA-512
+            # 1.2 SHA-384
+            ossl_sha384 = run_cmd([openssl, "dgst", "-sha384", "-hex"], inp=kv["HASH_MSG"]).stdout.decode().strip().split()[-1].lower()
+            py_sha384 = hashlib.sha384(kv["HASH_MSG"]).hexdigest()
+            assert ossl_sha384 == py_sha384 == kv["SHA384_DIGEST"].hex()
+            record("MoonVOPRF->OpenSSL SHA-384", True, f"48B digest matched ({ossl_sha384[:16]}...)")
+
+            # 1.3 SHA-512
             ossl_sha512 = run_cmd([openssl, "dgst", "-sha512", "-hex"], inp=kv["HASH_MSG"]).stdout.decode().strip().split()[-1].lower()
             py_sha512 = hashlib.sha512(kv["HASH_MSG"]).hexdigest()
             assert ossl_sha512 == py_sha512 == kv["SHA512_DIGEST"].hex()
             record("MoonVOPRF->OpenSSL SHA-512", True, f"64B digest matched ({ossl_sha512[:16]}...)")
 
-            # 1.3 RFC 9380 expand_message_xmd (SHA-256 96B & SHA-512 64B)
+            # 1.4 RFC 9380 expand_message_xmd (SHA-256 96B, SHA-384 144B & SHA-512 64B)
             ref_xmd256 = ref_expand_message_xmd(kv["HASH_MSG"], kv["XMD_DST"], 96, "sha256")
+            ref_xmd384 = ref_expand_message_xmd(kv["HASH_MSG"], kv["XMD_DST"], 144, "sha384")
             ref_xmd512 = ref_expand_message_xmd(kv["HASH_MSG"], kv["XMD_DST"], 64, "sha512")
             assert ref_xmd256 == kv["XMD_SHA256_96"], "XMD-SHA256 mismatch"
+            assert ref_xmd384 == kv["XMD_SHA384_144"], "XMD-SHA384 mismatch"
             assert ref_xmd512 == kv["XMD_SHA512_64"], "XMD-SHA512 mismatch"
-            record("MoonVOPRF->Python RFC 9380 XMD", True, "SHA-256 (96B) & SHA-512 (64B) exact byte match")
+            record("MoonVOPRF->Python RFC 9380 XMD", True, "SHA-256 (96B), SHA-384 (144B) & SHA-512 (64B) exact byte match")
 
-            # 1.4 NIST P-256 compressed pubkey derivation (d1*G, d2*G) verified by OpenSSL 3.5.6
+            # 1.5 NIST P-256 compressed pubkey derivation (d1*G, d2*G) verified by OpenSSL
             priv1_der = td / "p1.der"
             priv2_der = td / "p2.der"
             priv1_pem = td / "p1.pem"
@@ -420,7 +453,7 @@ def main() -> int:
             assert ossl_pub2_comp == kv["P256_PUB2_COMP"], f"pub2 mismatch: {ossl_pub2_comp.hex()} vs {kv['P256_PUB2_COMP'].hex()}"
             record("MoonVOPRF->OpenSSL P-256 PubKey (d*G)", True, f"2x 33B compressed pubkeys exact match ({ossl_pub1_comp.hex()[:16]}...)")
 
-            # 1.5 NIST P-256 general scalar multiplication (d1 * (d2 * G)) verified via OpenSSL ECDH derive
+            # 1.6 NIST P-256 general scalar multiplication (d1 * (d2 * G)) verified via OpenSSL ECDH derive
             pub2_pem.write_text(to_pem("PUBLIC KEY", spki2_comp), encoding="ascii")
             ossl_shared_x = run_cmd(
                 [openssl, "pkeyutl", "-derive", "-inkey", str(priv1_pem), "-peerkey", str(pub2_pem)]
@@ -428,12 +461,42 @@ def main() -> int:
             assert len(ossl_shared_x) == 32 and ossl_shared_x == kv["P256_SHARED_COMP"][1:33], "P-256 ECDH mismatch"
             record("MoonVOPRF->OpenSSL P-256 ScalarMul (ECDH)", True, f"32B shared X matched ({ossl_shared_x.hex()[:16]}...)")
 
+            # 1.7 NIST P-384 compressed pubkey derivation (d1*G, d2*G) verified by OpenSSL
+            p384_priv1_der = td / "p384_1.der"
+            p384_priv2_der = td / "p384_2.der"
+            p384_priv1_pem = td / "p384_1.pem"
+            p384_pub2_pem = td / "p384_2_pub.pem"
+            p384_priv1_der.write_bytes(p384_sec1_priv_der(kv["P384_PRIV1"]))
+            p384_priv2_der.write_bytes(p384_sec1_priv_der(kv["P384_PRIV2"]))
+            p384_priv1_pem.write_text(to_pem("EC PRIVATE KEY", p384_priv1_der.read_bytes()), encoding="ascii")
+
+            p384_spki1_comp = run_cmd(
+                [openssl, "ec", "-inform", "DER", "-in", str(p384_priv1_der), "-pubout", "-conv_form", "compressed", "-outform", "DER"]
+            ).stdout
+            p384_spki2_comp = run_cmd(
+                [openssl, "ec", "-inform", "DER", "-in", str(p384_priv2_der), "-pubout", "-conv_form", "compressed", "-outform", "DER"]
+            ).stdout
+            ossl_p384_pub1_comp = p384_spki1_comp[-49:]
+            ossl_p384_pub2_comp = p384_spki2_comp[-49:]
+            assert ossl_p384_pub1_comp == kv["P384_PUB1_COMP"], f"p384 pub1 mismatch: {ossl_p384_pub1_comp.hex()} vs {kv['P384_PUB1_COMP'].hex()}"
+            assert ossl_p384_pub2_comp == kv["P384_PUB2_COMP"], f"p384 pub2 mismatch: {ossl_p384_pub2_comp.hex()} vs {kv['P384_PUB2_COMP'].hex()}"
+            record("MoonVOPRF->OpenSSL P-384 PubKey (d*G)", True, f"2x 49B compressed pubkeys exact match ({ossl_p384_pub1_comp.hex()[:16]}...)")
+
+            # 1.8 NIST P-384 general scalar multiplication (d1 * (d2 * G)) verified via OpenSSL ECDH derive
+            p384_pub2_pem.write_text(to_pem("PUBLIC KEY", p384_spki2_comp), encoding="ascii")
+            ossl_p384_shared_x = run_cmd(
+                [openssl, "pkeyutl", "-derive", "-inkey", str(p384_priv1_pem), "-peerkey", str(p384_pub2_pem)]
+            ).stdout
+            assert len(ossl_p384_shared_x) == 48 and ossl_p384_shared_x == kv["P384_SHARED_COMP"][1:49], "P-384 ECDH mismatch"
+            record("MoonVOPRF->OpenSSL P-384 ScalarMul (ECDH)", True, f"48B shared X matched ({ossl_p384_shared_x.hex()[:16]}...)")
+
             # =================================================================
-            # PHASE 2: OpenSSL 3.5.6 Live -> MoonVOPRF (Wasm & JS)
+            # PHASE 2: OpenSSL Live -> MoonVOPRF (Wasm & JS)
             # =================================================================
             print(f"\n[Phase 2] OpenSSL {ossl_short} Live -> MoonVOPRF (Wasm & JS)")
-            o_msg = b"OpenSSL 3.5.6 live random vector -> MoonVOPRF: " + rng.hex(16).encode("ascii")
+            o_msg = f"OpenSSL {ossl_short} live random vector -> MoonVOPRF: ".encode("ascii") + rng.hex(16).encode("ascii")
             o_sha256 = run_cmd([openssl, "dgst", "-sha256", "-hex"], inp=o_msg).stdout.decode().strip().split()[-1].lower()
+            o_sha384 = run_cmd([openssl, "dgst", "-sha384", "-hex"], inp=o_msg).stdout.decode().strip().split()[-1].lower()
             o_sha512 = run_cmd([openssl, "dgst", "-sha512", "-hex"], inp=o_msg).stdout.decode().strip().split()[-1].lower()
 
             o_key_a = td / "o_p256_a.pem"
@@ -449,6 +512,20 @@ def main() -> int:
                 [openssl, "pkeyutl", "-derive", "-inkey", str(o_key_a), "-peerkey", str(o_pub_b)]
             ).stdout
             assert len(o_ecdh_x) == 32
+
+            o_p384_key_a = td / "o_p384_a.pem"
+            o_p384_key_b = td / "o_p384_b.pem"
+            o_p384_pub_b = td / "o_p384_b_pub.pem"
+            run_cmd([openssl, "ecparam", "-name", "secp384r1", "-genkey", "-noout", "-out", str(o_p384_key_a)])
+            run_cmd([openssl, "ecparam", "-name", "secp384r1", "-genkey", "-noout", "-out", str(o_p384_key_b)])
+            run_cmd([openssl, "ec", "-in", str(o_p384_key_b), "-pubout", "-conv_form", "compressed", "-out", str(o_p384_pub_b)])
+
+            o_p384_priv_a, o_p384_pub_a_comp = extract_p384_priv_and_compressed_pub(openssl, o_p384_key_a)
+            o_p384_priv_b, o_p384_pub_b_comp = extract_p384_priv_and_compressed_pub(openssl, o_p384_key_b)
+            o_p384_ecdh_x = run_cmd(
+                [openssl, "pkeyutl", "-derive", "-inkey", str(o_p384_key_a), "-peerkey", str(o_p384_pub_b)]
+            ).stdout
+            assert len(o_p384_ecdh_x) == 48
 
             # Emit the MoonBit test file.
             # The live file lives in the same `harness` package as the committed
@@ -466,7 +543,7 @@ def main() -> int:
                 label = "live "
                 footer = "// Live vectors for one run: untracked and git-ignored, never committed.\n"
             mbt_src = f'''// Auto-generated by harness/interop_openssl.py using {ossl_ver}.
-// Verifies MoonVOPRF SHA-256/SHA-512 & NIST P-256 against live OpenSSL 3.5.6 outputs.
+// Verifies MoonVOPRF SHA-256/SHA-384/SHA-512 & NIST P-256/P-384 against live OpenSSL {ossl_short} outputs.
 {footer}// Vector seed: {opts.seed if opts.seed is not None else "unseeded (--random)"}.
 
 ///|
@@ -504,22 +581,26 @@ fn {helper}slice_bytes(data : Bytes, start : Int, end : Int) -> Bytes {{
 }}
 
 ///|
-test "{label}OpenSSL 3.5.6 -> MoonVOPRF: SHA-256 & SHA-512 match live OpenSSL output" {{
+test "{label}OpenSSL {ossl_short} -> MoonVOPRF: SHA-256, SHA-384 & SHA-512 match live OpenSSL output" {{
   let msg = {helper}from_hex(
     {format_hex_mbt(o_msg.hex())},
   )
   let expected_sha256 = {helper}from_hex(
     {format_hex_mbt(o_sha256)},
   )
+  let expected_sha384 = {helper}from_hex(
+    {format_hex_mbt(o_sha384)},
+  )
   let expected_sha512 = {helper}from_hex(
     {format_hex_mbt(o_sha512)},
   )
   assert_eq(@sha2.sha256(msg), expected_sha256)
+  assert_eq(@sha2.sha384(msg), expected_sha384)
   assert_eq(@sha2.sha512(msg), expected_sha512)
 }}
 
 ///|
-test "{label}OpenSSL 3.5.6 -> MoonVOPRF: live P-256 keypairs (33B compressed) & ECDH match" {{
+test "{label}OpenSSL {ossl_short} -> MoonVOPRF: live P-256 keypairs (33B compressed) & ECDH match" {{
   let priv_a = @p256.Scalar::from_bytes_canonical(
     {helper}from_hex("{o_priv_a.hex()}"),
   )
@@ -548,6 +629,44 @@ test "{label}OpenSSL 3.5.6 -> MoonVOPRF: live P-256 keypairs (33B compressed) & 
   let shared_ba = dec_a.mul(priv_b).encode_compressed()
   assert_eq(shared_ab, shared_ba)
   assert_eq({helper}slice_bytes(shared_ab, 1, 33), ecdh_x_expected)
+}}
+
+///|
+test "{label}OpenSSL {ossl_short} -> MoonVOPRF: live P-384 keypairs (49B compressed) & ECDH match" {{
+  let priv_a = @p384.Scalar::from_bytes_canonical(
+    {helper}from_hex(
+      {format_hex_mbt(o_p384_priv_a.hex())},
+    ),
+  )
+  let pub_a_expected = {helper}from_hex(
+    {format_hex_mbt(o_p384_pub_a_comp.hex())},
+  )
+  let priv_b = @p384.Scalar::from_bytes_canonical(
+    {helper}from_hex(
+      {format_hex_mbt(o_p384_priv_b.hex())},
+    ),
+  )
+  let pub_b_expected = {helper}from_hex(
+    {format_hex_mbt(o_p384_pub_b_comp.hex())},
+  )
+  let ecdh_x_expected = {helper}from_hex(
+    {format_hex_mbt(o_p384_ecdh_x.hex())},
+  )
+
+  let pt_a = @p384.Point::mul_base(priv_a)
+  let pt_b = @p384.Point::mul_base(priv_b)
+  assert_eq(pt_a.encode_compressed(), pub_a_expected)
+  assert_eq(pt_b.encode_compressed(), pub_b_expected)
+
+  let dec_a = @p384.Point::decode_compressed(pub_a_expected)
+  let dec_b = @p384.Point::decode_compressed(pub_b_expected)
+  assert_eq(dec_a, pt_a)
+  assert_eq(dec_b, pt_b)
+
+  let shared_ab = dec_b.mul(priv_a).encode_compressed()
+  let shared_ba = dec_a.mul(priv_b).encode_compressed()
+  assert_eq(shared_ab, shared_ba)
+  assert_eq({helper}slice_bytes(shared_ab, 1, 49), ecdh_x_expected)
 }}
 '''
             wrote = write_text_if_changed(target_path, mbt_src)

@@ -60,8 +60,8 @@
 1. **我们在源码与算法层做满了可控防线**：
    - 所有秘密比较走无分支异或累加（`crypto/ct::ct_eq`）；
    - 标量乘全部采用 **4-bit 固定窗口 + 全表恒定时间查表**（绝不使用 secret-dependent `double-and-add` 分支或查表索引）；
-   - P-256 使用完备无分支 Jacobian 点加公式与 CIOS Montgomery 算术；Ristretto255 的 `Scalar::add` / `sc_mont_mul` 已消除数据相关分支；
-   - 敏感缓冲与 FROST `SigningNonces`、DKG 多项式均在消费后主动覆写清零（带防死代码消除 sink）。
+   - P-256 与 P-384 均使用完备无分支 Jacobian 点加公式、CIOS Montgomery 算术与 `@ct.ct_select_byte` 压缩前缀选择；Ristretto255 的 `raw_sub8`、`Scalar::add` 与 `sc_mont_mul` 已全部消除数据相关分支；
+   - 敏感缓冲（含 `argon2id`/`scrypt` 中间状态）、FROST `SigningNonces` 与 DKG 多项式均在消费后主动覆写清零（带防死代码消除 sink）；同时透明披露 RFC 9106 Argon2id 后半段与 RFC 7914 scrypt `ROMix` 的数据相关内存硬寻址系 RFC 规范强制定义的抗 ASIC 特性。
 2. **我们明确声明运行时的物理边界（Non-Goals）**：
    - 我们**绝不夸大声称**纯高级语言编译到 JS JIT / Wasm VM / 带 GC 托管堆后能提供等价于手写汇编 + HSM 的硬件周期级恒定时间或零拷贝物理擦除保证——JIT 推测编译或 GC 搬移属于宿主运行时信任基（TCB）。
    - 同时，因为本库坚持 100% Zero-FFI 跨三端可移植，**真随机源（CSPRNG）与多节点持久化 `NonceRegistry` 由宿主集成层提供**（例如浏览器 WebCrypto `crypto.getRandomValues`、Node `node:crypto`、Redis `SET NX`）。
