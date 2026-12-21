@@ -87,6 +87,14 @@ async fn run_native_http_e2e(
     assert_eq(rf_resp.code, 201)
     assert_eq(rf_body.text(), "OK:registered")
 
+    // Duplicate registration of existing user must be rejected with 409 Conflict
+    let (dup_rf_resp, dup_rf_body) = @http.post(
+      base + "/opaque/register/finish",
+      username + "|" + @kdf.hex_encode(record.to_bytes()),
+    )
+    assert_eq(dup_rf_resp.code, 409)
+    assert_eq(dup_rf_body.text(), "ERR:UserAlreadyRegistered")
+
     let (c_st, ke1) = @opaque.generate_ke1_with_random(
       cfg,
       password,

@@ -14,11 +14,16 @@
 /// - `POST /api/ai-quota`            body: `token_hex`
 
 ///|
+/// DEMO-ONLY deterministic byte generator for reproducible loopback tests.
+/// Production deployments MUST inject OS CSPRNG bytes for all seeds and nonces.
 fn det_bytes32(tag : Int32, step : Int32) -> Bytes {
   Bytes::makei(32, fn(i) {
     ((tag * 31 + step * 17 + i * 13 + 7) & 0xFF).to_byte()
   })
 }
+
+///|
+let max_http_body_bytes : Int32 = 65536
 
 ///|
 fn split_two(s : String) -> (String, String)? {
@@ -33,15 +38,7 @@ fn split_two(s : String) -> (String, String)? {
   if sep < 0 {
     return None
   }
-  let left = StringBuilder()
-  for i = 0; i < sep; i = i + 1 {
-    left.write_char(s.code_unit_at(i).to_int().unsafe_to_char())
-  }
-  let right = StringBuilder()
-  for i = sep + 1; i < len; i = i + 1 {
-    right.write_char(s.code_unit_at(i).to_int().unsafe_to_char())
-  }
-  Some((left.to_string(), right.to_string()))
+  Some((s.unsafe_substring(start=0, end=sep), s.unsafe_substring(start=sep + 1, end=len)))
 }
 
 ///|
@@ -126,6 +123,9 @@ fn AuthGateway::handle_request(
         Some(p) => p
         None => return (400, "Bad Request", "ERR:BadFormat")
       }
+      if self.records.get(username) is Some(_) {
+        return (409, "Conflict", "ERR:UserAlreadyRegistered")
+      }
       let req_bytes = match @kdf.hex_decode(req_hex) {
         Some(b) => b
         None => return (400, "Bad Request", "ERR:InvalidHex")
@@ -153,6 +153,9 @@ fn AuthGateway::handle_request(
       let (username, rec_hex) = match split_two(body) {
         Some(p) => p
         None => return (400, "Bad Request", "ERR:BadFormat")
+      }
+      if self.records.get(username) is Some(_) {
+        return (409, "Conflict", "ERR:UserAlreadyRegistered")
       }
       let rec_bytes = match @kdf.hex_decode(rec_hex) {
         Some(b) => b
@@ -305,8 +308,37 @@ pub async fn AuthGateway::serve(
   server : @http.Server,
 ) -> Unit {
   server.run_forever(async fn(req, body_reader, conn) {
-    let body_data = body_reader.read_all()
-    let body_text = body_data.text()
+    let chunks : Array[Bytes] = []
+    let mut total = 0
+    let mut too_large = false
+    while true {
+      match body_reader.read_some(max_len=max_http_body_bytes + 1 - total) {
+        None => break
+        Some(chunk) => {
+          total = total + chunk.length()
+          if total > max_http_body_bytes {
+            too_large = true
+            break
+          }
+          chunks.push(chunk)
+        }
+      }
+    }
+    if too_large {
+      conn.send_response(413, "Payload Too Large")
+      conn.write("ERR:PayloadTooLarge")
+      conn.end_response()
+      return
+    }
+    let body_bytes = @kdf.concat_bytes(chunks)
+    let body_text = @utf8.decode(body_bytes) catch {
+      _ => {
+        conn.send_response(400, "Bad Request")
+        conn.write("ERR:InvalidUtf8")
+        conn.end_response()
+        return
+      }
+    }
     let (code, reason, resp_body) = self.handle_request(
       req.meth,
       req.path,

@@ -682,7 +682,7 @@ fn stage7_adversarial_drill() -> Unit {
 ///|
 fn main {
   println(
-    "MoonVOPRF v0.4.0 — Unified Pure MoonBit IETF Privacy Auth & Threshold Crypto Stack",
+    "MoonVOPRF v0.4.1 — Unified Pure MoonBit IETF Privacy Auth & Threshold Crypto Stack",
   )
   println(
     "  RFC 9497 VOPRF + RFC 9578 Privacy Pass + RFC 9807 OPAQUE-3DH + RFC 9591 FROST",

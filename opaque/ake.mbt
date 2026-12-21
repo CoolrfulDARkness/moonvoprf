@@ -456,9 +456,29 @@ pub fn generate_ke2_fake(
 }
 
 ///|
+/// Constant-cost canonical non-identity dummy client public key per suite
+/// (RFC 9807 §6.3.2.2) so `generate_ke2_for_unknown_user` executes the exact
+/// same 6 EC scalar multiplications as known-user `generate_ke2` (zero extra
+/// per-login key generation overhead).
+fn dummy_client_public_key(suite : CipherSuite) -> Bytes {
+  match suite {
+    Ristretto255Sha512 =>
+      // Canonical Ristretto255 generator B (RFC 9496 §4.3)
+      b"\xe2\xf2\xae\x0a\x6a\xbc\x4e\x71\xa8\x84\xa9\x61\xc5\x00\x51\x5f\x58\xe3\x0b\x6a\xa5\x82\xdd\x8d\xb6\xa6\x59\x45\xe0\x8d\x2d\x76"
+    Ristretto255Curve25519Sha512 =>
+      // RFC 7748 X25519 basepoint u = 9
+      b"\x09\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"
+    P256Sha256 =>
+      // NIST P-256 SEC1 compressed generator G (FIPS 186-4)
+      b"\x03\x6b\x17\xd1\xf2\xe1\x2c\x42\x47\xf8\xbc\xe6\xe5\x63\xa4\x40\xf2\x77\x03\x7d\x81\x2d\xeb\x33\xa0\xf4\xa1\x39\x45\xd8\x98\xc2\x96"
+  }
+}
+
+///|
 /// Convenience anti-enumeration entry point for unknown users (RFC 9807 §6.3.2.2 & §10.9).
-/// Derives fake record parameters (with all-zero envelope per RFC 9807 §6.3.2.2) and
-/// server nonces from `random_bytes` (at least 32 bytes) to emit an indistinguishable `KE2`.
+/// Uses a precomputed constant-cost dummy public key with per-login random `masking_key`,
+/// all-zero `Envelope`, and server nonces derived from `random_bytes` (at least 32 bytes),
+/// executing the exact same 6 EC scalar multiplications as known-user `generate_ke2`.
 pub fn generate_ke2_for_unknown_user(
   config : Config,
   server_setup : ServerSetup,
@@ -488,22 +508,22 @@ pub fn generate_ke2_for_unknown_user(
     Ok(v) => v
     Err(e) => return Err(e)
   }
-  let fake_client_keypair_seed = match
-    suite_hkdf_expand(suite, prk, b"OPAQUE-Fake-ClientKeypairSeed", nseed_len) {
-    Ok(v) => v
-    Err(e) => return Err(e)
-  }
   let fake_masking_key = match
     suite_hkdf_expand(suite, prk, b"OPAQUE-Fake-MaskingKey", suite_nh(suite)) {
     Ok(v) => v
     Err(e) => return Err(e)
   }
-  let fake_envelope_nonce = Bytes::make(nn_len, b'\x00')
-  let fake_auth_tag = Bytes::make(suite_nm(suite), b'\x00')
-  generate_ke2_fake(
-    config, server_setup, server_identity, client_identity, credential_identifier,
-    ke1, masking_nonce, server_nonce, server_keyshare_seed, fake_client_keypair_seed,
-    fake_masking_key, fake_envelope_nonce, fake_auth_tag,
+  let fake_record : RegistrationRecord = {
+    client_public_key: dummy_client_public_key(suite),
+    masking_key: fake_masking_key,
+    envelope: {
+      nonce: Bytes::make(nn_len, b'\x00'),
+      auth_tag: Bytes::make(suite_nm(suite), b'\x00'),
+    },
+  }
+  generate_ke2(
+    config, server_setup, server_identity, client_identity, fake_record, credential_identifier,
+    ke1, masking_nonce, server_nonce, server_keyshare_seed,
   )
 }
 

@@ -1238,7 +1238,7 @@ for (const [idx, suite] of ["ristretto255", "curve25519", "p256"].entries()) {
 
 // 3. Live RFC 9591 FROST 2-of-3 DKG + Aggregated Schnorr traces (both suites)
 for (const suite of ["ristretto255", "p256"]) {
-  const msg = `RFC 9591 cross-language FROST verification (${suite}) #2026-v0.3.0`;
+  const msg = `RFC 9591 cross-language FROST verification (${suite}) #2026-v0.4.1`;
   const honest = JSON.parse(api.frost_threshold_demo(suite, msg, false));
   const cheater = JSON.parse(api.frost_threshold_demo(suite, msg, true));
   report.frost[suite] = { message: msg, honest, cheater };
@@ -1417,7 +1417,7 @@ def main() -> int:
             f"  [{passed:02d}] Live MoonVOPRF -> Python VOPRF/PrivacyPass DLEQ ({suite:12s}) PASS"
         )
 
-    # Check 5-7: Live MoonVOPRF <-> Python RFC 9807 OPAQUE-3DH wire anatomy & Fake KE2
+    # Check 7-9: Live MoonVOPRF <-> Python RFC 9807 OPAQUE-3DH wire anatomy & Fake KE2
     for suite in ("ristretto255", "curve25519", "p256"):
         tr = traces["opaque"][suite]
         dissect_and_verify_opaque(suite, tr)
@@ -1428,7 +1428,7 @@ def main() -> int:
             f"  [{passed:02d}] Live MoonVOPRF -> Python OPAQUE-3DH Wire/FakeKE2 ({suite:12s}) PASS"
         )
 
-    # Check 8-9: Live MoonVOPRF <-> Python RFC 9591 FROST 2-of-3 DKG + Schnorr Verify
+    # Check 10-11: Live MoonVOPRF <-> Python RFC 9591 FROST 2-of-3 DKG + Schnorr Verify
     for suite in ("ristretto255", "p256"):
         verify_frost_trace(suite, traces["frost"][suite])
         passed += 1

@@ -1,6 +1,6 @@
 ///|
 /// IETF RFC 9380 §5.3.1 & §5.3.3 `expand_message_xmd`
-/// for SHA-256 and SHA-512, including automatic oversize DST handling (>255B).
+/// for SHA-256, SHA-384, and SHA-512, including automatic oversize DST handling (>255B).
 
 ///|
 #derive(Debug, Eq)

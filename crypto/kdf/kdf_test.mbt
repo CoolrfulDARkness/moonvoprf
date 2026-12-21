@@ -493,3 +493,18 @@ test "shared @sha2 RFC 9380 Appendix K.2 long DST & Appendix K.3 SHA-512 XMD" {
     "27cfb5d33dd746769480fd33628f751e190c982f9df006946614592bbf7dae16c0b3fb8446859757c5586e56104ce5e0",
   )
 }
+
+///|
+test "KDF checked functions reject Int32-overflowing output lengths" {
+  assert_eq(
+    @kdf.argon2id_checked(b"pw", b"somesalt", 1, 8, 1, 0x7FFFFFFF),
+    None,
+  )
+  assert_eq(
+    @kdf.argon2id_full_checked(
+      b"pw", b"somesalt", b"", b"", 1, 8, 1, 0x7FFFFFF0,
+    ),
+    None,
+  )
+  assert_eq(@kdf.scrypt_checked(b"pw", b"salt", 16, 1, 1, 0x7FFFFFFF), None)
+}

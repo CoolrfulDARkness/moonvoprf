@@ -1,6 +1,6 @@
 # MoonVOPRF 恒定时间（Constant-Time）逐访问点审计清单
 
-> **版本**：v0.4.0 · **定位**：覆盖 `CoolrfulDARkness/moonvoprf` 全密码底座与四大上层协议（`crypto/{ct,sha2,kdf,ristretto255,p256,p384,x25519}`、`voprf`、`privacypass`、`opaque`、`frost`）的逐访问点秘密相关内存访问、秘密依赖分支与内存清零完整审计清单，及 Wasm / Native MSVC 实测性能与产物体积基线。
+> **版本**：v0.4.1 · **定位**：覆盖 `CoolrfulDARkness/moonvoprf` 全密码底座与四大上层协议（`crypto/{ct,sha2,kdf,ristretto255,p256,p384,x25519}`、`voprf`、`privacypass`、`opaque`、`frost`）的逐访问点秘密相关内存访问、秘密依赖分支与内存清零完整审计清单，及 Wasm / Native MSVC 实测性能与产物体积基线。
 >
 > **判定标准**：密码核心的（a）内存访问集合（地址序列）与（b）控制流（分支 / 循环次数）必须与秘密数据（私钥、盲化标量、Nonce、中间点/域状态、MAC/Tag 校验值）无关；下标严格来自公开值（轮常数、公开循环计数、固定窗口扫描计数、显式十六进制序列化工具）的访问视为合规；标准规范强制定义的数据相关内存硬访问（RFC 9106 Argon2id 后半程、RFC 7914 scrypt `ROMix`）单独显式分类并透明披露。
 
@@ -8,13 +8,13 @@
 
 ## 1. 审计范围与方法
 
-- **审计范围**：全部 11 个密码与协议核心子包（共 37 个非测试源码 `.mbt` 文件）：
+- **审计范围**：全部 11 个密码与协议核心子包（共 39 个非测试源码 `.mbt` 文件）：
   `crypto/ct`、`crypto/sha2`、`crypto/kdf`、`crypto/ristretto255`、`crypto/p256`、`crypto/p384`、`crypto/x25519`、`voprf`、`privacypass`、`opaque`、`frost`。
 - **审计方法**：
   1. 枚举全仓全部 `FixedArray` / `Array` 常量表与变量下标访问，核查下标来源是**秘密数据**还是**公开索引**；
   2. 枚举核心域算术、标量算术、点乘、解包与 MAC 校验路径上的全部 `if` / `while` / 早退 `return` / 数据相关循环次数；
-  3. 逐项核查敏感中间状态与一次性 Nonce 的 `@ct.zeroize*`（带防死代码消除 sink）覆盖情况；
-  4. 全部修复项经 Wasm / JS / Native 三端 193/193 回归测试、IETF 官方向量、OpenSSL 3.5.6（10/10）、纯 Python RFC 预言机（11/11）、Go Cloudflare CIRCL（20/20）与 Rust Zcash FROST（8/8）全量验证。
+  3. 逐项核查敏感中间状态与一次性 Nonce 的 `@ct.zeroize*`（带防死代码消除 sink）与逻辑清零覆盖情况；
+  4. 全部修复项经 Wasm / JS / Native 三端 194/194 回归测试、IETF 官方向量、OpenSSL 3.5.6（10/10）、纯 Python RFC 预言机（11/11）、Go Cloudflare CIRCL（20/20）与 Rust Zcash FROST（8/8）全量验证。
 
 ---
 
@@ -25,26 +25,26 @@
 | **V-01** | `crypto/ct/ct.mbt:7-88` | `ct_eq` / `ct_eq_view` / `ct_eq_fixed_bytes` / `ct_is_zero_u32/u64` / `ct_eq_u32` / `ct_select_u32/u64/byte` | 固定全长按位异或累加（`acc \|= a[i] ^ b[i]`）与纯位掩码 `0U - cond` | **合规**（0 秘密分支） | 确认合规 |
 | **V-02** | `crypto/ct/ct.mbt:92-127` | `zeroize` / `zeroize_u32` / `zeroize_u64` | 覆写全缓冲并累加至模块级可变 sink 防死代码消除（DSE） | **合规**（防 DSE 清零） | 确认合规 |
 | **V-03** | `crypto/sha2/{sha256,sha384,sha512,xmd}.mbt` | 轮常量 `K[i]`、消息调度 `W[i]`、压缩循环 | **公开**（固定 64 / 80 轮索引 `i`，纯 ARX 位运算，无 S-box 查表） | **合规**（0 秘密查表/分支） | 确认合规 |
-| **V-04** | `crypto/ristretto255/field.mbt:106-124` | `raw_sub8` 8×32-bit limb 减法借位传播 | **秘密**（原实现存在 `if ai >= bi` 借位分支） | 历史秘密分支（**AUD-06**） | **已修复（v0.3.6）**：改为 64-bit 无符号无分支借位 `d = a[i] - b[i] - borrow; borrow = (d >> 63) & 1UL` |
-| **V-05** | `crypto/ristretto255/field.mbt:142-351` | `fe_ct_select` / `fe_is_zero_ct` / `fe_inv` / `fe_sqrt_ratio_m1` | 固定指数链（公开常数 $p-2$、$(p-5)/8$）+ 掩码条件选择 | **合规**（0 秘密分支） | 确认合规 |
-| **V-06** | `crypto/ristretto255/scalar.mbt:153-209` | `Scalar::add` / `Scalar::sub` / `sc_mont_mul` 模 $\ell$ 规约 | **秘密**（原实现存在 `if carry != 0U \|\| borrow == 0U` 分支） | 历史秘密分支（**AUD-04**） | **已修复（`8face6d`）**：改为位掩码 `carry \| (1U - borrow)` + `sc_ct_select` |
-| **V-07** | `crypto/ristretto255/scalar.mbt:248-285` | `Scalar::invert` | 公开固定加链指数 $\ell - 2$，无数据相关分支 | **合规** | 确认合规 |
+| **V-04** | `crypto/ristretto255/field.mbt:106-118` | `raw_sub8` 8×32-bit limb 减法借位传播 | **秘密**（原实现存在 `if ai >= bi` 借位分支） | 历史秘密分支（**AUD-06**） | **已修复（v0.3.6）**：改为 64-bit 无符号无分支借位 `d = a[i] - b[i] - borrow; borrow = (d >> 63) & 1UL` |
+| **V-05** | `crypto/ristretto255/field.mbt:142-296` | `fe_ct_select` / `fe_is_zero_ct` / `fe_sqrt_ratio_m1` | 固定指数链（公开常数 $(p-5)/8$）+ 掩码条件选择（`fe_from_bytes_canonical:329-337` 归入 V-24 公开边界） | **合规**（0 秘密分支） | 确认合规 |
+| **V-06** | `crypto/ristretto255/scalar.mbt:153-211` | `Scalar::add` / `Scalar::sub` / `sc_mont_mul` 模 $\ell$ 规约 | **秘密**（原实现存在 `if carry != 0U \|\| borrow == 0U` 分支） | 历史秘密分支（**AUD-04**） | **已修复（`8face6d`）**：改为位掩码 `carry \| (1U - borrow)` + `sc_ct_select` |
+| **V-07** | `crypto/ristretto255/scalar.mbt:248-262` | `Scalar::invert` | 公开固定加链指数 $\ell - 2$，无数据相关分支 | **合规** | 确认合规 |
 | **V-08** | `crypto/ristretto255/ristretto255.mbt:137-172` | `Point::mul` / `Point::mul_base` 4-bit 窗口表 `table[j]` | **公开**（每 nibble 遍历全部 `j = 0..15` 并经 `@ct.ct_eq_u32` + `point_ct_select` 掩码选取；固定 64 个 nibble） | **合规**（内存访问集合与秘密标量无关） | 确认合规 |
-| **V-09** | `crypto/ristretto255/ristretto255.mbt:176-293` | `Point::encode` / `Point::from_uniform_bytes`（Elligator-2） / `Point::equals` | 全程 `fe_ct_select` / `fe_is_zero_ct` 无分支符号与旋转选择 | **合规** | 确认合规 |
-| **V-10** | `crypto/p256/field.mbt:205-590` | `u256_ct_select` / `fp_add` / `fp_sub` / `fp_mont_mul` / `fp_inv` / `fn_add` / `fn_mont_mul` | 无分支 8×32-bit CIOS Montgomery + 公开指数链 $p-2$ / $n-2$ | **合规**（0 秘密分支） | 确认合规 |
+| **V-09** | `crypto/ristretto255/ristretto255.mbt:81-87,176-203,275-280` | `Point::equals` / `Point::encode` / `Point::from_uniform_bytes`（Elligator-2） | 全程 `fe_ct_select` / `fe_is_zero_ct` 无分支符号与旋转选择 | **合规** | 确认合规 |
+| **V-10** | `crypto/p256/field.mbt:205-216,364-426,468-582` | `u256_ct_select` / `mont_mul` / `fp_add` / `fp_sub` / `fp_mul` / `fp_inv` / `fn_add` / `fn_mul` | 无分支 8×32-bit CIOS Montgomery + 公开指数链 $p-2$ / $n-2$ | **合规**（0 秘密分支） | 确认合规 |
 | **V-11** | `crypto/p256/curve.mbt:168-266` | `point_double` / 完备 `Point::add` / 4-bit 固定窗口 `Point::mul` | **公开**（`Point::add` 经 `point_ct_select` 掩码覆盖 $P=\mathcal{O}$/$Q=\mathcal{O}$/$P=Q$/$P=-Q$；`Point::mul` 每 nibble 全扫描 `j = 0..15`） | **合规**（0 秘密分支/查表） | 确认合规 |
-| **V-12** | `crypto/p256/curve.mbt:275-295` | `Point::encode_compressed` SEC1 前缀字节选择 | **秘密**（原实现使用 `if fp_sgn0(y_aff) == 1U`） | 历史秘密分支（**AUD-06**） | **已修复（v0.3.6）**：改为 `@ct.ct_select_byte(fp_sgn0(y_aff), b'\x03', b'\x02')` |
-| **V-13** | `crypto/p384/field.mbt:289-760` | `u384_ct_select` / `fp_add` / `fp_sub` / `fp_mont_mul` / `fp_inv` / `fn_add` / `fn_mont_mul` | 无分支 12×32-bit CIOS Montgomery + 公开指数链 $p-2$ / $n-2$ | **合规**（0 秘密分支） | 确认合规 |
+| **V-12** | `crypto/p256/curve.mbt:275-291` | `Point::encode_compressed` SEC1 前缀字节选择 | **秘密**（原实现使用 `if fp_sgn0(y_aff) == 1U`） | 历史秘密分支（**AUD-06**） | **已修复（v0.3.6）**：改为 `@ct.ct_select_byte(fp_sgn0(y_aff), b'\x03', b'\x02')` |
+| **V-13** | `crypto/p384/field.mbt:289-304,490-564,606-727` | `u384_ct_select` / `mont_mul` / `fp_add` / `fp_sub` / `fp_mul` / `fp_inv` / `fn_add` / `fn_mul` | 无分支 12×32-bit CIOS Montgomery + 公开指数链 $p-2$ / $n-2$ | **合规**（0 秘密分支） | 确认合规 |
 | **V-14** | `crypto/p384/curve.mbt:199-297` | `point_double` / 完备 `Point::add` / 4-bit 固定窗口 `Point::mul` | **公开**（完备无分支 Jacobian + 48B 固定 96 nibble × 16 项全线性扫描掩码选择） | **合规**（0 秘密分支/查表） | 确认合规 |
-| **V-15** | `crypto/p384/curve.mbt:306-325` | `Point::encode_compressed` SEC1 前缀字节选择 | **秘密**（原实现使用 `if fp_sgn0(y_aff) == 1U`） | 历史秘密分支（**AUD-06**） | **已修复（v0.3.6）**：改为 `@ct.ct_select_byte(fp_sgn0(y_aff), b'\x03', b'\x02')` |
+| **V-15** | `crypto/p384/curve.mbt:306-322` | `Point::encode_compressed` SEC1 前缀字节选择 | **秘密**（原实现使用 `if fp_sgn0(y_aff) == 1U`） | 历史秘密分支（**AUD-06**） | **已修复（v0.3.6）**：改为 `@ct.ct_select_byte(fp_sgn0(y_aff), b'\x03', b'\x02')` |
 | **V-16** | `crypto/x25519/{field,x25519}.mbt` | `montgomery_ladder`（`t = 254..0`）、`fe_cswap`、`ct_is_all_zero_32` | 固定 255 轮无分支 `fe_cswap`（位掩码 `0L - swap`）+ 10-limb 25.5-bit 无分支域算术 + 全量 OR 零点检测 | **合规**（0 秘密分支/查表） | 确认合规 |
-| **V-17** | `crypto/kdf/{hmac,hkdf,pbkdf2,blake2b,drbg}.mbt` | HMAC / HKDF / PBKDF2 / BLAKE2b / ChaCha20 DRBG | 固定轮 ARX（BLAKE2b `SIGMA[r%10][i]` 与 ChaCha20 均为公开轮下标）；HMAC `ipad`/`opad` 与 DRBG 棘轮状态均 `@ct.zeroize` | **合规**（0 秘密查表/分支） | 确认合规 |
-| **V-18** | `crypto/kdf/argon2id.mbt:159-354` | `argon2id_full_checked`（内存矩阵 `mem`、地址块与工作缓冲） | **RFC 9106 规范强制定义**：Pass 0 Slice 0–1 使用数据无关地址块（Argon2i）；Pass 0 Slice 2–3 与 Pass ≥ 1 使用数据相关块索引（Argon2d）以抗 ASIC/GPU | **RFC 规范边界**（透明披露；**AUD-06** 补齐清零） | **已加固（v0.3.6）**：返回前调用 `@ct.zeroize*` 清零全部 9 组中间缓冲与内存矩阵 |
-| **V-19** | `crypto/kdf/scrypt.mbt:129-254` | `scrypt_romix`（`j = X mod N` 查表 `v[j]`）与 `salsa20_8_core` | `salsa20_8_core` 为纯固定 8 轮 ARX；`ROMix` 中 `v[j]` 为 **RFC 7914 规范强制定义**的数据相关内存硬访问 | **RFC 规范边界**（透明披露；**AUD-06** 补齐清零） | **已加固（v0.3.6）**：返回前调用 `@ct.zeroize*` 清零 `v`/`x_buf`/`y_buf`/`tmp`/`b_out` |
+| **V-17** | `crypto/kdf/{hmac,hkdf,pbkdf2,blake2b,drbg}.mbt` | HMAC / HKDF / PBKDF2 / BLAKE2b / ChaCha20 DRBG | 固定轮 ARX（BLAKE2b `SIGMA[r%10][i]` 与 ChaCha20 均为公开轮下标）；HMAC `ipad`/`opad` 与 DRBG 棘轮状态均 `@ct.zeroize`（注：HMAC 的 `ipad`/`opad` 随后馈入流式哈希状态） | **合规**（0 秘密查表/分支） | 确认合规 |
+| **V-18** | `crypto/kdf/argon2id.mbt:159-354` | `argon2id_full_checked`（内存矩阵 `mem`、地址块与工作缓冲） | **RFC 9106 规范强制定义**：Pass 0 Slice 0–1 使用数据无关地址块（Argon2i）；Pass 0 Slice 2–3 与 Pass ≥ 1 使用数据相关块索引（Argon2d）以抗 ASIC/GPU | **RFC 规范边界**（透明披露；**AUD-06** 补齐清零） | **已加固（v0.3.6 / v0.4.1）**：返回前调用 `@ct.zeroize*` 清零全部 9 组中间缓冲与内存矩阵，并拦截 `tag_len > 0x7FFFFF00` 溢出 |
+| **V-19** | `crypto/kdf/scrypt.mbt:18-97,129-178,189-252` | `scrypt_salsa20_8_core` / `scrypt_romix`（`j = X mod N` 查表 `v[j]`） / `scrypt_checked` | `scrypt_salsa20_8_core` 为纯固定 8 轮 ARX；`ROMix` 中 `v[j]` 为 **RFC 7914 规范强制定义**的数据相关内存硬访问 | **RFC 规范边界**（透明披露；**AUD-06** 补齐清零） | **已加固（v0.3.6 / v0.4.1）**：返回前调用 `@ct.zeroize*` 清零 `v`/`x_buf`/`y_buf`/`tmp`/`b_out`，并拦截 `dk_len > 0x7FFFFF00` 溢出 |
 | **V-20** | `voprf/{dleq,protocol}.mbt` | `generate_proof_with_r` / `verify_proof` / `derive_proof_r` | 标量乘全经 V-08/V-11/V-14 恒定时间路径；DLEQ 挑战比对走 `@ct.ct_eq`；Hedged DLEQ Nonce 绑定 `seed \|\| sk \|\| info \|\| blinded[]`（**AUD-01**） | **合规** | 确认合规 |
 | **V-21** | `privacypass/privacypass.mbt:317,472-492` | `Issuer::verify_and_redeem` & `NonceRegistry::is_spent` | `token_key_id`、`challenge_digest`、`authenticator` 全部走 `@ct.ct_eq`，严格先验签后标记 Nonce 防污染 | **合规** | 确认合规 |
-| **V-22** | `opaque/{ake,envelope}.mbt` | `recover_envelope`、`generate_ke3`、`server_finish`、`generate_ke2_for_unknown_user` | `Envelope.auth_tag`、`KE2.server_mac`、`KE3.client_mac` 全走 `@kdf.ct_equal`（委托 `@ct.ct_eq`）；未知用户执行完整假凭证 + OPRF + 3DH 产出等长 Fake `KE2` | **合规** | 确认合规 |
-| **V-23** | `frost/{nonce,dkg,signing}.mbt` | `SigningNonces::consume`、`dkg_part2`、`sign`、`aggregate` | `SigningNonces` 消费瞬间覆写清零防二次复用；`dkg_part2` 结束立即清零秘密多项式；`aggregate` 仅处理公开承诺与公开验证份额 | **合规** | 确认合规 |
+| **V-22** | `opaque/{ake,envelope}.mbt` | `recover_envelope`、`generate_ke3`、`server_finish`、`generate_ke2_for_unknown_user` | `Envelope.auth_tag`、`KE2.server_mac`、`KE3.client_mac` 全走 `@kdf.ct_equal`（委托 `@ct.ct_eq`）；`generate_ke2_for_unknown_user` 采用预置常量有效假公钥 `dummy_client_public_key` + 随机 `masking_key` + 全零 `Envelope`（RFC 9807 §6.3.2.2），与已知用户 `generate_ke2` 执行**完全相同的 6 次椭圆曲线标量乘** | **已加固（v0.4.1）** | 消除未知用户额外密钥派生引起的 +7%–13% 时序差 |
+| **V-23** | `frost/{nonce,dkg,signing}.mbt` | `SigningNonces::consume`、`dkg_part2`、`sign`、`aggregate` | `SigningNonces::consume`（`nonce.mbt:79-80`）与 `dkg_part2`（`dkg.mbt:329-332`）立即以 `(ops.scalar_zero)()` 覆写结构体/数组槽位并置 `used = true`，阻断逻辑复用；`frost` 未直接依赖 `crypto/ct`（因 `p256::Scalar` 为不可变值结构体，旧堆副本交由宿主 GC 回收，与 §5-C 声明一致）；`aggregate` 仅处理公开承诺与公开验证份额 | **合规（逻辑防复用 + GC 边界声明）** | 确认合规 |
 | **V-24** | 显式边界验证与十六进制编解码（`from_bytes` / `decode` / `hex_encode`） | `Scalar::from_bytes_canonical`、`Point::decode*`、`hex_encode` | 仅作用于显式外部 Wire 输入的规范性校验（结果即 API 错误码）或显式测试/日志序列化工具 | **声明边界**（见 §5-B） | 声明合规 |
 
 **总评**：全部椭圆曲线点乘、域算术、标量规约、SHA-2、X25519、HMAC/HKDF/PBKDF2/BLAKE2b/DRBG 及 MAC/Tag 校验热路径均实现 **0 秘密相关表下标、0 秘密相关控制流分支**；历史检出的 AUD-04 与 AUD-06 共 5 处细节分支/清零缺陷已全部修复并锁定回归。
@@ -58,8 +58,9 @@
 2. **完备无分支群加法与 CIOS Montgomery 算术**：
    - P-256（8×32-bit limb）与 P-384（12×32-bit limb）的 `Point::add` 同时计算一般加法与倍点结果，并用无分支 `point_ct_select` 依次覆盖 `h == 0 && r == 0`、`P == O`、`Q == O` 全部退化情况；
    - Ristretto255 的 `raw_sub8`、`Scalar::add`/`sub`/`sc_mont_mul` 与 `Point::encode` 全程采用 64-bit 无符号借位传播与位掩码选择。
-3. **防 DSE 内存清零（`crypto/ct::zeroize*`）**：
-   - 所有清零例程在写零后将结果累加到模块级可变变量，阻止编译器将敏感缓冲清零识别为死存储而优化消除；已覆盖 `argon2id`、`scrypt`、`hmac`、`drbg`、`frost/nonce`、`frost/dkg` 与 `frost/signing`。
+3. **防 DSE 内存清零与逻辑槽位擦除（`crypto/ct::zeroize*` & `frost`）**：
+   - `crypto/ct::zeroize*` 在写零后将结果累加到模块级可变变量，阻止编译器将敏感缓冲清零识别为死存储而优化消除；已覆盖 `crypto/kdf` 全部可变工作缓冲（`argon2id`、`scrypt`、`hmac`、`drbg`）；
+   - `frost/nonce.mbt`（`SigningNonces::consume`）与 `frost/dkg.mbt`（`dkg_part2`）在消费后立即将秘密标量槽位覆写为 `(ops.scalar_zero)()` 并置 `used = true`，阻断一切逻辑复用或后续访问（前序不可变 `Scalar` 堆对象按 §5-C 边界交由宿主 GC 回收）。
 
 ---
 
@@ -126,5 +127,5 @@
 ## 6. 回归与互操作验证链
 
 - `moon fmt --check`、`moon info`（17 包 `.mbti` 0 意外漂移）、`moon check -d`（0 警告）；
-- `moon test --target wasm/js/native -d`：**193 / 193 PASS**（三端一致，0 失败）；
+- `moon test --target wasm/js/native -d`：**194 / 194 PASS**（三端一致，0 失败）；
 - 跨语言双向互操作：**OpenSSL 3.5.6（10/10）** + **纯 Python RFC 预言机（11/11）** + **Go Cloudflare CIRCL（20/20，CI）** + **Rust ZcashFoundation FROST（8/8，CI）**。

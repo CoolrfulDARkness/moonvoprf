@@ -8,7 +8,7 @@
 
 **核心原理**：
 1. **批量压缩健全性（RFC 9497 §2.2，`voprf/dleq.mbt`）**：
-   - 直接对 $m$ 对 $(C_i, D_i)$ 逐个做 Chaum-Pedersen 证明开销为 $O(m)$ 证明体积；RFC 9497 先用 `compute_seed` 将服务端公钥 $B_m$ 绑定，再对每项派生伪随机权重 $d_i = \text{HashToScalar}(\text{seed} \parallel i \parallel C_i \parallel D_i \parallel \text{"Composite"})$，构造线性组合 $M = \sum d_i C_i$、$Z = \sum d_i D_i$，从而将批量等价性归约到单一常量体积（`64 B`）的 DLEQ 证明 $(c, s)$：验证 $c \stackrel{?}{=} H(B_m \parallel M \parallel Z \parallel t_2 \parallel t_3 \parallel \text{"Challenge"})$，其中 $t_2 = s G - c B_m$、$t_3 = s M - c Z$。
+   - 直接对 $m$ 对 $(C_i, D_i)$ 逐个做 Chaum-Pedersen 证明开销为 $O(m)$ 证明体积；RFC 9497 先用 `compute_seed` 将服务端公钥 $B_m$ 绑定，再对每项派生伪随机权重 $d_i = \text{HashToScalar}(\text{seed} \parallel i \parallel C_i \parallel D_i \parallel \text{"Composite"})$，构造线性组合 $M = \sum d_i C_i$、$Z = \sum d_i D_i$，从而将批量等价性归约到单一常量体积（Ristretto255 / P-256 为 `64 B`，P-384 为 `96 B`）的 DLEQ 证明 $(c, s)$：由于证明方计算 $s = r - c \cdot k \pmod q$，验证方校验 $c \stackrel{?}{=} H(B_m \parallel M \parallel Z \parallel t_2 \parallel t_3 \parallel \text{"Challenge"})$，其中 $t_2 = s G + c B_m$、$t_3 = s M + c Z$。
    - 若任意单个 $D_j \ne k C_j$，由于 $d_j$ 在确定 $(C_j, D_j)$ 后由随机预言机生成，攻击者使 $\sum d_i (D_i - k C_i) = \mathcal{O}$ 的概率仅为 $1/q \approx 2^{-252}$。
 2. **Hedged Nonce 防止私钥恢复（`voprf/protocol.mbt::derive_proof_r`）**：
    - DLEQ 响应方程为 $s = r - c \cdot k \pmod q$。若服务端两次对不同盲化元素（或不同 POPRF `info`）意外复用同一 `seed`，而旧式派生只算 $r = H(\text{seed} \parallel k)$，则两次证明共享同一 $r$ 但拥有不同挑战 $c_1 \ne c_2$，攻击者只需一步即可反解服务端长期私钥：$k = (s_1 - s_2)(c_2 - c_1)^{-1} \bmod q$。
@@ -35,7 +35,7 @@
    - RFC 9807 OPAQUE 的第一阶段本质就是 RFC 9497 **Base OPRF（Mode `0x00`）**。我们在 `7342711` 中彻底删除了独立的 `moonopaque/oprf` 副本，`opaque` 直接调用 `@voprf.{oprf_blind, oprf_blind_with_scalar, oprf_blind_evaluate, oprf_finalize, derive_key_pair_for_mode(..., Mode::Oprf, ...), validate_public_key}`；`ClientRegistrationState` 与 `ClientLoginState` 内部直接持有 `@voprf.BlindState`，实现 0 份重复 OPRF 代码且 9/9 RFC 9807 Appendix C 官方向量逐字节通过。
 2. **抗用户枚举 Fake `KE2`（RFC 9807 §6.3.2.2 & §10.9，`generate_ke2_for_unknown_user`）**：
    - 若服务端对不存在的用户名直接返回 `404 User Not Found` 或跳过 OPRF 计算，攻击者可通过响应或时序批量枚举注册邮箱。
-   - 本实现对未知用户使用长期秘密 `oprf_seed` 与 `credential_identifier` 确定性派生伪造记录并照常执行完整的 OPRF 盲求值 + 3DH 密钥协商，返回与真实用户**字节长度与结构完全一致**的 `KE2`（Ristretto255/Curve25519 均 `320 B`，P-256 均 `259 B`）。客户端解盲后解封 Envelope 时在恒定时间比对 `auth_tag` 失败（`InvalidEnvelopeTag`）——这与“用户存在但口令错误”的表现完全不可区分。
+   - 本实现严格遵循 RFC 9807 §6.3.2.2：对未知用户由当次 `random_bytes` 派生 `masking_nonce`、`server_nonce`、`server_keyshare_seed` 与随机 `fake_masking_key`，搭配预置常量有效假公钥（`dummy_client_public_key`）与全零 `Envelope` 构造假记录，照常执行完整的 OPRF 盲求值 + 3DH 密钥协商（与已知用户 `generate_ke2` 执行**完全相同的 6 次椭圆曲线标量乘**，无额外密钥派生时序差），返回与真实用户**字节长度与结构完全一致**的 `KE2`（Ristretto255/Curve25519 均 `320 B`，P-256 均 `259 B`）。客户端解盲后解封 Envelope 时在恒定时间比对 `auth_tag` 失败（`InvalidEnvelopeTag`）——这与“用户存在但口令错误”的表现完全不可区分。
 
 ---
 
@@ -61,7 +61,7 @@
    - 所有秘密比较走无分支异或累加（`crypto/ct::ct_eq`）；
    - 标量乘全部采用 **4-bit 固定窗口 + 全表恒定时间查表**（绝不使用 secret-dependent `double-and-add` 分支或查表索引）；
    - P-256 与 P-384 均使用完备无分支 Jacobian 点加公式、CIOS Montgomery 算术与 `@ct.ct_select_byte` 压缩前缀选择；Ristretto255 的 `raw_sub8`、`Scalar::add` 与 `sc_mont_mul` 已全部消除数据相关分支；
-   - 敏感缓冲（含 `argon2id`/`scrypt` 中间状态）、FROST `SigningNonces` 与 DKG 多项式均在消费后主动覆写清零（带防死代码消除 sink）；同时透明披露 RFC 9106 Argon2id 后半段与 RFC 7914 scrypt `ROMix` 的数据相关内存硬寻址系 RFC 规范强制定义的抗 ASIC 特性。
+   - `crypto/kdf` 可变敏感工作缓冲（`argon2id`/`scrypt`/`hmac`/`drbg`）均在返回前主动调用 `@ct.zeroize*`（带防死代码消除 sink）原地覆写清零；`frost` 的 `SigningNonces` 与 DKG 多项式在消费后立即以 `(ops.scalar_zero)()` 覆写槽位阻断逻辑复用；同时透明披露 RFC 9106 Argon2id 后半段与 RFC 7914 scrypt `ROMix` 的数据相关内存硬寻址系 RFC 规范强制定义的抗 ASIC 特性。
 2. **我们明确声明运行时的物理边界（Non-Goals）**：
    - 我们**绝不夸大声称**纯高级语言编译到 JS JIT / Wasm VM / 带 GC 托管堆后能提供等价于手写汇编 + HSM 的硬件周期级恒定时间或零拷贝物理擦除保证——JIT 推测编译或 GC 搬移属于宿主运行时信任基（TCB）。
    - 同时，因为本库坚持 100% Zero-FFI 跨三端可移植，**真随机源（CSPRNG）与多节点持久化 `NonceRegistry` 由宿主集成层提供**（例如浏览器 WebCrypto `crypto.getRandomValues`、Node `node:crypto`、Redis `SET NX`）。

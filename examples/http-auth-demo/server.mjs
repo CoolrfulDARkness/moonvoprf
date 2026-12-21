@@ -148,11 +148,31 @@ export async function startAuthServer(options = {}) {
   }
   const [ppIssuerHandle, ppPublicKeyHex, ppTokenKeyIdHex] = ppInitRes.fields;
 
-  // In-memory state for this server instance
+  // In-memory state for this server instance (bounded to prevent memory leaks)
+  const MAX_OBSERVED_BODIES = 64;
+  const MAX_PENDING_LOGINS = 1024;
+  const PENDING_LOGIN_TTL_MS = 5 * 60 * 1000;
+  const EXPECTED_RECORD_HEX_LEN = opaqueSuite === "p256" ? 258 : 384; // 129 B for P-256, 192 B for R255/X25519
+  const HEX_RE = /^[0-9a-fA-F]+$/;
+
   const users = new Map(); // username -> { recordHex, credId, clientId }
-  const pendingLogins = new Map(); // loginSessionId -> { serverHandle, username }
+  const pendingLogins = new Map(); // loginSessionId -> { serverHandle, username, createdAt }
   const establishedSessions = new Map(); // sessionId -> { username, sessionKeyHex }
-  const observedRequestBodies = []; // raw bodies for audit assertions in tests
+  const observedRequestBodies = []; // bounded ring buffer of raw bodies for audit assertions in tests
+
+  function prunePendingLogins() {
+    const now = Date.now();
+    for (const [id, entry] of pendingLogins) {
+      if (now - entry.createdAt > PENDING_LOGIN_TTL_MS) {
+        pendingLogins.delete(id);
+      }
+    }
+    while (pendingLogins.size >= MAX_PENDING_LOGINS) {
+      const oldestKey = pendingLogins.keys().next().value;
+      if (oldestKey === undefined) break;
+      pendingLogins.delete(oldestKey);
+    }
+  }
 
   const server = http.createServer(async (req, res) => {
     try {
@@ -186,6 +206,9 @@ export async function startAuthServer(options = {}) {
       }
 
       const { rawText, body } = await readJsonBody(req);
+      if (observedRequestBodies.length >= MAX_OBSERVED_BODIES) {
+        observedRequestBodies.shift();
+      }
       observedRequestBodies.push({ method, pathname, rawText });
 
       // -----------------------------------------------------------------------
@@ -229,8 +252,12 @@ export async function startAuthServer(options = {}) {
         if (typeof username !== "string" || username.length === 0) {
           return sendJson(res, 400, { error: "MissingUsername" });
         }
-        if (typeof registration_record_hex !== "string" || registration_record_hex.length === 0) {
-          return sendJson(res, 400, { error: "MissingRegistrationRecord" });
+        if (
+          typeof registration_record_hex !== "string" ||
+          registration_record_hex.length !== EXPECTED_RECORD_HEX_LEN ||
+          !HEX_RE.test(registration_record_hex)
+        ) {
+          return sendJson(res, 400, { error: "InvalidRegistrationRecord" });
         }
         if (users.has(username)) {
           return sendJson(res, 409, { error: "UserAlreadyRegistered" });
@@ -296,7 +323,8 @@ export async function startAuthServer(options = {}) {
         }
         const [serverHandle, ke2Hex] = ke2Res.fields;
         const loginSessionId = randHex(16);
-        pendingLogins.set(loginSessionId, { serverHandle, username });
+        prunePendingLogins();
+        pendingLogins.set(loginSessionId, { serverHandle, username, createdAt: Date.now() });
 
         // Identical HTTP 200 response schema for known & unknown users!
         return sendJson(res, 200, {
@@ -412,6 +440,7 @@ export async function startAuthServer(options = {}) {
     }
   });
 
+  server.keepAliveTimeout = 60_000;
   await new Promise((resolve, reject) => {
     server.once("error", reject);
     server.listen(port, host, () => {

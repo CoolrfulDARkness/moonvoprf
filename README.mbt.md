@@ -60,7 +60,7 @@ moon run --target wasm cmd/main
 6. RFC 9591 FROST 2-of-3 Pedersen DKG + 门限签名 + Identifiable Abort 捕获作弊节点 `[3]` + Nonce 复用拦截；
 7. 综合对抗安全演练（伪造 DLEQ / 非规范 Ristretto255 / POPRF `info` 替换）。
 
-### 2. 运行全量三端零警告回归测试（193/193 PASS）
+### 2. 运行全量三端零警告回归测试（194/194 PASS）
 ```bash
 moon info && moon fmt --check && moon check -d
 moon test --target wasm -d
@@ -99,7 +99,7 @@ python -m http.server 8080
 # 打开 http://localhost:8080/examples/web-demo/
 ```
 
-### 5. 验证已发布 `mooncakes.io` 包外部消费端（`examples/consumer`，`moonvoprf@0.4.0`，4/4 PASS）
+### 5. 验证已发布 `mooncakes.io` 包外部消费端（`examples/consumer`，`moonvoprf@0.4.1`，4/4 PASS）
 ```bash
 cd examples/consumer
 moon update && moon check -d
@@ -107,7 +107,7 @@ moon test --target wasm -d
 moon test --target js -d
 ```
 
-> **发布包一致性说明**：自 `0.3.1` 起，发布包内随附的 `examples/consumer/moon.mod` 与 `examples/async_auth_server/moon.mod` 与包自身版本**保持同一 pin**（`0.4.0` 包内为 `@0.4.0`），不再出现「包内 pin 落后于包版本」的情况。历史说明：`0.3.0` 包内嵌的 `examples/consumer/moon.mod` 记录的是当时的 `0.2.0`，属该版本的既成快照，已在 `0.3.1` 修正。`examples/` 目录无法通过 `moon.mod` 字段排除（当前 MoonBit 工具链的清单解析器不接受 `include` / `exclude` 键，实测报 `Unexpected key` 错误），因此「发布包内嵌 `examples/`」是既成事实；保证包内 pin 与包版本一致，是可控范围内的正确做法。
+> **发布包一致性说明**：自 `0.3.1` 起，发布包内随附的 `examples/consumer/moon.mod` 与 `examples/async_auth_server/moon.mod` 与包自身版本**保持同一 pin**（`0.4.1` 包内为 `@0.4.1`），不再出现「包内 pin 落后于包版本」的情况。历史说明：`0.3.0` 包内嵌的 `examples/consumer/moon.mod` 记录的是当时的 `0.2.0`，属该版本的既成快照，已在 `0.3.1` 修正。`examples/` 目录无法通过 `moon.mod` 字段排除（当前 MoonBit 工具链的清单解析器不接受 `include` / `exclude` 键，实测报 `Unexpected key` 错误），因此「发布包内嵌 `examples/`」是既成事实；保证包内 pin 与包版本一致，是可控范围内的正确做法。
 
 ### 6. 代码调用示例（统一协议栈）
 ```moonbit nocheck
@@ -136,7 +136,7 @@ let (r1_sec, r1_pkg) = @frost.dkg_part1(ops, 1, 3, 2, drbg).unwrap()
 
 ---
 
-## 实测性能与产物体积速览（`v0.4.0`，全量恒定时间）
+## 实测性能与产物体积速览（`v0.4.1`，全量恒定时间）
 
 > 完整 23 项 Wasm / Native MSVC 基准与 24 项逐访问点恒定时间核查台账见 [`docs/CONSTANT_TIME.md`](docs/CONSTANT_TIME.md)。
 
@@ -170,7 +170,7 @@ let (r1_sec, r1_pkg) = @frost.dkg_part1(ops, 1, 3, 2, drbg).unwrap()
 ## 仓库架构与文档导航
 
 ```text
-moonvoprf/                          # 17 packages · Zero external deps · 193/193 tests (3 targets)
+moonvoprf/                          # 17 packages · Zero external deps · 194/194 tests (3 targets)
 ├── crypto/                         # 单一共享密码底座（ZERO duplicate SHA-2 / Ristretto255 / P-256 / P-384 / OPRF）
 │   ├── ct/                         # 无分支恒定时间原语与防 DSE 内存清零
 │   ├── sha2/                       # FIPS 180-4 SHA-256 / SHA-384 / SHA-512 + RFC 9380 expand_message_xmd
@@ -218,7 +218,7 @@ moonvoprf/                          # 17 packages · Zero external deps · 193/1
 
 - **参与环节**：文档撰写与校对（`README.md`、`docs/*.md`、`THIRD_PARTY_NOTICES.md`）、CI 工作流与辅助脚本配置（`.github/workflows/`、`scripts/`、`harness/`）、零重复合并中的机械性重构与接口对齐、测试用例的组织与补充、代码评审意见的整理。
 - **密码学结论由可执行证据判定，不由助手自述判定**：所有协议实现须逐字节通过 RFC 9497（`voprf/` 全部 24 组官方向量，覆盖 ristretto255-SHA512、P256-SHA256 与 P384-SHA384 三套件）、RFC 9807（`opaque/` 全部 9 组官方向量）、RFC 9591（`frost/` Appendix E.3 & E.4）与 RFC 9578（`privacypass/` Appendix A.1 全部 5 组 VOPRF(P-384, SHA-384) 端到端官方向量 + Wire 格式与核销语义）官方向量；并由 `harness/interop_rfc_suite.py` 这一**零 pip 依赖纯 Python 独立预言机**对同一批 Wire 帧做差分复核，`harness/interop_openssl.py` 另行与 OpenSSL 3.5.6 实时双向对拍。
-- **门禁式人工核验**：每组改动须依次通过 `moon fmt --check`、`moon info` + `git diff --exit-code -- '*.mbti'`（确认公开 ABI 未被意外改动）、`moon check -d`（警告即失败）与 `moon test -d`（Wasm / JS / Native 三端，共 193 项）；任一环节不通过即视为未完成。
+- **门禁式人工核验**：每组改动须依次通过 `moon fmt --check`、`moon info` + `git diff --exit-code -- '*.mbti'`（确认公开 ABI 未被意外改动）、`moon check -d`（警告即失败）与 `moon test -d`（Wasm / JS / Native 三端，共 194 项）；任一环节不通过即视为未完成。
 - **范围界定**：助手不产出任何「密码学安全性已获证明」的独立论断；威胁模型与残余风险由维护者确认（见 [`docs/SECURITY_AUDIT.md`](docs/SECURITY_AUDIT.md)），且本项目**尚未经过独立第三方商业密码审计**（见上节「威胁模型与非目标」）。
 
 ---

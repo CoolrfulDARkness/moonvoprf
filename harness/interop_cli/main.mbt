@@ -40,6 +40,9 @@ fn hex_nibble(c : Int32) -> Int32 {
 
 ///|
 fn from_hex(s : String) -> Bytes {
+  if s.length() % 2 != 0 {
+    abort("odd hex string length")
+  }
   let n = s.length() / 2
   let out = FixedArray::make(n, b'\x00')
   for i = 0; i < n; i = i + 1 {
@@ -48,6 +51,13 @@ fn from_hex(s : String) -> Bytes {
     out[i] = ((hi << 4) | lo).to_byte()
   }
   Bytes::from_array(out)
+}
+
+///|
+fn require_args(args : Array[String], expected : Int32, usage : String) -> Unit {
+  if args.length() < expected {
+    abort("insufficient CLI arguments: expected \{expected}, usage: \{usage}")
+  }
 }
 
 ///|
@@ -240,7 +250,9 @@ fn main {
   let cmd = args[1]
   match cmd {
     "voprf-keypair" => {
-      // voprf-keypair <suite> <mode> <seed_hex> <info_hex>
+      require_args(
+        args, 6, "voprf-keypair <suite> <mode> <seed_hex> <info_hex>",
+      )
       let suite = parse_voprf_suite(args[2])
       let mode = parse_voprf_mode(args[3])
       let seed = from_hex(args[4])
@@ -250,7 +262,7 @@ fn main {
       emit("PK", kp.pk)
     }
     "voprf-blind" => {
-      // voprf-blind <suite> <mode> <input_hex> <seed_hex>
+      require_args(args, 6, "voprf-blind <suite> <mode> <input_hex> <seed_hex>")
       let suite = parse_voprf_suite(args[2])
       let mode = parse_voprf_mode(args[3])
       let input = from_hex_opt(args[4])
@@ -264,7 +276,9 @@ fn main {
       emit("BLINDED", st.blinded_element)
     }
     "voprf-eval" => {
-      // voprf-eval <suite> <mode> <sk_hex> <pk_hex> <blinded_hex> <info_hex> <proof_seed_hex>
+      require_args(
+        args, 9, "voprf-eval <suite> <mode> <sk_hex> <pk_hex> <blinded_hex> <info_hex> <proof_seed_hex>",
+      )
       let suite = parse_voprf_suite(args[2])
       let mode = parse_voprf_mode(args[3])
       let sk = from_hex(args[4])
@@ -304,7 +318,9 @@ fn main {
       }
     }
     "voprf-finalize" => {
-      // voprf-finalize <suite> <mode> <input_hex> <blind_hex> <blinded_hex> <pk_hex> <evaluated_hex> <info_hex> <proof_hex>
+      require_args(
+        args, 11, "voprf-finalize <suite> <mode> <input_hex> <blind_hex> <blinded_hex> <pk_hex> <evaluated_hex> <info_hex> <proof_hex>",
+      )
       let suite = parse_voprf_suite(args[2])
       let mode = parse_voprf_mode(args[3])
       let input = from_hex_opt(args[4])
@@ -346,7 +362,9 @@ fn main {
       }
     }
     "voprf-full-eval" => {
-      // voprf-full-eval <suite> <mode> <sk_hex> <input_hex> <info_hex>
+      require_args(
+        args, 7, "voprf-full-eval <suite> <mode> <sk_hex> <input_hex> <info_hex>",
+      )
       let suite = parse_voprf_suite(args[2])
       let mode = parse_voprf_mode(args[3])
       let sk = from_hex(args[4])
@@ -361,7 +379,9 @@ fn main {
       emit("OUTPUT", out)
     }
     "pp-client-req" => {
-      // pp-client-req <issuer_pk_hex> <issuer_name_hex> <redemption_ctx_hex> <origin_info_hex> <nonce_hex> <blind_seed_hex>
+      require_args(
+        args, 8, "pp-client-req <issuer_pk_hex> <issuer_name_hex> <redemption_ctx_hex> <origin_info_hex> <nonce_hex> <blind_seed_hex>",
+      )
       let suite = @voprf.CipherSuite::P384Sha384
       let issuer_pk = from_hex(args[2])
       let issuer_name = from_hex(args[3])
@@ -378,7 +398,9 @@ fn main {
       emit("CHALLENGE_DIGEST", try! chal.context_digest())
     }
     "pp-client-fin" => {
-      // pp-client-fin <issuer_pk_hex> <issuer_name_hex> <redemption_ctx_hex> <origin_info_hex> <nonce_hex> <blind_seed_hex> <token_resp_hex>
+      require_args(
+        args, 9, "pp-client-fin <issuer_pk_hex> <issuer_name_hex> <redemption_ctx_hex> <origin_info_hex> <nonce_hex> <blind_seed_hex> <token_resp_hex>",
+      )
       let suite = @voprf.CipherSuite::P384Sha384
       let issuer_pk = from_hex(args[2])
       let issuer_name = from_hex(args[3])
@@ -408,7 +430,9 @@ fn main {
       }
     }
     "pp-issuer-issue" => {
-      // pp-issuer-issue <seed_hex> <key_info_hex> <token_req_hex> <proof_seed_hex>
+      require_args(
+        args, 6, "pp-issuer-issue <seed_hex> <key_info_hex> <token_req_hex> <proof_seed_hex>",
+      )
       let suite = @voprf.CipherSuite::P384Sha384
       let seed = from_hex(args[2])
       let key_info = from_hex_opt(args[3])
@@ -422,7 +446,9 @@ fn main {
       emit("TOKEN_RESPONSE", resp.encode())
     }
     "pp-issuer-verify" => {
-      // pp-issuer-verify <seed_hex> <key_info_hex> <token_hex> <issuer_name_hex> <redemption_ctx_hex> <origin_info_hex>
+      require_args(
+        args, 8, "pp-issuer-verify <seed_hex> <key_info_hex> <token_hex> <issuer_name_hex> <redemption_ctx_hex> <origin_info_hex>",
+      )
       let suite = @voprf.CipherSuite::P384Sha384
       let seed = from_hex(args[2])
       let key_info = from_hex_opt(args[3])
@@ -449,7 +475,7 @@ fn main {
       }
     }
     "frost-sign" => {
-      // frost-sign <suite> <msg_hex> <seed_hex>
+      require_args(args, 5, "frost-sign <suite> <msg_hex> <seed_hex>")
       let suite = args[2]
       let msg = from_hex_opt(args[3])
       let seed = from_hex(args[4])
@@ -461,7 +487,7 @@ fn main {
       }
     }
     "frost-verify" => {
-      // frost-verify <suite> <pk_hex> <sig_hex> <msg_hex>
+      require_args(args, 6, "frost-verify <suite> <pk_hex> <sig_hex> <msg_hex>")
       let suite = args[2]
       let pk_bytes = from_hex(args[3])
       let sig_bytes = from_hex(args[4])

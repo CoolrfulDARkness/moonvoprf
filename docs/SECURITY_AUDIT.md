@@ -20,12 +20,12 @@
 
 ## 2. 跨协议纵深防御机制核查（OPAQUE & FROST & 底层原语）
 
-除上述专门提交修复的 5 项高危/中危缺陷外，全栈在合入与重构审计中同时落实以下协议级安全防线：
+除上述专门提交修复的 6 项高危/中危缺陷外，全栈在合入与重构审计中同时落实以下协议级安全防线：
 
 1. **Privacy Pass Nonce 污染防护（`privacypass/privacypass.mbt::Issuer::verify_and_redeem`）**：
    - 严格先以 `@ct.ct_eq` 验证 `token_key_id`、`challenge_digest` 与重算的 VOPRF `authenticator`，**仅在全部认证通过后**才调用 `spent_nonces.mark_spent(token.nonce)`，防止攻击者携带随机伪造令牌预先抢注并销毁合法用户的未用 Nonce。
 2. **OPAQUE-3DH 抗用户枚举与恒定时间 MAC（`opaque/ake.mbt`, `opaque/envelope.mbt`）**：
-   - `generate_ke2_for_unknown_user` 使用 `oprf_seed` + `credential_identifier` 派生确定性假凭证并生成与真实用户**字节长度完全一致**（Ristretto255/Curve25519 均 `320 B`、P-256 均 `259 B`）的 Fake `KE2`，未知用户与错口令在客户端均统一以 `InvalidEnvelopeTag` 终止；
+   - `generate_ke2_for_unknown_user` 由当次 `random_bytes` 派生 `masking_nonce`/`server_nonce`/`server_keyshare_seed`/`fake_masking_key`，搭配预置常量有效假公钥 `dummy_client_public_key` 与全零 `Envelope`（RFC 9807 §6.3.2.2），与已知用户 `generate_ke2` 执行**完全相同的 6 次椭圆曲线标量乘**并产出字节长度完全一致（Ristretto255/Curve25519 均 `320 B`、P-256 均 `259 B`）的 Fake `KE2`，未知用户与错口令在客户端均统一以 `InvalidEnvelopeTag` 终止；
    - `Envelope.auth_tag`、`KE2.server_mac`、`KE3.client_mac` 全部走恒定时间比对，1-bit 篡改即刻阻断。
 3. **FROST 一次性 Nonce 强制清零与 DKG Split-View 防御（`frost/nonce.mbt`, `frost/dkg.mbt`, `frost/signing.mbt`）**：
    - `SigningNonces` 所有秘密字段均为 `priv`，首次 `sign()` 通过 `consume()` 立刻将 `hiding` / `binding` 覆写为 `scalar_zero` 并置位 `used = true`，任何二次复用尝试必返 `Err(NonceAlreadyUsed)`，杜绝 Schnorr Nonce 复用私钥泄漏；
@@ -64,4 +64,4 @@
 3. **分布式防双花持久化责任**：
    - `privacypass::NonceRegistry` 是用于教学、测试与单实例验证的内存参考实现；多副本生产网关必须将已核销的 32 字节 `nonce` 原子写入共享持久化存储（如 Redis `SET NX` / 数据库唯一约束）以防跨节点重放。
 4. **独立第三方形式化审计状态**：
-   - 本项目已通过全部官方 IETF 测试向量、OpenSSL 3.5.6 实时双向对拍及 75+ 项内部红队对抗回归测试，但**尚未经过外部独立第三方商业密码审计机构认证**。在保护高价值生产资金前，请结合自身威胁模型完成独立代码评审。
+   - 本项目已通过全部官方 IETF 测试向量、OpenSSL 3.5.6（10/10）、纯 Python RFC 预言机（11/11）、Go Cloudflare CIRCL（20/20）、Rust Zcash FROST（8/8）实时双向对拍及 95+ 项内部红队对抗回归测试，但**尚未经过外部独立第三方商业密码审计机构认证**。在保护高价值生产资金前，请结合自身威胁模型完成独立代码评审。

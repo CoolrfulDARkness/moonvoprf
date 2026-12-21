@@ -12,7 +12,7 @@ fn argon2_h_prime(input : Bytes, tau : Int32) -> Bytes {
   if tau <= 64 {
     return blake2b(concat_bytes([tau_le, input]), tau)
   }
-  let r = (tau + 31) / 32 - 2
+  let r = ((tau.to_int64() + 31L) / 32L - 2L).to_int()
   let out = FixedArray::make(tau, b'\x00')
   let mut v = blake2b(concat_bytes([tau_le, input]), 64)
   for j in 0..<32 {
@@ -166,7 +166,11 @@ pub fn argon2id_full_checked(
   parallelism : Int32,
   tag_len : Int32,
 ) -> Bytes? {
-  if parallelism < 1 || t_cost < 1 || tag_len < 4 || m_cost_kib < 8 {
+  if parallelism < 1 ||
+    t_cost < 1 ||
+    tag_len < 4 ||
+    tag_len > 0x7FFFFF00 ||
+    m_cost_kib < 8 {
     return None
   }
   let p64 = parallelism.to_int64()

@@ -194,7 +194,12 @@ pub fn scrypt_checked(
   p : Int32,
   dk_len : Int32,
 ) -> Bytes? {
-  if n <= 1 || (n & (n - 1)) != 0 || r <= 0 || p <= 0 || dk_len <= 0 {
+  if n <= 1 ||
+    (n & (n - 1)) != 0 ||
+    r <= 0 ||
+    p <= 0 ||
+    dk_len <= 0 ||
+    dk_len > 0x7FFFFF00 {
     return None
   }
   let max_int32 = 0x7FFFFFFFL
