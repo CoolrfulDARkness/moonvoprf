@@ -51,6 +51,8 @@
 
 ## 4. 残余风险边界、威胁模型与非目标（Threat Model & Non-Goals）
 
+> 逐访问点 24 项完整恒定时间核查台账与 Wasm / Native MSVC 实测性能基线见 [`docs/CONSTANT_TIME.md`](CONSTANT_TIME.md)。
+
 本库坚持诚实透明的安全工程边界声明：
 
 1. **算法级恒定时间 vs. 运行时微架构侧信道与内存硬 KDF 规范边界**：

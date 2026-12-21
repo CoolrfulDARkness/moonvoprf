@@ -8,4 +8,7 @@ target
 # Live OpenSSL interop vectors for a single harness run (untracked scratch).
 # The committed snapshot is harness/openssl_vectors_generated_test.mbt.
 harness/openssl_vectors_live_test.mbt
+harness/external_interop/**/target/
+harness/external_interop/**/Cargo.lock
+harness/external_interop/**/go.sum
 __pycache__/

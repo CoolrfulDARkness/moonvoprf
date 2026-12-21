@@ -33,7 +33,7 @@ function parseOk(raw, expectedFields, step) {
 async function httpJson(url, method, payload) {
   const init = {
     method,
-    headers: { Accept: "application/json" },
+    headers: { Accept: "application/json", Connection: "close" },
   };
   if (payload !== undefined) {
     init.headers["Content-Type"] = "application/json";

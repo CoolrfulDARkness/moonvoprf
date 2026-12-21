@@ -242,3 +242,65 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python harness/interop_rfc_suite.py
           exit $LASTEXITCODE
+
+  external-interop:
+    name: External Reference Interop (Go Cloudflare CIRCL + Rust Zcash FROST)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install MoonBit toolchain
+        run: |
+          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash
+          echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+
+      - name: Print external reference toolchain versions
+        run: |
+          moon version --all
+          go version
+          rustc --version
+          cargo --version
+
+      - name: Cache Go modules (Cloudflare CIRCL)
+        uses: actions/cache@v4
+        with:
+          path: ~/go/pkg/mod
+          key: ${{ runner.os }}-go-circl-${{ hashFiles('harness/external_interop/circl_interop/go.mod') }}
+          restore-keys: |
+            ${{ runner.os }}-go-circl-
+
+      - name: Cache Cargo registry and build artifacts (Zcash FROST)
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            harness/external_interop/frost_interop/target/
+          key: ${{ runner.os }}-cargo-frost-${{ hashFiles('harness/external_interop/frost_interop/Cargo.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-frost-
+
+      - name: Build MoonVOPRF native interop CLI bridge
+        run: |
+          moon build harness/interop_cli --target native --release
+          CLI_BIN="$(find "$PWD/_build/native/release/build/harness/interop_cli" -maxdepth 1 -type f \( -name 'interop_cli' -o -name 'interop_cli.exe' \) | head -n1)"
+          if [ -z "$CLI_BIN" ] || [ ! -x "$CLI_BIN" ]; then
+            echo "::error::Failed to locate built harness/interop_cli native binary"
+            ls -la "$PWD/_build/native/release/build/harness/interop_cli" || true
+            exit 1
+          fi
+          echo "MOONVOPRF_CLI=$CLI_BIN" >> "$GITHUB_ENV"
+          echo "Built MoonVOPRF CLI bridge: $CLI_BIN"
+
+      - name: Run Go Cloudflare CIRCL <-> MoonVOPRF bidirectional interop (20/20 checks)
+        working-directory: harness/external_interop/circl_interop
+        run: |
+          go mod tidy
+          go run .
+
+      - name: Run Rust ZcashFoundation FROST <-> MoonVOPRF bidirectional interop (8/8 checks)
+        working-directory: harness/external_interop/frost_interop
+        run: |
+          cargo run --release

@@ -9,7 +9,7 @@
 ```mermaid
 flowchart LR
     L1["Layer 1\nIETF & FIPS 官方向量全覆盖\nRFC 9497 (24组)\nRFC 9578 A.1 (5组 P-384)\nRFC 9807 (9组) · RFC 9591 (E.3+E.4)\nRFC 9380/9496/7748/9106/7914"]
-    L2["Layer 2\n跨语言双向实时对拍\nOpenSSL 3.5.6 (10/10, 含 P-384/SHA-384)\n纯 Python RFC 预言机 (11/11)"]
+    L2["Layer 2\n跨语言工业级双向对拍\nOpenSSL 3.5.6 (10/10) · Python RFC (11/11)\nGo Cloudflare CIRCL (20/20, CI)\nRust Zcash FROST (8/8, CI)"]
     L3["Layer 3\n90+ 项协议安全对抗测试\nVOPRF (24) / Privacy Pass (10)\nOPAQUE (27) / FROST (34)"]
     L4["Layer 4\n三端零警告回归\nWasm / JS / Native MSVC\n193/193 PASS · 0 Warnings"]
     L5["Layer 5\nWeb / HTTP / Native Async 冒烟\nWeb Lab (31/31) · Node HTTP (9/9)\nNative Async (3/3) · Consumer (4/4)"]
@@ -20,7 +20,7 @@ flowchart LR
 
 ---
 
-## 2. 最新全量三端实测结果（Windows AMD64, MoonBit `v0.10.22`, MSVC 2022, `v0.3.6`）
+## 2. 最新全量三端实测结果（Windows AMD64, MoonBit `v0.10.22`, MSVC 2022, `v0.4.0`）
 
 | 验证门禁 | 命令 | 实测结果 | 警告 / 失败 |
 | :--- | :--- | :--- | :---: |
@@ -30,11 +30,14 @@ flowchart LR
 | **Native (MSVC) 全量测试** | `vcvars64.bat && moon test --target native -d` | **193 / 193 PASSED** | **0 / 0** |
 | **OpenSSL 3.5.6 双向互验** | `python harness/interop_openssl.py` | **10 / 10 PASSED**（SHA-256/384/512 + P-256/P-384，Wasm & JS） | **0 / 0** |
 | **纯 Python RFC Wire 预言机** | `python harness/interop_rfc_suite.py` | **11 / 11 PASSED**（含 P384-SHA384 POPRF/PrivacyPass DLEQ） | **0 / 0** |
+| **Go Cloudflare CIRCL 双向互验（Linux CI）** | `harness/external_interop/circl_interop` (`circl v1.6.1`) | **20 / 20**（RFC 9497 3 套件 × 3 模式双方向 + RFC 9578 P-384） | **0 / 0** |
+| **Rust Zcash FROST 双向互验（Linux CI）** | `harness/external_interop/frost_interop` (`v2.2.0`) | **8 / 8**（`frost-ristretto255` & `frost-p256` 双方向 + 篡改拦截） | **0 / 0** |
 | **7 阶段统一 CLI 演示** | `moon run --target wasm cmd/main` | **7 / 7 阶段全部 PASS**（覆盖 R255/P256/P384） | **0 / 0** |
 | **四协议 JS ESM 浏览器冒烟** | `moon build opaque/js_api --target js --release && node examples/web-demo/smoke.mjs` | **31 / 31 PASSED**（含 P384-SHA384 Privacy Pass） | **0 / 0** |
 | **零依赖 Node HTTP 网关冒烟** | `node examples/http-auth-demo/smoke_http.mjs` | **9 / 9 PASSED**（默认 P384-SHA384 Privacy Pass） | **0 / 0** |
 | **原生 MoonBit Async HTTP 网关** | `cd examples/async_auth_server && moon test --target native -d` | **3 / 3 PASSED**（含 R255 OPAQUE + P-384 Privacy Pass） | **0 / 0** |
 | **外部消费端包验证** | `cd examples/consumer && moon test --target wasm -d && moon test --target js -d` | **4 / 4 PASSED**（Wasm & JS，覆盖 R255/P256/P384） | **0 / 0** |
+| **23 项跨协议性能基准 & 产物体积** | `moon bench --target wasm/native bench` & `cmd/main` `.wasm` | **23 / 23 PASS** · Release `.wasm` **`220.0 KB`**（`225,228 B`，详见 [`CONSTANT_TIME.md`](CONSTANT_TIME.md) §4） | **0 / 0** |
 
 ### 2.1 各子包测试分布明细（合计 193 项）
 

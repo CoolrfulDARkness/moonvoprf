@@ -16,7 +16,7 @@ flowchart TD
         ROOT["moonvoprf (root facade)"]
         CMD["cmd/main (7-Stage Unified CLI)"]
         BENCH["bench (23-Case moon bench)"]
-        HARNESS["harness (OpenSSL 3.5.6 + Python RFC Interop)"]
+        HARNESS["harness (OpenSSL 3.5.6 + Python RFC + Go CIRCL + Rust Zcash FROST)"]
         JSAPI["opaque/js_api (16-Export JS ESM Bridge + Web/HTTP Demo)"]
     end
 
@@ -138,7 +138,7 @@ flowchart TD
 | `opaque/js_api` | `opaque`, `frost`, `privacypass`, `voprf`, `crypto/{kdf,sha2}`, `encoding/utf8` | 16 个纯 `String`/JSON 签名 JS ESM 导出函数（9 个 OPAQUE-3DH + 5 个状态化 Privacy Pass 网关辅助 + 2 个四协议统一演示入口）与一次性会话句柄状态机 | `pkgtype(kind: "foreign_library")`；句柄消费即删除防重放；支持 UTF-8 口令与身份；零 JS 胶水代码 |
 | `frost` | `crypto/{kdf,sha2,ristretto255,p256}` | 泛型 `SuiteOps[S, E]`、`ristretto255_sha512()`、`p256_sha256()`、Trusted Dealer、3 轮 Pedersen DKG、Feldman VSS、`commit`/`sign`/`verify_signature_share`/`aggregate`（Identifiable Abort）、单方 Schnorr 签名/验签 | `SigningNonces` 严格一次性消费并立即清零防私钥恢复；DKG Part 2 立即清零多项式并在 Part 3 绑定 Round 1 Transcript 防 Split-View / Rogue-Key 攻击 |
 | `moonvoprf`（根门面） | `voprf`, `privacypass`, `crypto/{ristretto255,p256}` | 保持原有 100% 向后兼容的顶层便捷入口 | 零破坏性变更 |
-| `harness` / `harness/interop_cli` | `crypto/{sha2,p256,p384}` | OpenSSL 3.5.6 双向 SHA-256/384/512 + P-256/P-384 互操作夹具与离线回归快照 | 默认运行零工作树残留 |
+| `harness` / `harness/interop_cli` | `voprf`, `privacypass`, `frost`, `crypto/{sha2,p256,p384}`, `env` | OpenSSL 3.5.6 双向 SHA-256/384/512 + P-256/P-384 互操作夹具、离线回归快照及 Go Cloudflare CIRCL (`20/20`) / Rust Zcash FROST (`8/8`) 统一 CLI 桥接 | 默认运行零工作树残留；外部 Go/Rust 夹具物理隔离于 `harness/external_interop/` |
 
 ---
 

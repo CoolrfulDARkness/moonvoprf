@@ -68,13 +68,19 @@ moon test --target js -d
 moon test --target native -d   # Windows 下需先加载 VS MSVC vcvars64.bat
 ```
 
-### 3. 运行跨语言实时互操作对拍（OpenSSL 10/10 + 纯 Python RFC 预言机 11/11 PASS）
+### 3. 运行跨语言实时互操作对拍（OpenSSL 10/10 + 纯 Python RFC 11/11 + Go Cloudflare CIRCL 20/20 + Rust Zcash FROST 8/8）
 ```bash
 # OpenSSL 3.5.6 ⇄ MoonVOPRF 双向实时跨语言对拍（SHA-256/384/512 + RFC 9380 XMD + NIST P-256 & P-384 公钥/ECDH）：
 python harness/interop_openssl.py
 
 # 零 pip 依赖纯 Python 独立 RFC 9380/9497/9578/9807/9591 Wire 互操作与差分预言机（全三套件 R255/P256/P384 VOPRF/POPRF DLEQ + OPAQUE 帧/Fake KE2 + FROST 2-of-3 Schnorr 独立验签）：
 python harness/interop_rfc_suite.py
+
+# 工业级上游参考实现双向实时互操作（Linux CI 自动运行；本机安装 Go 1.22+ / Rust 1.81+ 后可直接复现）：
+moon build harness/interop_cli --target native --release
+export MOONVOPRF_CLI="$(find _build/native/release/build/harness/interop_cli -maxdepth 1 -type f \( -name 'interop_cli' -o -name 'interop_cli.exe' \) | head -n1)"
+(cd harness/external_interop/circl_interop && go mod tidy && go run .)   # Go Cloudflare CIRCL v1.6.1: 20/20 PASS
+(cd harness/external_interop/frost_interop && cargo run --release)       # Rust ZcashFoundation FROST v2.2.0: 8/8 PASS
 ```
 
 > **默认运行不产生脏工作树**：本次运行的实时向量写入未跟踪、且已加入 `.gitignore` 的 `harness/openssl_vectors_live_test.mbt`（全部校验通过后自动删除；失败时保留作证据，`--keep-vectors` 可强制保留），因此连续运行后 `git status --porcelain` 仍为空。仓库内跟踪的 `harness/openssl_vectors_generated_test.mbt` 是一次运行的**冻结快照**（离线回归测试），仅在显式传入 `--update-snapshot` 时刷新——该操作会故意弄脏工作树，请复核后提交。默认使用固定种子，向量可复现（`--seed N` 替换种子，`--random` 恢复 OS 熵行为）；OpenSSL 侧的密钥材料每次运行都是全新的，正是 Phase 2 的验证目的。
@@ -93,7 +99,7 @@ python -m http.server 8080
 # 打开 http://localhost:8080/examples/web-demo/
 ```
 
-### 5. 验证已发布 `mooncakes.io` 包外部消费端（`examples/consumer`，`moonvoprf@0.3.6`，4/4 PASS）
+### 5. 验证已发布 `mooncakes.io` 包外部消费端（`examples/consumer`，`moonvoprf@0.4.0`，4/4 PASS）
 ```bash
 cd examples/consumer
 moon update && moon check -d
@@ -101,7 +107,7 @@ moon test --target wasm -d
 moon test --target js -d
 ```
 
-> **发布包一致性说明**：自 `0.3.1` 起，发布包内随附的 `examples/consumer/moon.mod` 与 `examples/async_auth_server/moon.mod` 与包自身版本**保持同一 pin**（`0.3.6` 包内为 `@0.3.6`），不再出现「包内 pin 落后于包版本」的情况。历史说明：`0.3.0` 包内嵌的 `examples/consumer/moon.mod` 记录的是当时的 `0.2.0`，属该版本的既成快照，已在 `0.3.1` 修正。`examples/` 目录无法通过 `moon.mod` 字段排除（当前 MoonBit 工具链的清单解析器不接受 `include` / `exclude` 键，实测报 `Unexpected key` 错误），因此「发布包内嵌 `examples/`」是既成事实；保证包内 pin 与包版本一致，是可控范围内的正确做法。
+> **发布包一致性说明**：自 `0.3.1` 起，发布包内随附的 `examples/consumer/moon.mod` 与 `examples/async_auth_server/moon.mod` 与包自身版本**保持同一 pin**（`0.4.0` 包内为 `@0.4.0`），不再出现「包内 pin 落后于包版本」的情况。历史说明：`0.3.0` 包内嵌的 `examples/consumer/moon.mod` 记录的是当时的 `0.2.0`，属该版本的既成快照，已在 `0.3.1` 修正。`examples/` 目录无法通过 `moon.mod` 字段排除（当前 MoonBit 工具链的清单解析器不接受 `include` / `exclude` 键，实测报 `Unexpected key` 错误），因此「发布包内嵌 `examples/`」是既成事实；保证包内 pin 与包版本一致，是可控范围内的正确做法。
 
 ### 6. 代码调用示例（统一协议栈）
 ```moonbit nocheck
@@ -130,9 +136,28 @@ let (r1_sec, r1_pkg) = @frost.dkg_part1(ops, 1, 3, 2, drbg).unwrap()
 
 ---
 
+## 实测性能与产物体积速览（`v0.4.0`，全量恒定时间）
+
+> 完整 23 项 Wasm / Native MSVC 基准与 24 项逐访问点恒定时间核查台账见 [`docs/CONSTANT_TIME.md`](docs/CONSTANT_TIME.md)。
+
+- **Release 产物体积**：完整四协议统一 CLI (`cmd/main`, `--target wasm --release`) 仅 **`220.0 KB`**（`225,228 B`）；零依赖浏览器 ES Module (`opaque/js_api`, `--target js --release`) 未压缩 `975.6 KB`（`999,026 B`）。
+- **代表性基准（Windows AMD64, MoonBit `v0.10.22`, VS 2022 MSVC）**：
+
+| 基准项 | Wasm (`mean ± σ`) | Native MSVC (`mean ± σ`) |
+| :--- | ---: | ---: |
+| SHA-256 / SHA-512 (1KB) | `65.47 µs` / `51.19 µs` | `39.45 µs` / `29.81 µs` |
+| RFC 7748 X25519 标量乘 | `1.09 ms ± 17.77 µs` | `1.51 ms ± 34.58 µs` |
+| Ristretto255 Base OPRF / VOPRF (DLEQ) | `38.18 ms` / `171.53 ms` | `41.79 ms` / `193.75 ms` |
+| P-256 Base OPRF / VOPRF (DLEQ) | `65.64 ms` / `266.91 ms` | `63.49 ms` / `260.75 ms` |
+| OPAQUE-Curve25519-SHA512 3DH 登录 | `60.30 ms ± 1.19 ms` | `66.42 ms ± 619.35 µs` |
+| OPAQUE-Ristretto255 / P-256 3DH 登录 | `157.84 ms` / `261.35 ms` | `165.81 ms` / `243.08 ms` |
+| FROST 3-of-5 门限签名+聚合+验签（R255 / P-256） | `276.13 ms` / `422.19 ms` | `181.99 ms` / `406.90 ms` |
+
+---
+
 ## 威胁模型与非目标（Threat Model & Non-Goals）
 
-本库致力于在纯 MoonBit 源码层实现严格的密码学规范与算法级恒定时间防护，但明确声明以下安全边界与非目标（详见 [`docs/SECURITY_AUDIT.md`](docs/SECURITY_AUDIT.md)）：
+本库致力于在纯 MoonBit 源码层实现严格的密码学规范与算法级恒定时间防护，但明确声明以下安全边界与非目标（详见 [`docs/CONSTANT_TIME.md`](docs/CONSTANT_TIME.md) 与 [`docs/SECURITY_AUDIT.md`](docs/SECURITY_AUDIT.md)）：
 
 - **「零 C/FFI」的准确口径**：**项目源码零 C/FFI 绑定**——根 `moon.mod` 外部依赖为 0，源码中不含 `extern` 声明、不含 C/C++ 源文件、不链接任何第三方原生库；**native 产物仅链接 MoonBit 工具链自带标准 runtime**（由 `moonc` 工具链随包提供，非本仓源码引入，其原生实现不在本仓的可审计与可修改范围内）。
 - **算法级恒定时间 vs. 宿主运行时侧信道与内存硬 KDF 规范边界**：源码采用无分支 `crypto/ct`、4-bit 固定窗口标量乘、完备无分支 P-256 / P-384 Jacobian 加法与 SEC1 前缀选择、无分支 Ristretto255 域/标量算术（含 `raw_sub8`）以及防死代码消除内存清零（含 `argon2id`/`scrypt` 工作缓冲）；同时明确披露 RFC 9106 Argon2id 后半段与 RFC 7914 scrypt `ROMix` 的数据相关内存寻址为 RFC 规范强制定义的抗 ASIC 特性。编译运行于 JavaScript JIT、WebAssembly VM 或带 GC 的托管堆时，运行时优化与 GC 搬移不在本库控制范围内，**不承诺硬件 CPU 周期级防微架构/缓存侧信道或物理内存零残留**。
@@ -166,19 +191,21 @@ moonvoprf/                          # 17 packages · Zero external deps · 193/1
 │   └── consumer/                   # 独立外部消费端模块（验证 mooncakes.io 已发布包的 4 协议调用，4/4 PASS + 定时 CI）
 ├── cmd/main/                       # 7 阶段一键可运行统一实景演示 CLI（覆盖 R255/P256/P384）
 ├── bench/                          # 23 项三端性能基准套件 (VOPRF + X25519 + OPAQUE + FROST)
-├── harness/                        # OpenSSL 3.5.6 双向对拍 (10/10，含 SHA-384 & P-384) + 零 pip 纯 Python 独立 RFC Wire 预言机 (11/11)
-├── THIRD_PARTY_NOTICES.md          # IETF RFC / FIPS 官方向量与 OpenSSL 对拍来源声明
+├── harness/                        # OpenSSL 3.5.6 (10/10) + 纯 Python RFC (11/11) + Go Cloudflare CIRCL (20/20) + Rust Zcash FROST (8/8)
+├── THIRD_PARTY_NOTICES.md          # IETF RFC / FIPS 官方向量与 OpenSSL / CIRCL / Zcash FROST 对拍来源声明
 └── docs/
     ├── ARCHITECTURE.md             # 零重复分层架构、共享依赖拓扑、RFC 逐条款覆盖矩阵与去重审计
+    ├── CONSTANT_TIME.md            # 24 项逐访问点恒定时间审计清单与 Wasm / Native MSVC 23 项实测基准
     ├── VERIFICATION_LOG.md         # 六层验证闭环、三端实测数据与研发防错实录
     ├── SECURITY_AUDIT.md           # P0/P1 安全审计修复实录、零重复收敛核验与残余威胁模型
     ├── DEFENSE_QA.md               # 密码学核心原理与评审答辩白板速查表
-    └── ROADMAP.md                  # 纯前瞻未来版本演进路线图（v0.4.0 → v1.0.0+）
+    └── ROADMAP.md                  # 纯前瞻未来版本演进路线图（v0.5.0 → v1.0.0+）
 ```
 
 - 详细分层架构、零重复去重审计与 RFC 9497/9578/9807/9591 逐条款覆盖矩阵：见 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)。
+- 逐访问点 24 项恒定时间审计清单与 23 项 Wasm/Native 基准实测：见 [`docs/CONSTANT_TIME.md`](docs/CONSTANT_TIME.md)。
 - 内部红队 P0/P1 安全审计修复实录与威胁模型：见 [`docs/SECURITY_AUDIT.md`](docs/SECURITY_AUDIT.md)。
-- 六层验证闭环、三端零警告实测结果与 OpenSSL 3.5.6 对拍实录：见 [`docs/VERIFICATION_LOG.md`](docs/VERIFICATION_LOG.md)。
+- 六层验证闭环、三端零警告实测结果与跨语言对拍实录：见 [`docs/VERIFICATION_LOG.md`](docs/VERIFICATION_LOG.md)。
 - 评审答辩白板 Q&A 速查表：见 [`docs/DEFENSE_QA.md`](docs/DEFENSE_QA.md)。
 - 未来版本演进路线图：见 [`docs/ROADMAP.md`](docs/ROADMAP.md)。
 - IETF / FIPS 官方向量与跨语言对拍基准声明：见 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)。

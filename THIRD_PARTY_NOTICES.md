@@ -5,7 +5,7 @@
 ## 1. Runtime & Build Dependencies
 
 - **External third-party MoonBit packages**: **None (`0` dependencies in `moon.mod`)** — the root module uses only `moonbitlang/core` and its own sub-packages.
-- **Example sub-modules** (`examples/consumer` and `examples/async_auth_server`, each with its own `moon.mod`): pin the published `CoolrfulDARkness/moonvoprf@0.3.6` (this project) and, for `async_auth_server`, `moonbitlang/async@0.22.10` — Apache-2.0, Copyright International Digital Economy Academy (IDEA). `moonbitlang/async` ships **no NOTICE file**, so Apache-2.0 Section 4(d) imposes no additional attribution duty for it. None of these dependencies enter the GitHub Pages JS bundle (`opaque/js_api`); their vendored copies live only in git-ignored `.mooncakes/` directories.
+- **Example sub-modules** (`examples/consumer` and `examples/async_auth_server`, each with its own `moon.mod`): pin the published `CoolrfulDARkness/moonvoprf@0.4.0` (this project) and, for `async_auth_server`, `moonbitlang/async@0.22.10` — Apache-2.0, Copyright International Digital Economy Academy (IDEA). `moonbitlang/async` ships **no NOTICE file**, so Apache-2.0 Section 4(d) imposes no additional attribution duty for it. None of these dependencies enter the GitHub Pages JS bundle (`opaque/js_api`); their vendored copies live only in git-ignored `.mooncakes/` directories.
 - **Self-authored prior projects merged into this repository** (`opaque/`, `frost/`): the `opaque/` (RFC 9807) and `frost/` (RFC 9591) subtrees were merged and rewritten from the author's own earlier standalone projects — `moonopaque` (<https://github.com/CoolrfulDARkness/moonopaque>) and `moonfrost` (<https://github.com/CoolrfulDARkness/moonfrost>). Both are **first-party code owned by this repository's author: they are not third-party code and carry no third-party license, copyright or attribution obligation**. The merge unified the SHA-2, P-256, Ristretto255 and constant-time (CT) cores and deleted every duplicated implementation (deduplication audit: 32 duplicate source files / 9,613 LOC removed — see [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)). Neither project was submitted as a separate entry in the 2026 MoonBit Hackathon.
 - **Native / C / FFI libraries**: **None** — the project sources contain no `extern` declarations, no C/C++ sources, and link no third-party native library (`0` FFI bindings). Native builds link only the standard runtime shipped with the MoonBit toolchain, which is not vendored, modified or redistributed by this repository.
 - **Standard Library**: Uses only the official MoonBit core standard library (`moonbitlang/core`, Apache-2.0).
@@ -67,3 +67,11 @@ All embedded vectors are used exclusively for byte-for-byte specification confor
 
 - **Node.js & WebCrypto** (MIT / W3C Web Cryptography API):
   - Used exclusively in `examples/web-demo/smoke.mjs` and `examples/web-demo/index.html` to exercise the compiled pure-MoonBit JavaScript ES Module (`opaque/js_api`).
+
+- **Cloudflare CIRCL (`github.com/cloudflare/circl` v1.6.1)** (BSD-3-Clause, <https://github.com/cloudflare/circl>):
+  - Used **strictly in the isolated Go interop harness** (`harness/external_interop/circl_interop/` & GitHub Actions CI `external-interop` job) for live bidirectional RFC 9497 (OPRF/VOPRF/POPRF × 3 suites) and RFC 9578 Privacy Pass Type `0x0001` (`P384-SHA384`) wire cross-verification against `moonvoprf`.
+  - No CIRCL source code or binaries are vendored, bundled, linked, or required by the root MoonBit module.
+
+- **ZcashFoundation FROST (`frost-ristretto255` & `frost-p256` v2.2.0)** (MIT OR Apache-2.0, <https://github.com/ZcashFoundation/frost>):
+  - Used **strictly in the isolated Rust interop harness** (`harness/external_interop/frost_interop/` & GitHub Actions CI `external-interop` job) for live bidirectional RFC 9591 threshold Schnorr signature cross-verification against `moonvoprf/frost`.
+  - No Zcash FROST source code or binaries are vendored, bundled, linked, or required by the root MoonBit module.

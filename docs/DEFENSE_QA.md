@@ -56,7 +56,7 @@
 
 ## Q5：运行在 JS / Wasm / GC 语言上的密码库，你们的“恒定时间”边界和 Threat Model 到底是什么？
 
-**诚实、可验证的工程回答（见 `docs/SECURITY_AUDIT.md` §4）**：
+**诚实、可验证的工程回答（见 `docs/CONSTANT_TIME.md` 24 项逐访问点台账与 `docs/SECURITY_AUDIT.md` §4）**：
 1. **我们在源码与算法层做满了可控防线**：
    - 所有秘密比较走无分支异或累加（`crypto/ct::ct_eq`）；
    - 标量乘全部采用 **4-bit 固定窗口 + 全表恒定时间查表**（绝不使用 secret-dependent `double-and-add` 分支或查表索引）；
@@ -65,4 +65,4 @@
 2. **我们明确声明运行时的物理边界（Non-Goals）**：
    - 我们**绝不夸大声称**纯高级语言编译到 JS JIT / Wasm VM / 带 GC 托管堆后能提供等价于手写汇编 + HSM 的硬件周期级恒定时间或零拷贝物理擦除保证——JIT 推测编译或 GC 搬移属于宿主运行时信任基（TCB）。
    - 同时，因为本库坚持 100% Zero-FFI 跨三端可移植，**真随机源（CSPRNG）与多节点持久化 `NonceRegistry` 由宿主集成层提供**（例如浏览器 WebCrypto `crypto.getRandomValues`、Node `node:crypto`、Redis `SET NX`）。
-   - 这种“源码算法级严格恒定时间 + 官方向量与 OpenSSL 实时互验 + 诚实披露 TCB/运行时边界”的工程姿态，正是现代内存安全密码库（如 RustCrypto / Go `crypto` / WebAssembly 隐私协议栈）的标准实践。
+   - 这种“源码算法级严格恒定时间 + 官方向量与 OpenSSL / Go Cloudflare CIRCL / Rust Zcash FROST 实时双向互验 + 诚实披露 TCB/运行时边界”的工程姿态，正是现代内存安全密码库（如 RustCrypto / Go `crypto` / WebAssembly 隐私协议栈）的标准实践。
