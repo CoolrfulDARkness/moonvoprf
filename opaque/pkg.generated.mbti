@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "CoolrfulDARkness/moonvoprf/opaque"
 
 import {
@@ -41,17 +41,11 @@ pub(all) enum CipherSuite {
 }
 pub impl Show for CipherSuite
 
-pub struct ClientLoginState {
-  // private fields
-}
+type ClientLoginState
 
-pub struct ClientRegistrationState {
-  // private fields
-}
+type ClientRegistrationState
 
-pub struct Config {
-  // private fields
-}
+type Config
 pub fn Config::context(Self) -> Bytes
 pub fn Config::ksf(Self) -> Ksf
 pub fn Config::new(CipherSuite, Bytes, Ksf) -> Self
@@ -64,17 +58,13 @@ pub fn Config::ristretto255_sha512(context? : Bytes, ksf? : Ksf) -> Self
 pub fn Config::suite(Self) -> CipherSuite
 
 #derive(Eq, @debug.Debug)
-pub struct CredentialRequest {
-  // private fields
-}
+type CredentialRequest
 pub fn CredentialRequest::blinded_message(Self) -> Bytes
 pub fn CredentialRequest::from_bytes(CipherSuite, Bytes) -> Result[Self, OpaqueError]
 pub fn CredentialRequest::to_bytes(Self) -> Bytes
 
 #derive(Eq, @debug.Debug)
-pub struct CredentialResponse {
-  // private fields
-}
+type CredentialResponse
 pub fn CredentialResponse::evaluated_message(Self) -> Bytes
 pub fn CredentialResponse::from_bytes(CipherSuite, Bytes) -> Result[Self, OpaqueError]
 pub fn CredentialResponse::masked_response(Self) -> Bytes
@@ -82,18 +72,14 @@ pub fn CredentialResponse::masking_nonce(Self) -> Bytes
 pub fn CredentialResponse::to_bytes(Self) -> Bytes
 
 #derive(Eq, @debug.Debug)
-pub struct Envelope {
-  // private fields
-}
+type Envelope
 pub fn Envelope::auth_tag(Self) -> Bytes
 pub fn Envelope::from_bytes(CipherSuite, Bytes) -> Result[Self, OpaqueError]
 pub fn Envelope::nonce(Self) -> Bytes
 pub fn Envelope::to_bytes(Self) -> Bytes
 
 #derive(Eq, @debug.Debug)
-pub struct KE1 {
-  // private fields
-}
+type KE1
 pub fn KE1::client_nonce(Self) -> Bytes
 pub fn KE1::client_public_keyshare(Self) -> Bytes
 pub fn KE1::credential_request(Self) -> CredentialRequest
@@ -101,9 +87,7 @@ pub fn KE1::from_bytes(CipherSuite, Bytes) -> Result[Self, OpaqueError]
 pub fn KE1::to_bytes(Self) -> Bytes
 
 #derive(Eq, @debug.Debug)
-pub struct KE2 {
-  // private fields
-}
+type KE2
 pub fn KE2::credential_response(Self) -> CredentialResponse
 pub fn KE2::from_bytes(CipherSuite, Bytes) -> Result[Self, OpaqueError]
 pub fn KE2::server_mac(Self) -> Bytes
@@ -112,9 +96,7 @@ pub fn KE2::server_public_keyshare(Self) -> Bytes
 pub fn KE2::to_bytes(Self) -> Bytes
 
 #derive(Eq, @debug.Debug)
-pub struct KE3 {
-  // private fields
-}
+type KE3
 pub fn KE3::client_mac(Self) -> Bytes
 pub fn KE3::from_bytes(CipherSuite, Bytes) -> Result[Self, OpaqueError]
 pub fn KE3::to_bytes(Self) -> Bytes
@@ -129,9 +111,7 @@ pub(all) enum Ksf {
 }
 
 #derive(Eq, @debug.Debug)
-pub struct LoginResult {
-  // private fields
-}
+type LoginResult
 pub fn LoginResult::export_key(Self) -> Bytes
 pub fn LoginResult::ke3(Self) -> KE3
 pub fn LoginResult::session_key(Self) -> Bytes
@@ -151,9 +131,7 @@ pub(all) enum OpaqueError {
 pub impl Show for OpaqueError
 
 #derive(Eq, @debug.Debug)
-pub struct RegistrationRecord {
-  // private fields
-}
+type RegistrationRecord
 pub fn RegistrationRecord::client_public_key(Self) -> Bytes
 pub fn RegistrationRecord::envelope(Self) -> Envelope
 pub fn RegistrationRecord::from_bytes(CipherSuite, Bytes) -> Result[Self, OpaqueError]
@@ -162,30 +140,22 @@ pub fn RegistrationRecord::new_fake(CipherSuite, Bytes, Bytes) -> Result[Self, O
 pub fn RegistrationRecord::to_bytes(Self) -> Bytes
 
 #derive(Eq, @debug.Debug)
-pub struct RegistrationRequest {
-  // private fields
-}
+type RegistrationRequest
 pub fn RegistrationRequest::blinded_message(Self) -> Bytes
 pub fn RegistrationRequest::from_bytes(CipherSuite, Bytes) -> Result[Self, OpaqueError]
 pub fn RegistrationRequest::to_bytes(Self) -> Bytes
 
 #derive(Eq, @debug.Debug)
-pub struct RegistrationResponse {
-  // private fields
-}
+type RegistrationResponse
 pub fn RegistrationResponse::evaluated_message(Self) -> Bytes
 pub fn RegistrationResponse::from_bytes(CipherSuite, Bytes) -> Result[Self, OpaqueError]
 pub fn RegistrationResponse::server_public_key(Self) -> Bytes
 pub fn RegistrationResponse::to_bytes(Self) -> Bytes
 
-pub struct ServerLoginState {
-  // private fields
-}
+type ServerLoginState
 
 #derive(Eq, @debug.Debug)
-pub struct ServerSetup {
-  // private fields
-}
+type ServerSetup
 pub fn ServerSetup::from_keys(CipherSuite, Bytes, Bytes, Bytes) -> Result[Self, OpaqueError]
 pub fn ServerSetup::from_seed(CipherSuite, Bytes) -> Result[Self, OpaqueError]
 pub fn ServerSetup::oprf_seed(Self) -> Bytes

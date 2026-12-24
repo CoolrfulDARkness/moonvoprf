@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "CoolrfulDARkness/moonvoprf/privacypass"
 
 import {
@@ -31,22 +31,16 @@ pub suberror PrivacyPassError {
 }
 
 // Types and methods
-pub struct Client {
-  // private fields
-}
+type Client
 pub fn Client::create_request(Self, TokenChallenge, Bytes, Bytes) -> (TokenRequest, ClientRequestState) raise PrivacyPassError
 pub fn Client::finalize_batch(Self, Array[ClientRequestState], Array[Bytes], @voprf.Proof, Bytes) -> Array[Token] raise PrivacyPassError
 pub fn Client::finalize_token(Self, ClientRequestState, TokenResponse, Bytes) -> Token raise PrivacyPassError
 pub fn Client::new(@voprf.CipherSuite, Bytes) -> Self raise PrivacyPassError
 
 #derive(Eq, @debug.Debug)
-pub struct ClientRequestState {
-  // private fields
-}
+type ClientRequestState
 
-pub struct Issuer {
-  // private fields
-}
+type Issuer
 pub fn Issuer::from_seed(@voprf.CipherSuite, Bytes, Bytes) -> Self raise PrivacyPassError
 pub fn Issuer::issue(Self, TokenRequest, Bytes) -> TokenResponse raise PrivacyPassError
 pub fn Issuer::issue_batch(Self, Array[TokenRequest], Bytes) -> (Array[Bytes], @voprf.Proof) raise PrivacyPassError
@@ -57,9 +51,7 @@ pub fn Issuer::token_key_id(Self) -> Bytes
 pub fn Issuer::truncated_token_key_id(Self) -> Byte
 pub fn Issuer::verify_and_redeem(Self, Token, TokenChallenge, NonceRegistry) -> Unit raise PrivacyPassError
 
-pub struct NonceRegistry {
-  // private fields
-}
+type NonceRegistry
 pub fn NonceRegistry::count(Self) -> Int32
 pub fn NonceRegistry::is_spent(Self, Bytes) -> Bool
 pub fn NonceRegistry::mark_spent(Self, Bytes) -> Bool

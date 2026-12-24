@@ -102,10 +102,10 @@ let sswu_c2_u256 : U256 = {
 /// NIST P-256 curve point in Jacobian projective coordinates `(X, Y, Z)`
 /// representing `(X / Z^2, Y / Z^3)`, with `Z == 0` denoting the identity.
 #derive(Debug)
-pub struct Point {
-  priv x : Fe
-  priv y : Fe
-  priv z : Fe
+struct Point {
+  x : Fe
+  y : Fe
+  z : Fe
 }
 
 ///|

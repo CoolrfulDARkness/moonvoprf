@@ -41,8 +41,8 @@ priv struct Fe {
 ///|
 /// Scalar modulo NIST P-384 prime group order n (stored in canonical form < n).
 #derive(Debug)
-pub struct Scalar {
-  priv v : U384
+struct Scalar {
+  v : U384
 }
 
 // ============================================================================

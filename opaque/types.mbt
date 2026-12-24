@@ -71,10 +71,10 @@ pub impl Show for OpaqueError with fn output(self, logger) {
 
 ///|
 /// OPAQUE-3DH protocol configuration (RFC 9807 §7).
-pub struct Config {
-  priv suite : CipherSuite
-  priv context : Bytes
-  priv ksf : Ksf
+struct Config {
+  suite : CipherSuite
+  context : Bytes
+  ksf : Ksf
 }
 
 ///|
@@ -155,11 +155,11 @@ pub fn Config::ksf(self : Config) -> Ksf {
 ///|
 /// Server long-term setup material (RFC 9807 §3.1): `oprf_seed` and AKE key pair.
 #derive(Eq, Debug)
-pub struct ServerSetup {
-  priv suite : CipherSuite
-  priv oprf_seed : Bytes
-  priv server_private_key : Bytes
-  priv server_public_key : Bytes
+struct ServerSetup {
+  suite : CipherSuite
+  oprf_seed : Bytes
+  server_private_key : Bytes
+  server_public_key : Bytes
 }
 
 ///|
@@ -249,9 +249,9 @@ pub fn ServerSetup::server_public_key(self : ServerSetup) -> Bytes {
 ///|
 /// RFC 9807 §4.1.1 `Envelope` structure (`nonce[Nn] || auth_tag[Nm]`).
 #derive(Eq, Debug)
-pub struct Envelope {
-  priv nonce : Bytes
-  priv auth_tag : Bytes
+struct Envelope {
+  nonce : Bytes
+  auth_tag : Bytes
 }
 
 ///|
@@ -286,8 +286,8 @@ pub fn Envelope::from_bytes(
 ///|
 /// RFC 9807 §5.1 `RegistrationRequest` message (`blinded_message[Noe]`).
 #derive(Eq, Debug)
-pub struct RegistrationRequest {
-  priv blinded_message : Bytes
+struct RegistrationRequest {
+  blinded_message : Bytes
 }
 
 ///|
@@ -320,9 +320,9 @@ pub fn RegistrationRequest::from_bytes(
 ///|
 /// RFC 9807 §5.1 `RegistrationResponse` message (`evaluated_message[Noe] || server_public_key[Npk]`).
 #derive(Eq, Debug)
-pub struct RegistrationResponse {
-  priv evaluated_message : Bytes
-  priv server_public_key : Bytes
+struct RegistrationResponse {
+  evaluated_message : Bytes
+  server_public_key : Bytes
 }
 
 ///|
@@ -371,10 +371,10 @@ pub fn RegistrationResponse::from_bytes(
 /// RFC 9807 §5.1 `RegistrationRecord` message
 /// (`client_public_key[Npk] || masking_key[Nh] || envelope[Nn + Nm]`).
 #derive(Eq, Debug)
-pub struct RegistrationRecord {
-  priv client_public_key : Bytes
-  priv masking_key : Bytes
-  priv envelope : Envelope
+struct RegistrationRecord {
+  client_public_key : Bytes
+  masking_key : Bytes
+  envelope : Envelope
 }
 
 ///|
@@ -456,8 +456,8 @@ pub fn RegistrationRecord::new_fake(
 ///|
 /// RFC 9807 §6.3.1 `CredentialRequest` message (`blinded_message[Noe]`).
 #derive(Eq, Debug)
-pub struct CredentialRequest {
-  priv blinded_message : Bytes
+struct CredentialRequest {
+  blinded_message : Bytes
 }
 
 ///|
@@ -489,10 +489,10 @@ pub fn CredentialRequest::from_bytes(
 /// RFC 9807 §6.3.1 `CredentialResponse` message
 /// (`evaluated_message[Noe] || masking_nonce[Nn] || masked_response[Npk + Nn + Nm]`).
 #derive(Eq, Debug)
-pub struct CredentialResponse {
-  priv evaluated_message : Bytes
-  priv masking_nonce : Bytes
-  priv masked_response : Bytes
+struct CredentialResponse {
+  evaluated_message : Bytes
+  masking_nonce : Bytes
+  masked_response : Bytes
 }
 
 ///|
@@ -545,10 +545,10 @@ pub fn CredentialResponse::from_bytes(
 /// RFC 9807 §6.1 `KE1` message
 /// (`credential_request[Noe] || client_nonce[Nn] || client_public_keyshare[Npk]`).
 #derive(Eq, Debug)
-pub struct KE1 {
-  priv credential_request : CredentialRequest
-  priv client_nonce : Bytes
-  priv client_public_keyshare : Bytes
+struct KE1 {
+  credential_request : CredentialRequest
+  client_nonce : Bytes
+  client_public_keyshare : Bytes
 }
 
 ///|
@@ -604,11 +604,11 @@ pub fn KE1::from_bytes(
 /// RFC 9807 §6.1 `KE2` message
 /// (`credential_response || server_nonce[Nn] || server_public_keyshare[Npk] || server_mac[Nm]`).
 #derive(Eq, Debug)
-pub struct KE2 {
-  priv credential_response : CredentialResponse
-  priv server_nonce : Bytes
-  priv server_public_keyshare : Bytes
-  priv server_mac : Bytes
+struct KE2 {
+  credential_response : CredentialResponse
+  server_nonce : Bytes
+  server_public_keyshare : Bytes
+  server_mac : Bytes
 }
 
 ///|
@@ -671,8 +671,8 @@ pub fn KE2::from_bytes(
 ///|
 /// RFC 9807 §6.1 `KE3` message (`client_mac[Nm]`).
 #derive(Eq, Debug)
-pub struct KE3 {
-  priv client_mac : Bytes
+struct KE3 {
+  client_mac : Bytes
 }
 
 ///|
@@ -699,35 +699,35 @@ pub fn KE3::from_bytes(
 ///|
 /// Ephemeral client state retained between `create_registration_request`
 /// and `finalize_registration_request`.
-pub struct ClientRegistrationState {
-  priv suite : CipherSuite
-  priv blind_state : @voprf.BlindState
+struct ClientRegistrationState {
+  suite : CipherSuite
+  blind_state : @voprf.BlindState
 }
 
 ///|
 /// Ephemeral client state retained between `generate_ke1` and `generate_ke3`.
-pub struct ClientLoginState {
-  priv suite : CipherSuite
-  priv blind_state : @voprf.BlindState
-  priv client_secret : Bytes
-  priv ke1 : KE1
+struct ClientLoginState {
+  suite : CipherSuite
+  blind_state : @voprf.BlindState
+  client_secret : Bytes
+  ke1 : KE1
 }
 
 ///|
 /// Ephemeral server state retained between `generate_ke2` and `server_finish`.
-pub struct ServerLoginState {
-  priv suite : CipherSuite
-  priv expected_client_mac : Bytes
-  priv session_key : Bytes
+struct ServerLoginState {
+  suite : CipherSuite
+  expected_client_mac : Bytes
+  session_key : Bytes
 }
 
 ///|
 /// Client output of `generate_ke3` containing `KE3`, `session_key`, and `export_key`.
 #derive(Eq, Debug)
-pub struct LoginResult {
-  priv ke3 : KE3
-  priv session_key : Bytes
-  priv export_key : Bytes
+struct LoginResult {
+  ke3 : KE3
+  session_key : Bytes
+  export_key : Bytes
 }
 
 ///|

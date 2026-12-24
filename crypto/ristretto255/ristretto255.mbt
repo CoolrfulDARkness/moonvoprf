@@ -36,11 +36,11 @@ let ed_bt : FixedArray[UInt32] = [
 /// Ristretto255 group element represented internally as an extended twisted
 /// Edwards point `(X, Y, Z, T)` with `x = X/Z`, `y = Y/Z`, `x*y = T/Z`.
 #derive(Debug)
-pub struct Point {
-  priv x : Fe
-  priv y : Fe
-  priv z : Fe
-  priv t : Fe
+struct Point {
+  x : Fe
+  y : Fe
+  z : Fe
+  t : Fe
 }
 
 ///|

@@ -7,12 +7,12 @@
 ///|
 /// Private Round 1 DKG state held locally by a participant.
 /// The secret polynomial `coeffs` is zeroized immediately upon successful `dkg_part2`.
-pub struct DkgRound1Secret[S] {
-  priv identifier : Int32
-  priv max_signers : Int32
-  priv min_signers : Int32
-  priv coeffs : Array[S]
-  priv mut used : Bool
+struct DkgRound1Secret[S] {
+  identifier : Int32
+  max_signers : Int32
+  min_signers : Int32
+  coeffs : Array[S]
+  mut used : Bool
 }
 
 ///|
@@ -31,13 +31,13 @@ pub(all) struct DkgRound1Package[S, E] {
 /// Stores only `self_share = f_i(i)` (never the full polynomial) plus an
 /// immutable snapshot of the Round 1 packages verified in `dkg_part2` to
 /// prevent Split-View / Rogue-Key substitution in `dkg_part3`.
-pub struct DkgRound2Secret[S, E] {
-  priv identifier : Int32
-  priv max_signers : Int32
-  priv min_signers : Int32
-  priv mut self_share : S
-  priv verified_r1 : Array[DkgRound1Package[S, E]]
-  priv mut used : Bool
+struct DkgRound2Secret[S, E] {
+  identifier : Int32
+  max_signers : Int32
+  min_signers : Int32
+  mut self_share : S
+  verified_r1 : Array[DkgRound1Package[S, E]]
+  mut used : Bool
 }
 
 ///|

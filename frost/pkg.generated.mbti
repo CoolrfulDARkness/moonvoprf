@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "CoolrfulDARkness/moonvoprf/frost"
 
 import {
@@ -97,9 +97,7 @@ pub(all) struct DkgRound1Package[S, E] {
   pok_mu : S
 }
 
-pub struct DkgRound1Secret[S] {
-  // private fields
-}
+type DkgRound1Secret[S]
 
 #derive(@debug.Debug)
 pub(all) struct DkgRound2Package[S] {
@@ -108,9 +106,7 @@ pub(all) struct DkgRound2Package[S] {
   secret_share : S
 }
 
-pub struct DkgRound2Secret[S, E] {
-  // private fields
-}
+type DkgRound2Secret[S, E]
 
 #derive(Eq, @debug.Debug)
 pub(all) enum FrostError {
@@ -170,9 +166,7 @@ pub(all) struct SigningCommitments[E] {
   binding : E
 }
 
-pub struct SigningNonces[S, E] {
-  // private fields
-}
+type SigningNonces[S, E]
 pub fn[S, E] SigningNonces::commitments(Self[S, E]) -> SigningCommitments[E]
 pub fn[S, E] SigningNonces::is_used(Self[S, E]) -> Bool
 

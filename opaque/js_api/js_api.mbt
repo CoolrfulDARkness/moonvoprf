@@ -150,6 +150,7 @@ fn build_server_setup(
 ///|
 /// Derives a deterministic `ServerSetup` from a caller-supplied hex seed (`>= 32` bytes).
 /// Returns `"OK:<oprf_seed_hex>|<server_sk_hex>|<server_pk_hex>"`.
+#export_name("server_setup_from_seed")
 pub fn server_setup_from_seed(suite : String, seed_hex : String) -> String {
   let s = match parse_suite(suite) {
     Ok(v) => v
@@ -175,6 +176,7 @@ pub fn server_setup_from_seed(suite : String, seed_hex : String) -> String {
 ///|
 /// Starts RFC 9807 §5.2.1 client registration using caller-supplied random hex (`>= 32` bytes).
 /// Returns `"OK:<handle>|<registration_request_hex>"`.
+#export_name("client_register_start")
 pub fn client_register_start(
   suite : String,
   password : String,
@@ -207,6 +209,7 @@ pub fn client_register_start(
 ///|
 /// Executes RFC 9807 §5.2.2 server registration response.
 /// Returns `"OK:<registration_response_hex>"`.
+#export_name("server_register_response")
 pub fn server_register_response(
   suite : String,
   oprf_seed_hex : String,
@@ -248,6 +251,7 @@ pub fn server_register_response(
 /// Finalizes RFC 9807 §5.2.3 client registration and consumes the single-use `handle`.
 /// Empty `client_id` / `server_id` uses the RFC 9807 default public-key identity (`None`).
 /// Returns `"OK:<registration_record_hex>|<export_key_hex>"`.
+#export_name("client_register_finish")
 pub fn client_register_finish(
   suite : String,
   handle : String,
@@ -305,6 +309,7 @@ pub fn client_register_finish(
 ///|
 /// Starts RFC 9807 §6.2.1 client 3DH login (`KE1`) using caller-supplied random hex (`>= 32` bytes).
 /// Returns `"OK:<handle>|<ke1_hex>"`.
+#export_name("client_login_start")
 pub fn client_login_start(
   suite : String,
   context : String,
@@ -338,6 +343,7 @@ pub fn client_login_start(
 ///|
 /// Executes RFC 9807 §6.2.2 server 3DH login response (`KE2`) for a registered user.
 /// Returns `"OK:<handle>|<ke2_hex>"`.
+#export_name("server_login_start")
 pub fn server_login_start(
   suite : String,
   context : String,
@@ -420,6 +426,7 @@ pub fn server_login_start(
 ///|
 /// Executes RFC 9807 §6.3.2.2 & §10.9 anti-enumeration Fake `KE2` for an unknown user.
 /// Returns `"OK:<handle>|<ke2_hex>"`.
+#export_name("server_login_fake")
 pub fn server_login_fake(
   suite : String,
   context : String,
@@ -479,6 +486,7 @@ pub fn server_login_fake(
 ///|
 /// Finalizes RFC 9807 §6.2.3 client 3DH login (`KE3`) and consumes the single-use `handle`.
 /// Returns `"OK:<ke3_hex>|<session_key_hex>|<export_key_hex>"`.
+#export_name("client_login_finish")
 pub fn client_login_finish(
   suite : String,
   context : String,
@@ -542,6 +550,7 @@ pub fn client_login_finish(
 ///|
 /// Executes RFC 9807 §6.2.4 server 3DH finalization (`ServerFinish`) and consumes the single-use `handle`.
 /// Returns `"OK:<session_key_hex>"`.
+#export_name("server_login_finish")
 pub fn server_login_finish(handle : String, ke3_hex : String) -> String {
   let id = match parse_handle(handle) {
     Some(v) => v
@@ -743,6 +752,7 @@ fn build_voprf_pp_json(
 ///   to demonstrate client-side `InvalidProof` rejection before unblinding.
 /// - When `test_double_spend` is `true`, replays the redeemed token against the
 ///   same `NonceRegistry` to demonstrate `DuplicateToken` (`DoubleSpend`) blocking.
+#export_name("voprf_privacypass_demo")
 pub fn voprf_privacypass_demo(
   suite_name : String,
   api_route : String,
@@ -1288,6 +1298,7 @@ fn[S, E] run_frost_threshold_suite(
 /// Supported `suite_name` values: `"ristretto255"` and `"p256"`.
 /// When `inject_cheater` is `true`, corrupts signer 2's signature share so
 /// aggregation triggers RFC 9591 §5.4 Identifiable Abort (`CheaterDetected([2])`).
+#export_name("frost_threshold_demo")
 pub fn frost_threshold_demo(
   suite_name : String,
   message : String,
@@ -1353,6 +1364,7 @@ fn parse_pp_suite(suite : String) -> Result[@voprf.CipherSuite, String] {
 /// Initializes a stateful RFC 9578 Privacy Pass Type `0x0001` Issuer paired with
 /// an anti-double-spend `NonceRegistry` for HTTP gateway workflows.
 /// Returns `"OK:<issuer_handle>|<public_key_hex>|<token_key_id_hex>"`.
+#export_name("pp_issuer_init")
 pub fn pp_issuer_init(
   suite : String,
   seed_hex : String,
@@ -1386,6 +1398,7 @@ pub fn pp_issuer_init(
 /// Blinds a fresh 32-byte `nonce` and RFC 9577 `TokenChallenge` into a wire
 /// `TokenRequest` and stores single-use client blinding state under a handle.
 /// Returns `"OK:<req_handle>|<token_request_hex>|<challenge_digest_hex>"`.
+#export_name("pp_client_request")
 pub fn pp_client_request(
   suite : String,
   issuer_pk_hex : String,
@@ -1442,6 +1455,7 @@ pub fn pp_client_request(
 /// Blindly evaluates a wire-encoded RFC 9578 `TokenRequest` using a persistent
 /// `issuer_handle` and produces a DLEQ-verifiable `TokenResponse`.
 /// Returns `"OK:<token_response_hex>|<dleq_proof_hex>"`.
+#export_name("pp_issuer_issue")
 pub fn pp_issuer_issue(
   issuer_handle : String,
   token_request_hex : String,
@@ -1480,6 +1494,7 @@ pub fn pp_issuer_issue(
 /// Verifies the Issuer's DLEQ proof, unblinds the evaluation, and consumes the
 /// single-use `req_handle` to return a ready-to-redeem RFC 9578 `Token`.
 /// Returns `"OK:<token_hex>|<authenticator_hex>|<nonce_hex>"`.
+#export_name("pp_client_finalize")
 pub fn pp_client_finalize(
   req_handle : String,
   token_response_hex : String,
@@ -1519,6 +1534,7 @@ pub fn pp_client_finalize(
 /// and atomically marks its nonce spent in the issuer's persistent
 /// `NonceRegistry`, rejecting replays with `"ERR:DuplicateToken"`.
 /// Returns `"OK:<spent_count>|<nonce_hex>"`.
+#export_name("pp_gateway_redeem")
 pub fn pp_gateway_redeem(
   issuer_handle : String,
   token_hex : String,

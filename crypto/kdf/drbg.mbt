@@ -5,12 +5,12 @@
 
 ///|
 /// Deterministic ChaCha20-based DRBG.
-pub struct Drbg {
-  priv key : FixedArray[UInt32]
-  priv nonce : FixedArray[UInt32]
-  priv mut counter : UInt32
-  priv buf : FixedArray[Byte]
-  priv mut buf_pos : Int32
+struct Drbg {
+  key : FixedArray[UInt32]
+  nonce : FixedArray[UInt32]
+  mut counter : UInt32
+  buf : FixedArray[Byte]
+  mut buf_pos : Int32
 }
 
 ///|

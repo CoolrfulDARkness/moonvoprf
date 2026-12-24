@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "CoolrfulDARkness/moonvoprf/crypto/sha2"
 
 import {
@@ -53,9 +53,7 @@ pub fn Sha256::new() -> Self
 pub fn Sha256::update(Self, Bytes) -> Unit
 pub fn Sha256::update_view(Self, BytesView) -> Unit
 
-pub struct Sha384 {
-  // private fields
-}
+type Sha384
 pub fn Sha384::clone(Self) -> Self
 pub fn Sha384::finalize(Self) -> Bytes
 pub fn Sha384::new() -> Self

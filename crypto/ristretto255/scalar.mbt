@@ -53,8 +53,8 @@ let sc_2_384 : FixedArray[UInt32] = [
 ///|
 /// Canonical scalar in [0, l - 1], represented as 8 x 32-bit little-endian limbs.
 #derive(Debug)
-pub struct Scalar {
-  priv limbs : FixedArray[UInt32]
+struct Scalar {
+  limbs : FixedArray[UInt32]
 }
 
 ///|

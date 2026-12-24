@@ -302,8 +302,8 @@ pub fn Token::decode(
 ///|
 /// In-memory spent-nonce registry preventing replay / double-spending of
 /// redeemed Privacy Pass anonymous tokens.
-pub struct NonceRegistry {
-  priv spent : Array[Bytes]
+struct NonceRegistry {
+  spent : Array[Bytes]
 }
 
 ///|
@@ -343,9 +343,9 @@ pub fn NonceRegistry::count(self : NonceRegistry) -> Int32 {
 
 ///|
 /// Privacy Pass Type `0x0001` Issuer holding a VOPRF key pair.
-pub struct Issuer {
-  priv key_pair : @voprf.KeyPair
-  priv key_id : Bytes
+struct Issuer {
+  key_pair : @voprf.KeyPair
+  key_id : Bytes
 }
 
 ///|
@@ -500,21 +500,21 @@ pub fn Issuer::verify_and_redeem(
 ///|
 /// Client-side state held between `create_request` and `finalize_token`.
 #derive(Debug, Eq)
-pub struct ClientRequestState {
-  priv suite : @voprf.CipherSuite
-  priv token_type : UInt32
-  priv nonce : Bytes
-  priv challenge_digest : Bytes
-  priv token_key_id : Bytes
-  priv blind_state : @voprf.BlindState
+struct ClientRequestState {
+  suite : @voprf.CipherSuite
+  token_type : UInt32
+  nonce : Bytes
+  challenge_digest : Bytes
+  token_key_id : Bytes
+  blind_state : @voprf.BlindState
 }
 
 ///|
 /// Privacy Pass Type `0x0001` Client.
-pub struct Client {
-  priv suite : @voprf.CipherSuite
-  priv issuer_pk : Bytes
-  priv key_id : Bytes
+struct Client {
+  suite : @voprf.CipherSuite
+  issuer_pk : Bytes
+  key_id : Bytes
 }
 
 ///|

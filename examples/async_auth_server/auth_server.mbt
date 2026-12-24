@@ -42,18 +42,18 @@ fn split_two(s : String) -> (String, String)? {
 }
 
 ///|
-pub struct AuthGateway {
-  priv opaque_cfg : @opaque.Config
-  priv server_setup : @opaque.ServerSetup
-  priv server_id : Bytes
-  priv records : Map[String, @opaque.RegistrationRecord]
-  priv pending_logins : Map[String, @opaque.ServerLoginState]
-  priv pp_issuer : @pp.Issuer
-  priv pp_registry : @pp.NonceRegistry
-  priv pp_issuer_name : String
-  priv pp_redemption_ctx : Bytes
-  priv pp_origin_info : String
-  priv mut counter : Int32
+struct AuthGateway {
+  opaque_cfg : @opaque.Config
+  server_setup : @opaque.ServerSetup
+  server_id : Bytes
+  records : Map[String, @opaque.RegistrationRecord]
+  pending_logins : Map[String, @opaque.ServerLoginState]
+  pp_issuer : @pp.Issuer
+  pp_registry : @pp.NonceRegistry
+  pp_issuer_name : String
+  pp_redemption_ctx : Bytes
+  pp_origin_info : String
+  mut counter : Int32
 }
 
 ///|

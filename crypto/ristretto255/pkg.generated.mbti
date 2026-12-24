@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "CoolrfulDARkness/moonvoprf/crypto/ristretto255"
 
 import {
@@ -18,9 +18,7 @@ pub suberror RistrettoError {
 
 // Types and methods
 #derive(@debug.Debug)
-pub struct Point {
-  // private fields
-}
+type Point
 pub fn Point::add(Self, Self) -> Self
 pub fn Point::decode(Bytes) -> Self raise RistrettoError
 pub fn Point::encode(Self) -> Bytes
@@ -37,9 +35,7 @@ pub fn Point::sub(Self, Self) -> Self
 pub impl Eq for Point
 
 #derive(@debug.Debug)
-pub struct Scalar {
-  // private fields
-}
+type Scalar
 pub fn Scalar::add(Self, Self) -> Self
 pub fn Scalar::compare(Self, Self) -> Int32
 pub fn Scalar::from_bytes_canonical(Bytes) -> Self raise RistrettoError

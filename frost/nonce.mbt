@@ -43,11 +43,11 @@ pub(all) struct SigningCommitments[E] {
 /// Secret Round 1 signing nonces with strict one-time-use enforcement.
 /// All fields are private; calling `sign` immediately marks the nonces as used
 /// and overwrites `hiding` and `binding` with `scalar_zero`.
-pub struct SigningNonces[S, E] {
-  priv mut hiding : S
-  priv mut binding : S
-  priv commitments : SigningCommitments[E]
-  priv mut used : Bool
+struct SigningNonces[S, E] {
+  mut hiding : S
+  mut binding : S
+  commitments : SigningCommitments[E]
+  mut used : Bool
 }
 
 ///|

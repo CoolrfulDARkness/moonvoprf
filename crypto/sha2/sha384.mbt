@@ -19,8 +19,8 @@ let sha384_iv : FixedArray[UInt64] = [
 /// Streaming SHA-384 hasher. Reuses the audited SHA-512 core (state,
 /// padding, and compression are byte-identical); only the IV and the
 /// digest truncation differ.
-pub struct Sha384 {
-  priv inner : Sha512
+struct Sha384 {
+  inner : Sha512
 }
 
 ///|

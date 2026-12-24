@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "CoolrfulDARkness/moonvoprf/crypto/kdf"
 
 // Values
@@ -51,9 +51,7 @@ pub fn xor_bytes(Bytes, Bytes) -> Bytes
 // Errors
 
 // Types and methods
-pub struct Drbg {
-  // private fields
-}
+type Drbg
 pub fn Drbg::from_seed(Bytes) -> Self
 pub fn Drbg::next_bytes(Self, Int32) -> Bytes
 pub fn Drbg::reseed(Self, Bytes) -> Unit
