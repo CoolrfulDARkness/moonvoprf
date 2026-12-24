@@ -71,16 +71,31 @@ fn limbs_eq(a : FixedArray[UInt32], b : FixedArray[UInt32]) -> Bool {
 }
 
 ///|
+/// Constant-time comparison of equal-length limb arrays. Scans every limb
+/// without early exit so the comparison position of secret values is not
+/// leaked through timing.
 fn limbs_cmp(a : FixedArray[UInt32], b : FixedArray[UInt32]) -> Int32 {
-  for i = a.length() - 1; i >= 0; i = i - 1 {
-    if a[i] < b[i] {
-      return -1
-    }
-    if a[i] > b[i] {
-      return 1
-    }
+  let k = a.length()
+  let mut gt = 0U
+  let mut lt = 0U
+  for i = k - 1; i >= 0; i = i - 1 {
+    let ai = a[i]
+    let bi = b[i]
+    let diff = ai.to_uint64() - bi.to_uint64()
+    let borrow = ((diff >> 63) & 1UL).to_uint()
+    let eq = @ct.ct_eq_u32(ai, bi)
+    let a_gt = (1U - borrow) & (1U - eq)
+    let undecided = 1U - (gt | lt)
+    gt = gt | (undecided & a_gt)
+    lt = lt | (undecided & borrow)
   }
-  0
+  if gt == 1U {
+    1
+  } else if lt == 1U {
+    -1
+  } else {
+    0
+  }
 }
 
 ///|
@@ -404,10 +419,10 @@ fn limbs_mod_inv(
   }
   let u_one = limbs_is_one(u)
   let v_one = limbs_is_one(v)
-  if u_one == 1U {
-    Some(x1)
-  } else if v_one == 1U {
-    Some(x2)
+  let valid = u_one | v_one
+  let result = limbs_select(u_one, x1, x2)
+  if valid == 1U {
+    Some(result)
   } else {
     None
   }
@@ -415,7 +430,8 @@ fn limbs_mod_inv(
 
 ///|
 /// Reduces a `2 * kp`-limb value `m` modulo a `kp`-limb odd modulus `p`,
-/// assuming `p > 2^(32 * kp - 1)` (true for RSA prime factors).
+/// assuming `p > 2^(32 * kp - 1)` (enforced for RSA CRT prime factors by
+/// `make_private_key`).
 fn limbs_reduce_half(
   m : FixedArray[UInt32],
   p : FixedArray[UInt32],

@@ -36,28 +36,7 @@ pub suberror RsaError {
 }
 
 // Types and methods
-pub struct RsaPrivateKey {
-  n : FixedArray[UInt32]
-  e : FixedArray[UInt32]
-  d : FixedArray[UInt32]
-  k : Int32
-  n_bits : Int32
-  n_bytes : Int32
-  n0inv : UInt32
-  r2 : FixedArray[UInt32]
-  has_crt : Bool
-  p : FixedArray[UInt32]
-  q : FixedArray[UInt32]
-  dp : FixedArray[UInt32]
-  dq : FixedArray[UInt32]
-  qinv : FixedArray[UInt32]
-  kp : Int32
-  p_n0inv : UInt32
-  p_r2 : FixedArray[UInt32]
-  q_n0inv : UInt32
-  q_r2 : FixedArray[UInt32]
-  pub_key : RsaPublicKey
-}
+type RsaPrivateKey
 pub fn RsaPrivateKey::from_components(Bytes, Bytes, Bytes, Bytes, Bytes, Bytes, Bytes, Bytes) -> Self raise RsaError
 pub fn RsaPrivateKey::from_pkcs1_der(Bytes) -> Self raise RsaError
 pub fn RsaPrivateKey::from_pkcs8_der(Bytes) -> Self raise RsaError

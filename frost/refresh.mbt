@@ -32,11 +32,20 @@ struct RefreshRound1Secret[S] {
 
 ///|
 /// Confidential Round 2 refresh share sent from `sender` to `receiver`.
-#derive(Debug)
+/// `Debug` output redacts `secret_share`.
 pub(all) struct RefreshRound2Package[S] {
   sender : Int32
   receiver : Int32
   secret_share : S
+}
+
+///|
+pub impl[S] Debug for RefreshRound2Package[S] with fn to_repr(self) {
+  Repr::record({
+    "sender": Repr::integer(self.sender.to_string()),
+    "receiver": Repr::integer(self.receiver.to_string()),
+    "secret_share": Repr::string("<redacted>"),
+  })
 }
 
 ///|

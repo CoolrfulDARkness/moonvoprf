@@ -58,10 +58,24 @@ pub fn BlindRsaTokenResponse::decode(
 
 ///|
 /// RFC 9578 §6 Type `0x0002` Issuer holding a 2048-bit RSA private key.
-pub struct BlindRsaIssuer {
+/// Abstract type: private key material is never exposed; use `public_key()`
+/// and `token_key_id()` for public metadata.
+struct BlindRsaIssuer {
   sk : @rsa.RsaPrivateKey
   pk : @rsa.RsaPublicKey
   key_id : Bytes
+}
+
+///|
+fn validate_blind_rsa_public_key(
+  pk : @rsa.RsaPublicKey,
+) -> Unit raise PrivacyPassError {
+  if pk.modulus_len() != BLIND_RSA_NK {
+    raise InvalidLength(pk.modulus_len())
+  }
+  if pk.modulus_bits() != 2048 {
+    raise VoprfFailed("Blind RSA modulus must be exactly 2048 bits")
+  }
 }
 
 ///|
@@ -72,9 +86,7 @@ pub fn BlindRsaIssuer::from_pkcs8_der(
     err => raise rsa_to_pp(err)
   }
   let pk = sk.public_key()
-  if pk.modulus_len() != BLIND_RSA_NK {
-    raise InvalidLength(pk.modulus_len())
-  }
+  validate_blind_rsa_public_key(pk)
   { sk, pk, key_id: pk.token_key_id(), }
 }
 
@@ -86,9 +98,7 @@ pub fn BlindRsaIssuer::from_pkcs8_pem(
     err => raise rsa_to_pp(err)
   }
   let pk = sk.public_key()
-  if pk.modulus_len() != BLIND_RSA_NK {
-    raise InvalidLength(pk.modulus_len())
-  }
+  validate_blind_rsa_public_key(pk)
   { sk, pk, key_id: pk.token_key_id(), }
 }
 
@@ -176,7 +186,8 @@ pub fn BlindRsaIssuer::verify_and_redeem(
 
 ///|
 /// Client-side state held between `create_request` and `finalize_token`.
-#derive(Debug, Eq)
+/// `Debug` output redacts the nonce, token input, and blinding inverse.
+#derive(Eq)
 struct BlindRsaClientState {
   token_type : UInt32
   nonce : Bytes
@@ -185,6 +196,19 @@ struct BlindRsaClientState {
   msg : Bytes
   inv : Bytes
   salt_len : Int32
+}
+
+///|
+pub impl Debug for BlindRsaClientState with fn to_repr(self) {
+  Repr::record({
+    "token_type": Repr::integer(self.token_type.to_string()),
+    "salt_len": Repr::integer(self.salt_len.to_string()),
+    "nonce": Repr::string("<redacted>"),
+    "challenge_digest": Repr::string("<redacted>"),
+    "token_key_id": Repr::string("<redacted>"),
+    "msg": Repr::string("<redacted>"),
+    "inv": Repr::string("<redacted>"),
+  })
 }
 
 ///|
@@ -201,9 +225,7 @@ pub fn BlindRsaClient::new(
   let pk = @rsa.RsaPublicKey::from_spki_der(issuer_pk_spki) catch {
     err => raise rsa_to_pp(err)
   }
-  if pk.modulus_len() != BLIND_RSA_NK {
-    raise InvalidLength(pk.modulus_len())
-  }
+  validate_blind_rsa_public_key(pk)
   { pk, key_id: pk.token_key_id(), }
 }
 
@@ -219,7 +241,8 @@ pub fn BlindRsaClient::token_key_id(self : BlindRsaClient) -> Bytes {
 
 ///|
 /// RFC 9578 §6.1 `Blind` with caller-supplied salt and blind scalar.
-/// `salt` must be 0 or 48 bytes; `blind` must be 256 bytes.
+/// RFC 9578 §6.4/§6.5 require SHA-384 with a 48-byte salt, so `salt` must be
+/// exactly 48 bytes; `blind` must be 256 bytes.
 pub fn BlindRsaClient::create_request(
   self : BlindRsaClient,
   challenge : TokenChallenge,
@@ -233,7 +256,7 @@ pub fn BlindRsaClient::create_request(
   if nonce.length() != NONCE_LEN {
     raise InvalidLength(nonce.length())
   }
-  if salt.length() != 0 && salt.length() != BLIND_RSA_SALT_LEN {
+  if salt.length() != BLIND_RSA_SALT_LEN {
     raise InvalidLength(salt.length())
   }
   if blind.length() != BLIND_RSA_NK {
@@ -328,6 +351,9 @@ pub fn BlindRsaClient::finalize_token(
   if state.token_type != TOKEN_TYPE_BLIND_RSA {
     raise InvalidTokenType(state.token_type)
   }
+  if state.salt_len != BLIND_RSA_SALT_LEN {
+    raise InvalidLength(state.salt_len)
+  }
   if resp.blind_sig.length() != BLIND_RSA_NK {
     raise InvalidLength(resp.blind_sig.length())
   }
@@ -357,6 +383,9 @@ pub fn BlindRsaClient::finalize_batch(
 ) -> Array[Token] raise PrivacyPassError {
   if states.length() == 0 {
     raise EmptyBatch
+  }
+  if states.length() > 65535 {
+    raise InvalidLength(states.length())
   }
   if states.length() != resps.length() {
     raise InvalidLength(resps.length())
@@ -388,9 +417,7 @@ pub fn verify_blind_rsa_token(
   let pk = @rsa.RsaPublicKey::from_spki_der(issuer_pk_spki) catch {
     err => raise rsa_to_pp(err)
   }
-  if pk.modulus_len() != BLIND_RSA_NK {
-    raise InvalidLength(pk.modulus_len())
-  }
+  validate_blind_rsa_public_key(pk)
   if token.token_type != TOKEN_TYPE_BLIND_RSA {
     raise InvalidTokenType(token.token_type)
   }
@@ -423,5 +450,5 @@ pub fn verify_blind_rsa_token(
     token.challenge_digest,
     token.token_key_id,
   )
-  @rsa.rsabssa_verify_any(pk, token_input, token.authenticator)
+  @rsa.rsabssa_verify(pk, token_input, token.authenticator, BLIND_RSA_SALT_LEN)
 }

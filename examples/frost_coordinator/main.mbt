@@ -154,7 +154,13 @@ fn[S, E] run_reshare(
       }
     }
     let (new_kp, new_pub) = @frost.reshare_part3(
-      ops, new_id, new_max_signers, new_min_signers, r1_packages, received,
+      ops,
+      new_id,
+      new_max_signers,
+      new_min_signers,
+      old_pub,
+      r1_packages,
+      received,
     ).unwrap()
     new_kps.push(new_kp)
     new_pub_opt = Some(new_pub)
@@ -202,6 +208,12 @@ fn main {
   let (refreshed_kps, refreshed_pub) = run_refresh(ops, drbg, kps, pub_pkg)
   let refreshed_pk = hex_element(ops, refreshed_pub.verifying_key)
   assert_eq(refreshed_pk, group_pk)
+  for i = 0; i < kps.length(); i = i + 1 {
+    let id = kps[i].identifier
+    let old_share = kps[i].verifying_share
+    let new_share = refreshed_pub.verifying_share_for(id).unwrap()
+    assert_eq((ops.element_eq)(old_share, new_share), false)
+  }
   println("[2] Proactive refresh complete, group public key unchanged")
 
   // 3. Dynamic resharing 2-of-3 -> 3-of-5.
@@ -230,7 +242,8 @@ fn main {
       ),
     )
   }
-  let batch_ok = @frost.verify_signature_batch(ops, items, drbg).unwrap()
+  let batch_seed = Bytes::make(32, b'C')
+  let batch_ok = @frost.verify_signature_batch(ops, items, batch_seed).unwrap()
   assert_eq(batch_ok, true)
   println(
     "[4] Batch aggregated and verified " +

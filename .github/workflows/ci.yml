@@ -101,6 +101,10 @@ jobs:
       - name: Run test suite (Native)
         run: moon test --target native -d
 
+      - name: Run FROST coordinator example
+        working-directory: examples/frost_coordinator
+        run: moon run . --target wasm
+
       - name: Run OpenSSL cross-language interop harness
         run: |
           if [ ! -f harness/interop_openssl.py ]; then
@@ -201,6 +205,11 @@ jobs:
       - name: Run test suite (Native MSVC)
         shell: pwsh
         run: moon test --target native -d
+
+      - name: Run FROST coordinator example
+        shell: pwsh
+        working-directory: examples/frost_coordinator
+        run: moon run . --target wasm
 
       - name: Run OpenSSL cross-language interop harness
         shell: pwsh

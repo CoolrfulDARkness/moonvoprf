@@ -68,7 +68,7 @@ pub suberror VoprfError {
 }
 
 // Types and methods
-#derive(Eq, @debug.Debug)
+#derive(Eq)
 pub(all) struct BlindState {
   suite : CipherSuite
   mode : Mode
@@ -76,6 +76,7 @@ pub(all) struct BlindState {
   input : Bytes
   blinded_element : Bytes
 }
+pub impl @debug.Debug for BlindState
 
 #derive(Eq, @debug.Debug)
 pub(all) enum CipherSuite {
@@ -89,12 +90,13 @@ pub fn CipherSuite::identifier(Self) -> Bytes
 pub fn CipherSuite::proof_size(Self) -> Int32
 pub fn CipherSuite::scalar_size(Self) -> Int32
 
-#derive(Eq, @debug.Debug)
+#derive(Eq)
 pub(all) struct KeyPair {
   sk : Bytes
   pk : Bytes
   suite : CipherSuite
 }
+pub impl @debug.Debug for KeyPair
 
 #derive(Eq, @debug.Debug)
 pub(all) enum Mode {

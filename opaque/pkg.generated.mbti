@@ -110,11 +110,12 @@ pub(all) enum Ksf {
   Custom((Bytes) -> Bytes)
 }
 
-#derive(Eq, @debug.Debug)
+#derive(Eq)
 type LoginResult
 pub fn LoginResult::export_key(Self) -> Bytes
 pub fn LoginResult::ke3(Self) -> KE3
 pub fn LoginResult::session_key(Self) -> Bytes
+pub impl @debug.Debug for LoginResult
 
 #derive(Eq, @debug.Debug)
 pub(all) enum OpaqueError {
@@ -130,7 +131,7 @@ pub(all) enum OpaqueError {
 }
 pub impl Show for OpaqueError
 
-#derive(Eq, @debug.Debug)
+#derive(Eq)
 type RegistrationRecord
 pub fn RegistrationRecord::client_public_key(Self) -> Bytes
 pub fn RegistrationRecord::envelope(Self) -> Envelope
@@ -138,6 +139,7 @@ pub fn RegistrationRecord::from_bytes(CipherSuite, Bytes) -> Result[Self, Opaque
 pub fn RegistrationRecord::masking_key(Self) -> Bytes
 pub fn RegistrationRecord::new_fake(CipherSuite, Bytes, Bytes) -> Result[Self, OpaqueError]
 pub fn RegistrationRecord::to_bytes(Self) -> Bytes
+pub impl @debug.Debug for RegistrationRecord
 
 #derive(Eq, @debug.Debug)
 type RegistrationRequest
@@ -154,7 +156,7 @@ pub fn RegistrationResponse::to_bytes(Self) -> Bytes
 
 type ServerLoginState
 
-#derive(Eq, @debug.Debug)
+#derive(Eq)
 type ServerSetup
 pub fn ServerSetup::from_keys(CipherSuite, Bytes, Bytes, Bytes) -> Result[Self, OpaqueError]
 pub fn ServerSetup::from_seed(CipherSuite, Bytes) -> Result[Self, OpaqueError]
@@ -162,6 +164,7 @@ pub fn ServerSetup::oprf_seed(Self) -> Bytes
 pub fn ServerSetup::server_private_key(Self) -> Bytes
 pub fn ServerSetup::server_public_key(Self) -> Bytes
 pub fn ServerSetup::suite(Self) -> CipherSuite
+pub impl @debug.Debug for ServerSetup
 
 // Type aliases
 
