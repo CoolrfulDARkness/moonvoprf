@@ -529,6 +529,9 @@ pub fn Issuer::verify_and_redeem(
   if token.token_type != TOKEN_TYPE_VOPRF {
     raise InvalidTokenType(token.token_type)
   }
+  if challenge.token_type != TOKEN_TYPE_VOPRF {
+    raise InvalidTokenType(challenge.token_type)
+  }
   if token.nonce.length() != NONCE_LEN {
     raise InvalidLength(token.nonce.length())
   }
@@ -568,7 +571,8 @@ pub fn Issuer::verify_and_redeem(
 
 ///|
 /// Client-side state held between `create_request` and `finalize_token`.
-#derive(Debug, Eq)
+/// `Debug` output redacts the nonce, challenge digest, key ID, and blind state.
+#derive(Eq)
 struct ClientRequestState {
   suite : @voprf.CipherSuite
   token_type : UInt32
@@ -576,6 +580,18 @@ struct ClientRequestState {
   challenge_digest : Bytes
   token_key_id : Bytes
   blind_state : @voprf.BlindState
+}
+
+///|
+pub impl Debug for ClientRequestState with fn to_repr(self) {
+  Repr::record({
+    "suite": Repr(self.suite),
+    "token_type": Repr::integer(self.token_type.to_string()),
+    "nonce": Repr::string("<redacted>"),
+    "challenge_digest": Repr::string("<redacted>"),
+    "token_key_id": Repr::string("<redacted>"),
+    "blind_state": Repr::string("<redacted>"),
+  })
 }
 
 ///|
@@ -609,6 +625,9 @@ pub fn Client::create_request(
   nonce : Bytes,
   blind_seed : Bytes,
 ) -> (TokenRequest, ClientRequestState) raise PrivacyPassError {
+  if challenge.token_type != TOKEN_TYPE_VOPRF {
+    raise InvalidTokenType(challenge.token_type)
+  }
   if nonce.length() != NONCE_LEN {
     raise InvalidLength(nonce.length())
   }

@@ -18,11 +18,17 @@ message flow can be carried over HTTP, WebSocket, or any other channel.
 
 ## Run
 
-From this directory (the bundled `moon.work` resolves the local repository):
+From this directory inside the repository checkout, the bundled `moon.work`
+resolves the local `moonvoprf` module:
 
 ```sh
 moon run . --target wasm
 ```
+
+The example pins `CoolrfulDARkness/moonvoprf@0.5.0`. A standalone copy outside
+the repository therefore requires either the published `0.5.0` package or a
+`moon.work` file that lists the local `moonvoprf` checkout as a member. CI runs
+this example in-repo on every push.
 
 Expected output:
 
@@ -37,4 +43,6 @@ Expected output:
 ```
 
 The example depends only on the core `moonvoprf` module and adds no external
-dependencies to the root module.
+dependencies to the root module. Stage 2 asserts that the group public key is
+unchanged while every verifying share changes; stage 3 asserts that resharing
+preserves the group public key under the trusted old public key package.

@@ -1,14 +1,14 @@
 # MoonVOPRF 统一架构设计与零重复去重审计
 
 > 模块名：`CoolrfulDARkness/moonvoprf`  
-> 目标标准：IETF **RFC 9497**（OPRF / VOPRF / POPRF，含 `ristretto255-SHA512`、`P256-SHA256`、`P384-SHA384`）、**RFC 9578**（Privacy Pass Issuance Protocol Type `0x0001` 标准 P-384/SHA-384）、**RFC 9807**（OPAQUE-3DH aPAKE）、**RFC 9591**（FROST Threshold Schnorr Signatures + Pedersen DKG + Feldman VSS）、**RFC 9380**（Hash-to-Curve）、**RFC 9496**（Ristretto255）、**RFC 7748**（X25519）、**RFC 9106**（Argon2id）、**RFC 7914**（scrypt）、FIPS 180-4（SHA-256 / SHA-384 / SHA-512）  
+> 目标标准：IETF **RFC 9497**（OPRF / VOPRF / POPRF，含 `ristretto255-SHA512`、`P256-SHA256`、`P384-SHA384`）、**RFC 9578**（Privacy Pass Issuance Protocol Type `0x0001` 标准 P-384/SHA-384 与 Type `0x0002` Blind RSA 2048-bit）、**RFC 9474**（RSABSSA Blind RSA）、**RFC 9807**（OPAQUE-3DH aPAKE）、**RFC 9591**（FROST Threshold Schnorr Signatures + Pedersen DKG + Feldman VSS + Refresh / Resharing / Batch）、**RFC 9380**（Hash-to-Curve）、**RFC 9496**（Ristretto255）、**RFC 7748**（X25519）、**RFC 9106**（Argon2id）、**RFC 7914**（scrypt）、FIPS 180-4（SHA-256 / SHA-384 / SHA-512）  
 > 核心定位：**纯 MoonBit、零外部依赖、零 FFI、恒定时间、零重复共享底座**的现代 IETF 隐私认证与门限密码协议栈，一套代码零修改编译运行于 `wasm` / `js` / `native` 三端。
 
 ---
 
 ## 1. 零重复分层架构与包依赖拓扑（DAG）
 
-全仓共 17 个包，严格单向无环（DAG）。三大核心上层协议（`voprf` / `privacypass`、`opaque`、`frost`）**100% 复用同一套底层 `crypto/*` 素数阶群与哈希/KDF 原语**，且 `opaque` 直接调用 `voprf` 执行 RFC 9497 Base OPRF（Mode `0x00`），彻底杜绝任何重复的 SHA-2、Ristretto255、P-256、P-384 或 OPRF 实现。
+全仓共 18 个包，严格单向无环（DAG）。三大核心上层协议（`voprf` / `privacypass`、`opaque`、`frost`）**100% 复用同一套底层 `crypto/*` 素数阶群与哈希/KDF 原语**，且 `opaque` 直接调用 `voprf` 执行 RFC 9497 Base OPRF（Mode `0x00`），彻底杜绝任何重复的 SHA-2、Ristretto255、P-256、P-384 或 OPRF 实现。
 
 ```mermaid
 flowchart TD
@@ -21,9 +21,9 @@ flowchart TD
     end
 
     subgraph Protocols["IETF 高层隐私与门限密码协议层"]
-        PP["privacypass\nRFC 9578 Type 0x0001 (P384-SHA384)\nAI API 匿名配额 & 防双花"]
+        PP["privacypass\nRFC 9578 Type 0x0001 (P384-SHA384) + Type 0x0002 (Blind RSA)\nAI API 匿名配额 & 防双花"]
         OPAQUE["opaque\nRFC 9807 OPAQUE-3DH aPAKE\n3 Suites / Argon2id & scrypt / Fake KE2"]
-        FROST["frost\nRFC 9591 FROST Threshold Schnorr\nPedersen DKG / Feldman VSS / Identifiable Abort"]
+        FROST["frost\nRFC 9591 FROST Threshold Schnorr\nDKG / VSS / Refresh / Resharing / Batch / Identifiable Abort"]
         VOPRF["voprf\nRFC 9497 OPRF / VOPRF / POPRF\n3 Suites (R255/P256/P384) + 单条与批量 DLEQ"]
     end
 
@@ -35,6 +35,7 @@ flowchart TD
         KDF["crypto/kdf\nHMAC / HKDF / PBKDF2 / BLAKE2b / Argon2id / scrypt / ChaCha20 DRBG"]
         SHA2["crypto/sha2\nSHA-256 / SHA-384 / SHA-512 / RFC 9380 expand_message_xmd"]
         CT["crypto/ct\n无分支恒定时间比较 / 选择 / 防 DSE 清零"]
+        RSA["crypto/rsa\nRFC 9474 Blind RSA / 大整数 / DER-PEM-SPKI"]
     end
 
     ROOT --> VOPRF
@@ -73,6 +74,11 @@ flowchart TD
     PP --> VOPRF
     PP --> SHA2
     PP --> CT
+    PP --> RSA
+
+    RSA --> CT
+    RSA --> SHA2
+    RSA --> KDF
 
     OPAQUE --> VOPRF
     OPAQUE --> R255
@@ -132,11 +138,12 @@ flowchart TD
 | `crypto/p256` | `crypto/ct`, `crypto/sha2` | `Point`（完备无分支 Jacobian 算术、4-bit CT 标量乘、33B SEC1 压缩编解码、RFC 9380 Simplified SWU `hash_to_group`）、`Scalar`（含 `from_u32`、`compare`） | 严格仅接受 33B SEC1 压缩点（`0x02`/`0x03`），无分支前缀选择，拒绝无穷远点、未压缩点与离线点 |
 | `crypto/p384` | `crypto/ct`, `crypto/sha2` | `Point`（12×32-bit limb CIOS Montgomery、完备无分支 Jacobian 算术、4-bit CT 标量乘、49B SEC1 压缩编解码、RFC 9380 §8.7 `P384_XMD:SHA-384_SSWU_RO_`）、`Scalar`（含 `from_u32`、`compare`） | 严格仅接受 49B SEC1 压缩点（`0x02`/`0x03`），无分支前缀选择，拒绝无穷远点、未压缩点与离线点 |
 | `crypto/x25519` | 无 | `clamp_scalar`、`x25519`、`x25519_checked`、`x25519_base`、`derive_keypair` | 恒定时间 10-limb 25.5-bit 域算术与 Montgomery Ladder；`x25519_checked` 恒定时间拒绝全部 12 类小阶点 |
+| `crypto/rsa` | `crypto/{ct,kdf,sha2}` | RFC 9474 `RSABSSA-SHA384-PSS-Deterministic` / `PSSZERO-Deterministic`、`RsaPublicKey` / 抽象 `RsaPrivateKey`、PKCS#8 PEM 与 PKCS#8/PKCS#1 DER、RSASSA-PSS SPKI、EMSA-PSS / MGF1-SHA384 | 私钥分量隐藏于抽象类型；严格 DER/PEM/SPKI 解析（长度溢出/非最小编码/重复参数/尾部数据拒绝）；CRT 素数平衡校验；常量时间模幂/模逆/比较；**未实现随机化 RSA blinding（见 CONSTANT_TIME.md §5-D）** |
 | `voprf` | `crypto/{ct,sha2,ristretto255,p256,p384}` | RFC 9497 Mode `0x00`/`0x01`/`0x02`（OPRF/VOPRF/POPRF，支持 Ristretto255 / P-256 / P-384）、单条与批量 DLEQ 证明、`derive_key_pair_for_mode`、`validate_public_key` | 强制拒绝群单位元与零标量，批量前置 `<= 65535` 限制，Hedged DLEQ Nonce 防私钥恢复 |
-| `privacypass` | `voprf`, `crypto/{sha2,ct}` | RFC 9578 Type `0x0001`（默认标准 `P384-SHA384`，兼容多套件）`Issuer` / `Client` / `NonceRegistry` / 令牌与挑战编解码 | 先恒定时间验 `authenticator` 后登记 `nonce`，阻断双花重放与 Nonce 污染 |
+| `privacypass` | `voprf`, `crypto/{sha2,ct,rsa}` | RFC 9578 Type `0x0001`（标准 `P384-SHA384`）与 Type `0x0002`（Blind RSA 2048-bit）`Issuer` / `Client` / `BlindRsaIssuer` / `BlindRsaClient` / `NonceRegistry` / 令牌与挑战编解码 | 先恒定时间验 `authenticator` 后登记 `nonce`，阻断双花重放与 Nonce 污染；Type `0x0001`/`0x0002` 严格校验 challenge 类型；Blind RSA 强制 2048-bit 模数与 48 字节盐；`BlindRsaIssuer` 抽象、`BlindRsaClientState` Debug 脱敏 |
 | `opaque` | `voprf`, `crypto/{kdf,sha2,ristretto255,p256,x25519}` | RFC 9807 3 套件（Ristretto255 / Curve25519 X25519 / P-256）、`ServerSetup`、注册 3 步、登录 `KE1/KE2/KE3/ServerFinish`、抗枚举 `generate_ke2_fake` / `generate_ke2_for_unknown_user`、5 种 KSF | 所有 OPRF 调用直接委托 `voprf`；客户端强制验服务端公钥与恒定时间比对 `Envelope.auth_tag` / `server_mac` / `client_mac` |
 | `opaque/js_api` | `opaque`, `frost`, `privacypass`, `voprf`, `crypto/{kdf,sha2}`, `encoding/utf8` | 16 个纯 `String`/JSON 签名 JS ESM 导出函数（9 个 OPAQUE-3DH + 5 个状态化 Privacy Pass 网关辅助 + 2 个四协议统一演示入口）与一次性会话句柄状态机 | `pkgtype(kind: "foreign_library")`；句柄消费即删除防重放；支持 UTF-8 口令与身份；零 JS 胶水代码 |
-| `frost` | `crypto/{kdf,sha2,ristretto255,p256}` | 泛型 `SuiteOps[S, E]`、`ristretto255_sha512()`、`p256_sha256()`、Trusted Dealer、3 轮 Pedersen DKG、Feldman VSS、`commit`/`sign`/`verify_signature_share`/`aggregate`（Identifiable Abort）、单方 Schnorr 签名/验签 | `SigningNonces` 严格一次性消费并立即清零防私钥恢复；DKG Part 2 立即清零多项式并在 Part 3 绑定 Round 1 Transcript 防 Split-View / Rogue-Key 攻击 |
+| `frost` | `crypto/{kdf,sha2,ristretto255,p256}` | 泛型 `SuiteOps[S, E]`、`ristretto255_sha512()`、`p256_sha256()`、Trusted Dealer、3 轮 Pedersen DKG、Feldman VSS、`commit`/`sign`/`verify_signature_share`/`aggregate`（Identifiable Abort）、单方 Schnorr 签名/验签、Proactive Refresh、动态 Resharing、批量聚合/校验 | `SigningNonces` 严格一次性消费并立即清零防私钥恢复；DKG Part 2 立即清零多项式并在 Part 3 绑定 Round 1 Transcript 防 Split-View / Rogue-Key 攻击；`reshare_part3` 绑定旧 `PublicKeyPackage`/旧门限并强制群公钥不变；批量校验要求 32 字节不可预测种子且权重绑定全部待验项 transcript；机密 round2 包 Debug 脱敏 |
 | `moonvoprf`（根门面） | `voprf`, `privacypass`, `crypto/{ristretto255,p256}` | 保持原有 100% 向后兼容的顶层便捷入口 | 零破坏性变更 |
 | `harness` / `harness/interop_cli` | `voprf`, `privacypass`, `frost`, `crypto/{sha2,p256,p384}`, `env` | OpenSSL 3.5.6 双向 SHA-256/384/512 + P-256/P-384 互操作夹具、离线回归快照及 Go Cloudflare CIRCL (`20/20`) / Rust Zcash FROST (`8/8`) 统一 CLI 桥接 | 默认运行零工作树残留；外部 Go/Rust 夹具物理隔离于 `harness/external_interop/` |
 
@@ -152,5 +159,6 @@ flowchart TD
 | **RFC 9106 / RFC 7914 / RFC 5869 / RFC 8018** | Argon2id (v0x13)、scrypt、HKDF、PBKDF2、HMAC、BLAKE2b | `crypto/kdf/{argon2id,scrypt,hkdf,pbkdf2,hmac,blake2b}.mbt` |
 | **RFC 9497 §2–§4 & App. A.1/A.3/A.4** | `ristretto255-SHA512`、`P256-SHA256` & `P384-SHA384` 全三模式（OPRF / VOPRF / POPRF）+ 单条/批量 DLEQ | `voprf/{types,dleq,protocol}.mbt` |
 | **RFC 9578 §5 & App. A.1** | Privacy Pass Type `0x0001`（标准 VOPRF(P-384, SHA-384)）盲签发、匿名核销与一次性防双花注册表 | `privacypass/privacypass.mbt` |
+| **RFC 9578 §6 & App. A.2 / RFC 9474** | Privacy Pass Type `0x0002` Blind RSA (2048-bit) 签发/核销/批量、`token_key_id = SHA256(SPKI)`、48 字节盐、RFC 9474 A.3/A.4 向量 | `privacypass/blind_rsa.mbt`, `crypto/rsa/{rsabssa,bigint,der}.mbt` |
 | **RFC 9807 §3–§7 & Appendix C** | OPAQUE-3DH 注册与 3 消息登录（Ristretto255 / Curve25519 / P-256）、Envelope、`DeriveKeys`、抗枚举 Fake `KE2` | `opaque/{types,opaque,registration,envelope,ake}.mbt` |
-| **RFC 9591 §3–§6 & Appendix A–E** | FROST(`ristretto255, SHA-512`) & FROST(`P-256, SHA-256`) 两轮门限签名、Hedged Nonce、Identifiable Abort、Feldman VSS、Pedersen DKG | `frost/{suite_ops,suites,poly,vss,nonce,signing,dkg,errors}.mbt` |
+| **RFC 9591 §3–§6 & Appendix A–E** | FROST(`ristretto255, SHA-512`) & FROST(`P-256, SHA-256`) 两轮门限签名、Hedged Nonce、Identifiable Abort、Feldman VSS、Pedersen DKG、Proactive Refresh、动态 Resharing、批量聚合/校验 | `frost/{suite_ops,suites,poly,vss,nonce,signing,dkg,refresh,reshare,batch,errors}.mbt` |

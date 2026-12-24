@@ -154,12 +154,23 @@ pub fn Config::ksf(self : Config) -> Ksf {
 
 ///|
 /// Server long-term setup material (RFC 9807 §3.1): `oprf_seed` and AKE key pair.
-#derive(Eq, Debug)
+/// `Debug` output redacts `oprf_seed` and `server_private_key`.
+#derive(Eq)
 struct ServerSetup {
   suite : CipherSuite
   oprf_seed : Bytes
   server_private_key : Bytes
   server_public_key : Bytes
+}
+
+///|
+pub impl Debug for ServerSetup with fn to_repr(self) {
+  Repr::record({
+    "suite": Repr(self.suite),
+    "oprf_seed": Repr::string("<redacted>"),
+    "server_private_key": Repr::string("<redacted>"),
+    "server_public_key": Repr(self.server_public_key),
+  })
 }
 
 ///|
@@ -370,11 +381,21 @@ pub fn RegistrationResponse::from_bytes(
 ///|
 /// RFC 9807 §5.1 `RegistrationRecord` message
 /// (`client_public_key[Npk] || masking_key[Nh] || envelope[Nn + Nm]`).
-#derive(Eq, Debug)
+/// `Debug` output redacts `masking_key`.
+#derive(Eq)
 struct RegistrationRecord {
   client_public_key : Bytes
   masking_key : Bytes
   envelope : Envelope
+}
+
+///|
+pub impl Debug for RegistrationRecord with fn to_repr(self) {
+  Repr::record({
+    "client_public_key": Repr(self.client_public_key),
+    "masking_key": Repr::string("<redacted>"),
+    "envelope": Repr(self.envelope),
+  })
 }
 
 ///|
@@ -723,11 +744,21 @@ struct ServerLoginState {
 
 ///|
 /// Client output of `generate_ke3` containing `KE3`, `session_key`, and `export_key`.
-#derive(Eq, Debug)
+/// `Debug` output redacts `session_key` and `export_key`.
+#derive(Eq)
 struct LoginResult {
   ke3 : KE3
   session_key : Bytes
   export_key : Bytes
+}
+
+///|
+pub impl Debug for LoginResult with fn to_repr(self) {
+  Repr::record({
+    "ke3": Repr(self.ke3),
+    "session_key": Repr::string("<redacted>"),
+    "export_key": Repr::string("<redacted>"),
+  })
 }
 
 ///|

@@ -4,3 +4,7 @@ import {
   "CoolrfulDARkness/moonvoprf/crypto/ristretto255",
   "CoolrfulDARkness/moonvoprf/crypto/sha2",
 }
+
+import {
+  "moonbitlang/core/debug",
+} for "test"

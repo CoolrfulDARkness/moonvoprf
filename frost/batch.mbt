@@ -62,22 +62,61 @@ pub fn[S, E] verify_signature(
 }
 
 ///|
+/// Derives a nonzero batch-verification weight from the full item transcript
+/// and item index. Because the transcript commits to every message, `R`, `PK`,
+/// and `z`, weights cannot be precomputed before the batch is fixed even when
+/// the caller supplies a fixed seed.
+fn[S, E] batch_verification_weight(
+  ops : SuiteOps[S, E],
+  transcript : Bytes,
+  index : Int32,
+) -> S {
+  let mut counter = 0
+  while true {
+    let input = @kdf.concat_bytes([
+      transcript,
+      @kdf.i2osp(index, 4),
+      @kdf.i2osp(counter, 4),
+    ])
+    let w = (ops.h2)(input)
+    if !(ops.scalar_is_zero)(w) {
+      return w
+    }
+    counter = counter + 1
+  }
+  (ops.scalar_one)()
+}
+
+///|
 /// Randomized batch verification of multiple Schnorr signatures over the same
-/// prime-order group. Draws a fresh nonzero random weight per item from `drbg`
-/// and checks the combined equation
-/// `(sum w_i * z_i) * G == sum (w_i * R_i) + sum (w_i * c_i * PK_i)`.
+/// prime-order group. `seed` MUST be exactly 32 bytes drawn from a fresh
+/// unpredictable CSPRNG and MUST NOT be reused across batches; it is a
+/// Sans-I/O caller responsibility. Weights are derived as
+/// `H2(domain || seed || transcript || index || counter)` where `transcript`
+/// commits to every `(message, R, PK, z)` item, so a predictable or reused
+/// seed alone cannot precompute weights for a forged batch. Checks the combined
+/// equation `(sum w_i * z_i) * G == sum (w_i * R_i) + sum (w_i * c_i * PK_i)`.
 /// Returns `Ok(true)` for an empty batch. A failed batch equation returns
 /// `Ok(false)`; use `verify_signature_batch_all` to locate invalid items.
 pub fn[S, E] verify_signature_batch(
   ops : SuiteOps[S, E],
   items : Array[SignatureVerificationItem[S, E]],
-  drbg : @kdf.Drbg,
+  seed : Bytes,
 ) -> Result[Bool, FrostError] {
+  if seed.length() != 32 {
+    return Err(
+      FrostError::InvalidParameters("batch verification seed must be 32 bytes"),
+    )
+  }
   let n = items.length()
   if n == 0 {
     return Ok(true)
   }
-  let weights : Array[S] = []
+  let transcript_parts : Array[Bytes] = [
+    b"FROST-batch-verify-v1",
+    @kdf.i2osp(seed.length(), 4),
+    seed,
+  ]
   let challenges : Array[S] = []
   for i = 0; i < n; i = i + 1 {
     let item = items[i]
@@ -91,7 +130,28 @@ pub fn[S, E] verify_signature_batch(
       Err(e) => return Err(e)
     }
     challenges.push(c)
-    weights.push(random_nonzero_scalar(ops, drbg))
+    let r_bytes = match (ops.serialize_element)(item.signature.r) {
+      Ok(v) => v
+      Err(e) => return Err(FrostError::InvalidElement(e))
+    }
+    let pk_bytes = match (ops.serialize_element)(item.public_key) {
+      Ok(v) => v
+      Err(e) => return Err(FrostError::InvalidElement(e))
+    }
+    let z_bytes = (ops.serialize_scalar)(item.signature.z)
+    transcript_parts.push(@kdf.i2osp(item.message.length(), 4))
+    transcript_parts.push(item.message)
+    transcript_parts.push(@kdf.i2osp(r_bytes.length(), 4))
+    transcript_parts.push(r_bytes)
+    transcript_parts.push(@kdf.i2osp(pk_bytes.length(), 4))
+    transcript_parts.push(pk_bytes)
+    transcript_parts.push(@kdf.i2osp(z_bytes.length(), 4))
+    transcript_parts.push(z_bytes)
+  }
+  let transcript = @kdf.concat_bytes(transcript_parts)
+  let weights : Array[S] = []
+  for i = 0; i < n; i = i + 1 {
+    weights.push(batch_verification_weight(ops, transcript, i))
   }
   let mut weighted_z = (ops.scalar_zero)()
   let mut rhs = (ops.element_identity)()
@@ -135,6 +195,7 @@ pub fn[S, E] verify_signature_batch_all(
 /// Aggregates a batch of independent FROST signing rounds against the same
 /// `pub_keys`. Each round is processed by `aggregate`, so any invalid share
 /// triggers RFC 9591 §5.4 Identifiable Abort with sorted unique cheater IDs.
+/// An empty `rounds` array returns `Ok([])`.
 pub fn[S, E] aggregate_batch(
   ops : SuiteOps[S, E],
   pub_keys : PublicKeyPackage[E],
@@ -161,14 +222,19 @@ pub fn[S, E] aggregate_batch(
 
 ///|
 /// Aggregates a batch of FROST signing rounds and then batch-verifies every
-/// produced signature against `pub_keys.verifying_key`. Returns the
-/// signatures only when both aggregation and batch verification succeed.
+/// produced signature against `pub_keys.verifying_key`. `seed` MUST be exactly
+/// 32 bytes from a fresh unpredictable CSPRNG (see `verify_signature_batch`).
+/// Empty `rounds` is rejected with `InvalidParameters`. Returns the signatures
+/// only when both aggregation and batch verification succeed.
 pub fn[S, E] aggregate_and_verify_batch(
   ops : SuiteOps[S, E],
   pub_keys : PublicKeyPackage[E],
   rounds : Array[SigningRound[S, E]],
-  drbg : @kdf.Drbg,
+  seed : Bytes,
 ) -> Result[Array[Signature[S, E]], FrostError] {
+  if rounds.length() == 0 {
+    return Err(FrostError::InvalidParameters("empty signing rounds"))
+  }
   let signatures = match aggregate_batch(ops, pub_keys, rounds) {
     Ok(v) => v
     Err(e) => return Err(e)
@@ -181,7 +247,7 @@ pub fn[S, E] aggregate_and_verify_batch(
       public_key: pub_keys.verifying_key,
     })
   }
-  let ok = match verify_signature_batch(ops, items, drbg) {
+  let ok = match verify_signature_batch(ops, items, seed) {
     Ok(v) => v
     Err(e) => return Err(e)
   }

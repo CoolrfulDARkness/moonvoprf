@@ -6,3 +6,7 @@ import {
   "CoolrfulDARkness/moonvoprf/crypto/x25519",
   "CoolrfulDARkness/moonvoprf/voprf",
 }
+
+import {
+  "moonbitlang/core/debug",
+} for "test"

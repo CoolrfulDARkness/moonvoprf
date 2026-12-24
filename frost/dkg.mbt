@@ -42,11 +42,20 @@ struct DkgRound2Secret[S, E] {
 
 ///|
 /// Confidential Round 2 DKG secret share package sent from `sender` to `receiver`.
-#derive(Debug)
+/// `Debug` output redacts `secret_share`.
 pub(all) struct DkgRound2Package[S] {
   sender : Int32
   receiver : Int32
   secret_share : S
+}
+
+///|
+pub impl[S] Debug for DkgRound2Package[S] with fn to_repr(self) {
+  Repr::record({
+    "sender": Repr::integer(self.sender.to_string()),
+    "receiver": Repr::integer(self.receiver.to_string()),
+    "secret_share": Repr::string("<redacted>"),
+  })
 }
 
 ///|

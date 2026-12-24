@@ -16,9 +16,17 @@ fn der_read_len(b : Bytes, off : Int32) -> (Int32, Int32)? {
   if n == 0 || n > 4 || off + 1 + n > b.length() {
     return None
   }
+  // DER requires the minimal length encoding: no leading zero octet and no
+  // long form for lengths below 128.
+  if b[off + 1] == b'\x00' {
+    return None
+  }
   let mut len = 0
   for i = 0; i < n; i = i + 1 {
     len = (len << 8) | b[off + 1 + i].to_int()
+  }
+  if len < 0x80 {
+    return None
   }
   Some((len, off + 1 + n))
 }
@@ -33,7 +41,10 @@ fn der_read_tlv(b : Bytes, off : Int32) -> (Byte, Bytes, Int32)? {
     Some(v) => v
     None => return None
   }
-  if len < 0 || content_off + len > b.length() {
+  if len < 0 ||
+    content_off < 0 ||
+    content_off > b.length() ||
+    len > b.length() - content_off {
     return None
   }
   let content = FixedArray::make(len, b'\x00')
@@ -49,6 +60,11 @@ fn der_read_integer(content : Bytes) -> Bytes? {
     return None
   }
   if (content[0].to_uint() & 0x80U) != 0U {
+    return None
+  }
+  if content.length() > 1 &&
+    content[0] == b'\x00' &&
+    (content[1].to_uint() & 0x80U) == 0U {
     return None
   }
   let mut start = 0
@@ -227,18 +243,21 @@ fn parse_rsassa_pss_spki(der : Bytes) -> (Bytes, Bytes)? {
   if oid_tag != b'\x06' || !der_oid_eq(oid, oid_rsassa_pss) {
     return None
   }
-  let (params_tag, params, _) = match der_read_tlv(alg, off_alg) {
+  let (params_tag, params, params_end) = match der_read_tlv(alg, off_alg) {
     Some(v) => v
     None => return None
   }
-  if params_tag != b'\x30' {
+  if params_tag != b'\x30' || params_end != alg.length() {
     return None
   }
   // Validate hashAlgorithm = SHA-384, maskGenAlgorithm = MGF1-SHA384,
-  // saltLength = 48. All three fields are mandatory per RFC 9578 §6.5.
+  // saltLength = 48, and optional trailerField = 1. All three mandatory
+  // fields must appear exactly once; unknown or duplicate parameters are
+  // rejected per RFC 9578 §6.5 / RFC 4055.
   let mut has_hash = false
   let mut has_mgf = false
   let mut has_salt = false
+  let mut has_trailer = false
   let mut poff = 0
   while poff < params.length() {
     let (ptag, pcontent, next) = match der_read_tlv(params, poff) {
@@ -247,26 +266,35 @@ fn parse_rsassa_pss_spki(der : Bytes) -> (Bytes, Bytes)? {
     }
     poff = next
     if ptag == b'\xa0' {
-      let (st, scontent, _) = match der_read_tlv(pcontent, 0) {
-        Some(v) => v
-        None => return None
-      }
-      if st != b'\x30' {
+      if has_hash {
         return None
       }
-      let (ot, ocontent, _) = match der_read_tlv(scontent, 0) {
+      let (st, scontent, send) = match der_read_tlv(pcontent, 0) {
         Some(v) => v
         None => return None
       }
-      if ot == b'\x06' && der_oid_eq(ocontent, oid_sha384) {
-        has_hash = true
+      if st != b'\x30' || send != pcontent.length() {
+        return None
       }
+      let (ot, ocontent, oend) = match der_read_tlv(scontent, 0) {
+        Some(v) => v
+        None => return None
+      }
+      if ot != b'\x06' ||
+        oend != scontent.length() ||
+        !der_oid_eq(ocontent, oid_sha384) {
+        return None
+      }
+      has_hash = true
     } else if ptag == b'\xa1' {
-      let (st, scontent, _) = match der_read_tlv(pcontent, 0) {
+      if has_mgf {
+        return None
+      }
+      let (st, scontent, send) = match der_read_tlv(pcontent, 0) {
         Some(v) => v
         None => return None
       }
-      if st != b'\x30' {
+      if st != b'\x30' || send != pcontent.length() {
         return None
       }
       let (ot, ocontent, moff) = match der_read_tlv(scontent, 0) {
@@ -276,38 +304,68 @@ fn parse_rsassa_pss_spki(der : Bytes) -> (Bytes, Bytes)? {
       if ot != b'\x06' || !der_oid_eq(ocontent, oid_mgf1) {
         return None
       }
-      let (mt, mcontent, _) = match der_read_tlv(scontent, moff) {
+      let (mt, mcontent, mend) = match der_read_tlv(scontent, moff) {
         Some(v) => v
         None => return None
       }
-      if mt != b'\x30' {
+      if mt != b'\x30' || mend != scontent.length() {
         return None
       }
-      let (hot, hocontent, _) = match der_read_tlv(mcontent, 0) {
+      let (hot, hocontent, hoend) = match der_read_tlv(mcontent, 0) {
         Some(v) => v
         None => return None
       }
-      if hot == b'\x06' && der_oid_eq(hocontent, oid_sha384) {
-        has_mgf = true
+      if hot != b'\x06' ||
+        hoend != mcontent.length() ||
+        !der_oid_eq(hocontent, oid_sha384) {
+        return None
       }
+      has_mgf = true
     } else if ptag == b'\xa2' {
-      let (it, icontent, _) = match der_read_tlv(pcontent, 0) {
+      if has_salt {
+        return None
+      }
+      let (it, icontent, iend) = match der_read_tlv(pcontent, 0) {
         Some(v) => v
         None => return None
       }
-      if it == b'\x02' && icontent.length() == 1 && icontent[0].to_int() == 48 {
-        has_salt = true
+      if it != b'\x02' ||
+        iend != pcontent.length() ||
+        icontent.length() != 1 ||
+        icontent[0].to_int() != 48 {
+        return None
       }
+      has_salt = true
+    } else if ptag == b'\xa3' {
+      if has_trailer {
+        return None
+      }
+      let (it, icontent, iend) = match der_read_tlv(pcontent, 0) {
+        Some(v) => v
+        None => return None
+      }
+      if it != b'\x02' ||
+        iend != pcontent.length() ||
+        icontent.length() != 1 ||
+        icontent[0].to_int() != 1 {
+        return None
+      }
+      has_trailer = true
+    } else {
+      return None
     }
   }
   if !has_hash || !has_mgf || !has_salt {
     return None
   }
-  let (bs_tag, bs, _) = match der_read_tlv(seq, off1) {
+  let (bs_tag, bs, bs_end) = match der_read_tlv(seq, off1) {
     Some(v) => v
     None => return None
   }
-  if bs_tag != b'\x03' || bs.length() < 2 || bs[0] != b'\x00' {
+  if bs_tag != b'\x03' ||
+    bs_end != seq.length() ||
+    bs.length() < 2 ||
+    bs[0] != b'\x00' {
     return None
   }
   let rsa_der = FixedArray::make(bs.length() - 1, b'\x00')
@@ -413,22 +471,39 @@ fn parse_pkcs8_rsa_private(der : Bytes) -> Array[Bytes]? {
   if at != b'\x30' {
     return None
   }
-  let (ot, ocontent, _) = match der_read_tlv(acontent, 0) {
+  let (ot, ocontent, oend) = match der_read_tlv(acontent, 0) {
     Some(v) => v
     None => return None
   }
   if ot != b'\x06' {
     return None
   }
-  if !der_oid_eq(ocontent, oid_rsa_encryption) &&
-    !der_oid_eq(ocontent, oid_rsassa_pss) {
+  let is_rsa_encryption = der_oid_eq(ocontent, oid_rsa_encryption)
+  let is_rsassa_pss = der_oid_eq(ocontent, oid_rsassa_pss)
+  if !is_rsa_encryption && !is_rsassa_pss {
     return None
   }
-  let (kt, kcontent, _) = match der_read_tlv(seq, off2) {
+  if oend < acontent.length() {
+    let (pt, pcontent, pend) = match der_read_tlv(acontent, oend) {
+      Some(v) => v
+      None => return None
+    }
+    if pend != acontent.length() {
+      return None
+    }
+    if is_rsa_encryption {
+      if pt != b'\x05' || pcontent.length() != 0 {
+        return None
+      }
+    } else if pt != b'\x30' {
+      return None
+    }
+  }
+  let (kt, kcontent, kend) = match der_read_tlv(seq, off2) {
     Some(v) => v
     None => return None
   }
-  if kt != b'\x04' {
+  if kt != b'\x04' || kend != seq.length() {
     return None
   }
   parse_pkcs1_rsa_private(kcontent)
@@ -477,7 +552,9 @@ fn bytes_find(haystack : Bytes, needle : Bytes, start : Int32) -> Int32? {
 }
 
 ///|
-/// Decodes the base64 body of a PEM block (ignoring whitespace).
+/// Decodes the base64 body of a PEM block (ignoring whitespace). Strictly
+/// validates matching BEGIN/END labels, a multiple-of-four base64 body,
+/// canonical padding only in the final quantum, and no trailing non-whitespace.
 fn pem_decode(pem : Bytes) -> Bytes? {
   let begin_marker = b"-----BEGIN "
   let dash_marker = b"-----"
@@ -486,13 +563,38 @@ fn pem_decode(pem : Bytes) -> Bytes? {
     Some(i) => i
     None => return None
   }
-  let header_end = match bytes_find(pem, dash_marker, begin + 11) {
+  let label_start = begin + 11
+  let header_end = match bytes_find(pem, dash_marker, label_start) {
     Some(i) => i + 5
     None => return None
+  }
+  let label_len = header_end - 5 - label_start
+  if label_len <= 0 {
+    return None
   }
   let end_pos = match bytes_find(pem, end_marker, header_end) {
     Some(i) => i
     None => return None
+  }
+  let end_label_start = end_pos + 9
+  let end_label_end = match bytes_find(pem, dash_marker, end_label_start) {
+    Some(i) => i + 5
+    None => return None
+  }
+  let end_label_len = end_label_end - 5 - end_label_start
+  if end_label_len != label_len {
+    return None
+  }
+  for i = 0; i < label_len; i = i + 1 {
+    if pem[label_start + i] != pem[end_label_start + i] {
+      return None
+    }
+  }
+  for i = end_label_end; i < pem.length(); i = i + 1 {
+    let c = pem[i].to_int()
+    if c != 32 && c != 9 && c != 10 && c != 13 {
+      return None
+    }
   }
   let vals : Array[Int32] = []
   for i = header_end; i < end_pos; i = i + 1 {
@@ -510,26 +612,37 @@ fn pem_decode(pem : Bytes) -> Bytes? {
       vals.push(v)
     }
   }
+  if vals.length() == 0 || vals.length() % 4 != 0 {
+    return None
+  }
   let out : Array[Byte] = []
-  let mut i = 0
-  while i + 3 < vals.length() {
+  let blocks = vals.length() / 4
+  for b = 0; b < blocks; b = b + 1 {
+    let i = b * 4
     let a = vals[i]
-    let b = vals[i + 1]
+    let b1 = vals[i + 1]
     let c = vals[i + 2]
     let d = vals[i + 3]
-    if a < 0 || b < 0 {
+    let last = b == blocks - 1
+    if a < 0 || b1 < 0 {
       return None
     }
-    out.push(((a << 2) | (b >> 4)).to_byte())
-    if c >= 0 {
-      out.push((((b & 15) << 4) | (c >> 2)).to_byte())
-    } else if d != -2 {
-      return None
-    }
-    if d >= 0 {
+    if c < 0 {
+      if !last || d != -2 || (b1 & 0x0F) != 0 {
+        return None
+      }
+      out.push(((a << 2) | (b1 >> 4)).to_byte())
+    } else if d < 0 {
+      if !last || d != -2 || (c & 0x03) != 0 {
+        return None
+      }
+      out.push(((a << 2) | (b1 >> 4)).to_byte())
+      out.push((((b1 & 15) << 4) | (c >> 2)).to_byte())
+    } else {
+      out.push(((a << 2) | (b1 >> 4)).to_byte())
+      out.push((((b1 & 15) << 4) | (c >> 2)).to_byte())
       out.push((((c & 3) << 6) | d).to_byte())
     }
-    i = i + 4
   }
   let fixed = FixedArray::make(out.length(), b'\x00')
   for j = 0; j < out.length(); j = j + 1 {

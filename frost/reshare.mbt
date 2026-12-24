@@ -27,12 +27,37 @@ struct ReshareRound1Secret[S, E] {
 
 ///|
 /// Confidential Round 2 resharing share sent from an old participant to a new
-/// participant.
-#derive(Debug)
+/// participant. `Debug` output redacts `secret_share`.
 pub(all) struct ReshareRound2Package[S] {
   sender : Int32
   receiver : Int32
   secret_share : S
+}
+
+///|
+pub impl[S] Debug for ReshareRound2Package[S] with fn to_repr(self) {
+  Repr::record({
+    "sender": Repr::integer(self.sender.to_string()),
+    "receiver": Repr::integer(self.receiver.to_string()),
+    "secret_share": Repr::string("<redacted>"),
+  })
+}
+
+///|
+fn[E] clone_public_key_package(
+  pkg : PublicKeyPackage[E],
+) -> PublicKeyPackage[E] {
+  let shares : Array[(Int32, E)] = []
+  for i = 0; i < pkg.verifying_shares.length(); i = i + 1 {
+    let (id, pk) = pkg.verifying_shares[i]
+    shares.push((id, pk))
+  }
+  {
+    verifying_shares: shares,
+    verifying_key: pkg.verifying_key,
+    min_signers: pkg.min_signers,
+    max_signers: pkg.max_signers,
+  }
 }
 
 ///|
@@ -169,7 +194,7 @@ pub fn[S, E] reshare_part1(
     new_max_signers,
     new_min_signers,
     coeffs,
-    old_pub_pkg: old_public_key_package,
+    old_pub_pkg: clone_public_key_package(old_public_key_package),
     used: false,
   }
   let pkg : ReshareRound1Package[E] = {
@@ -287,20 +312,61 @@ pub fn[S, E] reshare_part2(
 
 ///|
 /// Resharing Round 3 (new participant): verifies all old-participant
-/// commitments and received shares, sums the shares into a new signing share,
-/// and derives the new threshold public key package. The group public key is
-/// preserved.
+/// commitments and received shares against the trusted old group public key
+/// package, sums the shares into a new signing share, and derives the new
+/// threshold public key package. The group public key is preserved: the
+/// caller-supplied `old_public_key_package` binds the old threshold and old
+/// participant set, and the derived group public key must equal
+/// `old_public_key_package.verifying_key`.
 pub fn[S, E] reshare_part3(
   ops : SuiteOps[S, E],
   new_identifier : Int32,
   new_max_signers : Int32,
   new_min_signers : Int32,
+  old_public_key_package : PublicKeyPackage[E],
   round1_packages : Array[ReshareRound1Package[E]],
   round2_packages : Array[ReshareRound2Package[S]],
 ) -> Result[(KeyPackage[S, E], PublicKeyPackage[E]), FrostError] {
   match validate_threshold(new_min_signers, new_max_signers) {
     Ok(_) => ()
     Err(e) => return Err(e)
+  }
+  match
+    validate_threshold(
+      old_public_key_package.min_signers,
+      old_public_key_package.max_signers,
+    ) {
+    Ok(_) => ()
+    Err(e) => return Err(e)
+  }
+  if (ops.element_is_identity)(old_public_key_package.verifying_key) {
+    return Err(FrostError::IdentityElement)
+  }
+  if old_public_key_package.verifying_shares.length() <
+    old_public_key_package.min_signers {
+    return Err(
+      FrostError::InsufficientParticipants(
+        old_public_key_package.verifying_shares.length(),
+        old_public_key_package.min_signers,
+      ),
+    )
+  }
+  for i = 0; i < old_public_key_package.verifying_shares.length(); i = i + 1 {
+    let (pid, pk_i) = old_public_key_package.verifying_shares[i]
+    if pid <= 0 || pid > old_public_key_package.max_signers {
+      return Err(FrostError::InvalidParticipantId(pid))
+    }
+    if (ops.element_is_identity)(pk_i) {
+      return Err(FrostError::IdentityElement)
+    }
+    for j = i + 1
+        j < old_public_key_package.verifying_shares.length()
+        j = j + 1 {
+      let (pid2, _) = old_public_key_package.verifying_shares[j]
+      if pid2 == pid {
+        return Err(FrostError::DuplicateParticipant(pid))
+      }
+    }
   }
   if new_identifier <= 0 || new_identifier > new_max_signers {
     return Err(FrostError::InvalidParticipantId(new_identifier))
@@ -309,10 +375,30 @@ pub fn[S, E] reshare_part3(
   if old_count == 0 {
     return Err(FrostError::InvalidParameters("empty reshare round1_packages"))
   }
+  if old_count < old_public_key_package.min_signers {
+    return Err(
+      FrostError::InsufficientParticipants(
+        old_count,
+        old_public_key_package.min_signers,
+      ),
+    )
+  }
+  if old_count > old_public_key_package.max_signers {
+    return Err(
+      FrostError::InvalidParameters(
+        "round1_packages count exceeds old max_signers",
+      ),
+    )
+  }
   for i = 0; i < old_count; i = i + 1 {
     let pkg = round1_packages[i]
-    if pkg.identifier <= 0 {
+    if pkg.identifier <= 0 ||
+      pkg.identifier > old_public_key_package.max_signers {
       return Err(FrostError::InvalidParticipantId(pkg.identifier))
+    }
+    match old_public_key_package.verifying_share_for(pkg.identifier) {
+      Ok(_) => ()
+      Err(e) => return Err(e)
     }
     for j = i + 1; j < old_count; j = j + 1 {
       if round1_packages[j].identifier == pkg.identifier {
@@ -413,6 +499,16 @@ pub fn[S, E] reshare_part3(
     derive_group_info(ops, new_max_signers, new_min_signers, group_commitment) {
     Ok(v) => v
     Err(e) => return Err(e)
+  }
+  if !(ops.element_eq)(
+      pub_pkg.verifying_key,
+      old_public_key_package.verifying_key,
+    ) {
+    return Err(
+      FrostError::InvalidVssCommitment(
+        "reshared group public key does not match old verifying key",
+      ),
+    )
   }
   let verifying_share = (ops.scalar_base_mul)(new_signing_share)
   let expected_pk_i = match pub_pkg.verifying_share_for(new_identifier) {

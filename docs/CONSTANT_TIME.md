@@ -1,6 +1,6 @@
 # MoonVOPRF 恒定时间（Constant-Time）逐访问点审计清单
 
-> **版本**：v0.4.1 · **定位**：覆盖 `CoolrfulDARkness/moonvoprf` 全密码底座与四大上层协议（`crypto/{ct,sha2,kdf,ristretto255,p256,p384,x25519}`、`voprf`、`privacypass`、`opaque`、`frost`）的逐访问点秘密相关内存访问、秘密依赖分支与内存清零完整审计清单，及 Wasm / Native MSVC 实测性能与产物体积基线。
+> **版本**：v0.5.0（`feat/v0.5.0`）· **定位**：覆盖 `CoolrfulDARkness/moonvoprf` 全密码底座与四大上层协议（`crypto/{ct,sha2,kdf,ristretto255,p256,p384,x25519,rsa}`、`voprf`、`privacypass`、`opaque`、`frost`）的逐访问点秘密相关内存访问、秘密依赖分支与内存清零完整审计清单，及 Wasm / Native MSVC 实测性能与产物体积基线。
 >
 > **判定标准**：密码核心的（a）内存访问集合（地址序列）与（b）控制流（分支 / 循环次数）必须与秘密数据（私钥、盲化标量、Nonce、中间点/域状态、MAC/Tag 校验值）无关；下标严格来自公开值（轮常数、公开循环计数、固定窗口扫描计数、显式十六进制序列化工具）的访问视为合规；标准规范强制定义的数据相关内存硬访问（RFC 9106 Argon2id 后半程、RFC 7914 scrypt `ROMix`）单独显式分类并透明披露。
 
@@ -8,17 +8,17 @@
 
 ## 1. 审计范围与方法
 
-- **审计范围**：全部 11 个密码与协议核心子包（共 39 个非测试源码 `.mbt` 文件）：
-  `crypto/ct`、`crypto/sha2`、`crypto/kdf`、`crypto/ristretto255`、`crypto/p256`、`crypto/p384`、`crypto/x25519`、`voprf`、`privacypass`、`opaque`、`frost`。
+- **审计范围**：全部 12 个密码与协议核心子包（共 46 个非测试源码 `.mbt` 文件）：
+  `crypto/ct`、`crypto/sha2`、`crypto/kdf`、`crypto/ristretto255`、`crypto/p256`、`crypto/p384`、`crypto/x25519`、`crypto/rsa`、`voprf`、`privacypass`、`opaque`、`frost`。
 - **审计方法**：
   1. 枚举全仓全部 `FixedArray` / `Array` 常量表与变量下标访问，核查下标来源是**秘密数据**还是**公开索引**；
   2. 枚举核心域算术、标量算术、点乘、解包与 MAC 校验路径上的全部 `if` / `while` / 早退 `return` / 数据相关循环次数；
   3. 逐项核查敏感中间状态与一次性 Nonce 的 `@ct.zeroize*`（带防死代码消除 sink）与逻辑清零覆盖情况；
-  4. 全部修复项经 Wasm / JS / Native 三端 194/194 回归测试、IETF 官方向量、OpenSSL 3.5.6（10/10）、纯 Python RFC 预言机（11/11）、Go Cloudflare CIRCL（20/20）与 Rust Zcash FROST（8/8）全量验证。
+  4. 全部修复项经 Wasm / JS / Native 三端 225/225 回归测试、IETF 官方向量、OpenSSL 3.5.6（10/10）、纯 Python RFC 预言机（11/11）、Go Cloudflare CIRCL（20/20）与 Rust Zcash FROST（8/8）全量验证。
 
 ---
 
-## 2. 逐访问点审计结论总表（V-01 → V-24）
+## 2. 逐访问点审计结论总表（V-01 → V-25）
 
 | 编号 | 源码锚点（`file:line`） | 访问 / 分支对象 | 下标 / 条件来源 | 审计分类 | 落实与修复状态 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -46,8 +46,9 @@
 | **V-22** | `opaque/{ake,envelope}.mbt` | `recover_envelope`、`generate_ke3`、`server_finish`、`generate_ke2_for_unknown_user` | `Envelope.auth_tag`、`KE2.server_mac`、`KE3.client_mac` 全走 `@kdf.ct_equal`（委托 `@ct.ct_eq`）；`generate_ke2_for_unknown_user` 采用预置常量有效假公钥 `dummy_client_public_key` + 随机 `masking_key` + 全零 `Envelope`（RFC 9807 §6.3.2.2），与已知用户 `generate_ke2` 执行**完全相同的 6 次椭圆曲线标量乘** | **已加固（v0.4.1）** | 消除未知用户额外密钥派生引起的 +7%–13% 时序差 |
 | **V-23** | `frost/{nonce,dkg,signing}.mbt` | `SigningNonces::consume`、`dkg_part2`、`sign`、`aggregate` | `SigningNonces::consume`（`nonce.mbt:79-80`）与 `dkg_part2`（`dkg.mbt:329-332`）立即以 `(ops.scalar_zero)()` 覆写结构体/数组槽位并置 `used = true`，阻断逻辑复用；`frost` 未直接依赖 `crypto/ct`（因 `p256::Scalar` 为不可变值结构体，旧堆副本交由宿主 GC 回收，与 §5-C 声明一致）；`aggregate` 仅处理公开承诺与公开验证份额 | **合规（逻辑防复用 + GC 边界声明）** | 确认合规 |
 | **V-24** | 显式边界验证与十六进制编解码（`from_bytes` / `decode` / `hex_encode`） | `Scalar::from_bytes_canonical`、`Point::decode*`、`hex_encode` | 仅作用于显式外部 Wire 输入的规范性校验（结果即 API 错误码）或显式测试/日志序列化工具 | **声明边界**（见 §5-B） | 声明合规 |
+| **V-25** | `crypto/rsa/{bigint,rsabssa,der}.mbt` | `mont_mul` / `mont_pow` / `limbs_mod_inv` / `limbs_cmp` / `rsa_private_op` / `rsabssa_blind_sign` / `rsabssa_finalize` / DER-PEM-SPKI 解析 | 固定长度 CIOS Montgomery 循环与公开指数位宽；`limbs_mod_inv` 固定 `2*32*k+2` 轮并以无分支掩码选择 `x1/x2`；`limbs_cmp` 改为全 limb 无早退扫描；`rsa_private_op` 的 CRT/非 CRT 路径循环次数仅依赖公开模数位宽；`rsabssa_blind_sign` 执行 `s^e == m` 故障检查并清零中间秘密；DER/PEM/SPKI 解析为公开输入校验边界 | **部分合规 + 残余风险披露**（见 §5-D） | **已加固（v0.5.0 红队修复）**：`limbs_cmp` 去除早退、`limbs_mod_inv` 结果无分支选择、中间秘密清零、DER 长度溢出/非最小编码/重复参数/尾部数据严格拒绝；**未实现随机化 RSA blinding，未做实际时序测量** |
 
-**总评**：全部椭圆曲线点乘、域算术、标量规约、SHA-2、X25519、HMAC/HKDF/PBKDF2/BLAKE2b/DRBG 及 MAC/Tag 校验热路径均实现 **0 秘密相关表下标、0 秘密相关控制流分支**；历史检出的 AUD-04 与 AUD-06 共 5 处细节分支/清零缺陷已全部修复并锁定回归。
+**总评**：全部椭圆曲线点乘、域算术、标量规约、SHA-2、X25519、HMAC/HKDF/PBKDF2/BLAKE2b/DRBG 及 MAC/Tag 校验热路径均实现 **0 秘密相关表下标、0 秘密相关控制流分支**；历史检出的 AUD-04 与 AUD-06 共 5 处细节分支/清零缺陷已全部修复并锁定回归。`crypto/rsa` 的模幂/模逆/比较已按固定循环与无分支选择加固，但**尚未实现随机化 RSA blinding 且未做时序实测**，按 §5-D 诚实披露为部分合规。
 
 ---
 
@@ -64,9 +65,9 @@
 
 ---
 
-## 4. 实测性能基线与发布产物体积（v0.4.0）
+## 4. 实测性能基线与发布产物体积（v0.4.1 历史基线；v0.5.0 未重新采集）
 
-> 测量环境：Windows AMD64，MoonBit `0.1.20261119`（`moonc v0.10.22+124d61d05`），VS 2022 MSVC Build Tools。  
+> 测量环境：Windows AMD64，MoonBit `0.1.20261119`（`moonc v0.10.22+124d61d05`），VS 2022 MSVC Build Tools。以下数字为 v0.4.1 历史基线；`feat/v0.5.0` 新增 RSA/FROST 能力后尚未重新采集基准与体积。  
 > 复现命令：`moon bench --target wasm bench`、`vcvars64.bat && moon bench --target native bench`、`moon build cmd/main --target wasm --release`。
 
 ### 4.1 发布产物体积（零外部依赖、包含全部四大 IETF 协议栈）
@@ -122,10 +123,14 @@
 - **CSPRNG 与持久化防双花**：本库保持 0 外部依赖、源码 0 C/FFI，真随机种子与多节点原子 `NonceRegistry` 持久化均由宿主层负责；
 - **JIT / Wasm / GC 信任基（TCB）**：源码与算法层恒定时间无法阻止 JS JIT 推测编译、Wasm VM 指令重排或托管 GC 搬移旧对象副本，亦不宣称免疫同机 Flush+Reload / Spectre 等硬件微架构攻击。
 
+**D. `crypto/rsa` 审计状态与残余风险（V-25）**：
+- **已落实**：32-bit limb CIOS Montgomery 乘法/模幂固定循环；二进制扩展 GCD 模逆固定轮数且结果选择无分支；`limbs_cmp` 全 limb 扫描无早退；`rsabssa_blind_sign` 返回前执行 `s^e == m` 故障检查；`rsabssa_blind_sign`/`rsabssa_finalize`/`rsa_private_op` 清零中间秘密；DER/PEM/SPKI 解析严格拒绝长度溢出、非最小编码、重复/未知参数与尾部数据；Privacy Pass 层强制精确 2048-bit 模数与 48 字节盐。
+- **未覆盖 / 残余风险**：`rsa_private_op` **未实现 RFC 9474 §7.1 建议的随机化 RSA blinding**；`rsabssa_blind` 的拒绝采样循环与错误路径分支仍依赖秘密值（仅泄露极小概率的拒绝事件）；未对 RSA 路径做实际时序测量或形式化验证；`crypto/rsa` 尚未经过独立第三方审计。高价值签发密钥应部署在 HSM/隔离进程，或在独立审计后再用于生产。
+
 ---
 
 ## 6. 回归与互操作验证链
 
-- `moon fmt --check`、`moon info`（17 包 `.mbti` 0 意外漂移）、`moon check -d`（0 警告）；
-- `moon test --target wasm/js/native -d`：**194 / 194 PASS**（三端一致，0 失败）；
+- `moon fmt --check`、`moon info`（18 包 `.mbti` 0 意外漂移）、`moon check -d`（0 警告）；
+- `moon test --target wasm/js/native -d`：**225 / 225 PASS**（三端一致，0 失败）；
 - 跨语言双向互操作：**OpenSSL 3.5.6（10/10）** + **纯 Python RFC 预言机（11/11）** + **Go Cloudflare CIRCL（20/20，CI）** + **Rust ZcashFoundation FROST（8/8，CI）**。

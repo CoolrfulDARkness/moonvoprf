@@ -51,7 +51,9 @@ pub struct RsaPublicKey {
 
 ///|
 /// RSA private key with optional CRT parameters (`p, q, dp, dq, qinv`).
-pub struct RsaPrivateKey {
+/// Abstract type: private key components are never exposed to downstream
+/// packages; use `public_key()` / `modulus_len()` for public metadata.
+struct RsaPrivateKey {
   n : FixedArray[UInt32]
   e : FixedArray[UInt32]
   d : FixedArray[UInt32]
@@ -208,7 +210,11 @@ fn make_private_key(
   if (p[0] & 1U) == 0U || (q[0] & 1U) == 0U {
     raise InvalidKey("RSA prime factors must be odd")
   }
-  if limbs_is_zero(p) || limbs_is_zero(q) || limbs_eq(p, q) {
+  if limbs_is_zero(p) ||
+    limbs_is_zero(q) ||
+    limbs_is_one(p) == 1U ||
+    limbs_is_one(q) == 1U ||
+    limbs_eq(p, q) {
     raise InvalidKey("invalid RSA prime factors")
   }
   let mut has_crt = false
@@ -231,6 +237,9 @@ fn make_private_key(
     }
     if !ok {
       raise InvalidKey("RSA prime factors do not multiply to modulus")
+    }
+    if limbs_bit_length(p) <= 32 * kp - 1 || limbs_bit_length(q) <= 32 * kp - 1 {
+      raise InvalidKey("RSA prime factors must be balanced")
     }
     p_n0inv = mont_n0inv(p[0])
     p_r2 = mont_r2(p)
@@ -363,6 +372,12 @@ fn rsa_private_op(
       s[i] = (sum & 0xFFFFFFFFUL).to_uint()
       carry = sum >> 32
     }
+    @ct.zeroize_u32(m_p)
+    @ct.zeroize_u32(m_q)
+    @ct.zeroize_u32(m1)
+    @ct.zeroize_u32(m2)
+    @ct.zeroize_u32(h)
+    @ct.zeroize_u32(qh)
     s
   } else {
     mont_pow(m, sk.d, sk.n_bits, sk.n, sk.n0inv, sk.r2)
@@ -604,10 +619,15 @@ pub fn rsabssa_blind_sign(
   let s = rsa_private_op(sk, m)
   let e_bits = limbs_bit_length(sk.e)
   let check = mont_pow(s, sk.e, e_bits, sk.n, sk.n0inv, sk.r2)
-  if !limbs_eq(check, m) {
+  let ok = limbs_eq(check, m)
+  let out = limbs_to_be(s, sk.n_bytes)
+  @ct.zeroize_u32(m)
+  @ct.zeroize_u32(s)
+  @ct.zeroize_u32(check)
+  if !ok {
     raise SigningFailure
   }
-  limbs_to_be(s, sk.n_bytes)
+  out
 }
 
 ///|
@@ -639,6 +659,9 @@ pub fn rsabssa_finalize(
   }
   let s = limbs_mul_mod(z, inv_limbs, pk.n, pk.n0inv, pk.r2)
   let sig = limbs_to_be(s, pk.n_bytes)
+  @ct.zeroize_u32(z)
+  @ct.zeroize_u32(inv_limbs)
+  @ct.zeroize_u32(s)
   if !rsabssa_verify(pk, msg, sig, salt_len) {
     raise InvalidSignature
   }
@@ -667,15 +690,22 @@ pub fn rsabssa_verify(
   let e_bits = limbs_bit_length(pk.e)
   let m = mont_pow(s, pk.e, e_bits, pk.n, pk.n0inv, pk.r2)
   let em_bits = pk.n_bits - 1
+  // RFC 8017 §8.1.2 step 4: I2OSP(m, emLen) must fail if m >= 2^(8*emLen).
+  // For non-byte-aligned moduli emLen < n_bytes, so reject before truncation.
+  if limbs_bit_length(m) > em_bits {
+    return false
+  }
   let em_len = (em_bits + 7) / 8
   let em = limbs_to_be(m, em_len)
   emsa_pss_verify(msg, em, em_bits, salt_len)
 }
 
 ///|
-/// Verifies a signature accepting either RFC 9578 Type 0x0002 variant
-/// (`RSABSSA-SHA384-PSS-Deterministic` with 48-byte salt, or
-/// `RSABSSA-SHA384-PSSZERO-Deterministic` with zero-length salt).
+/// Low-level RFC 9474 helper accepting either `RSABSSA-SHA384-PSS-Deterministic`
+/// (48-byte salt) or `RSABSSA-SHA384-PSSZERO-Deterministic` (zero-length salt).
+/// RFC 9578 §6.4/§6.5 Type `0x0002` tokens require the 48-byte salt variant;
+/// the Privacy Pass layer calls `rsabssa_verify(..., 48)` directly and never
+/// uses this helper.
 pub fn rsabssa_verify_any(pk : RsaPublicKey, msg : Bytes, sig : Bytes) -> Bool {
   if rsabssa_verify(pk, msg, sig, RSA_SHA384_SALT_LEN) {
     true

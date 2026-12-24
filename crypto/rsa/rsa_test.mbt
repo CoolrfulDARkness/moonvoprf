@@ -146,3 +146,128 @@ test "RFC 9474 A.4 RSABSSA-SHA384-PSSZERO-Deterministic vector" {
   assert_false(@rsa.rsabssa_verify(pk, msg, rsa_flip_last(sig), 0))
   assert_false(@rsa.rsabssa_verify_any(pk, msg, rsa_flip_last(sig)))
 }
+
+///|
+test "RFC 8017 non-byte-aligned modulus: rsabssa_verify rejects truncated representative" {
+  let msg = b"redteam non-byte-aligned modulus truncation"
+  let n = rsa_hex(
+    "01c2529678021f7961ad89e09516977b6eb01307d80f1b862da8de8086b862a1cf0ec08f1ee3a4bd8dc12ac8c8d084686f2d0551630496568061a9de43b6c573f06a5cab963217aceed3917e33114cfbb297ca5c383fc8ced02d8a0fba8bdbf123425fb28485c4c6c7a2aacad303c90033a55e94041171d29da87863604af727ec707cee9afa2adf7675335076c695745c51e4798b065f8210eea46df6b9313148d86096d8d3bcf47e5c3140d66c32b07d48da05bafcb41618c5d677c3c5d1f398fedfbda47dca8bc1bc017fda53456d15f8633204e1eeb83a3cb72ad5619e0d2da08a68f8ece148e6c81bbec736afa7d0ef247ea22fac1249ce3f05d3c726d5",
+  )
+  let e = rsa_hex("03")
+  let sig = rsa_hex(
+    "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001855a9af3c6460f22070cb27b69e5d064bff89428e612a3947418adc654d8504799782fe0931555ead01daeb1029877e1e95a4066bab1312adc63cecff8cf6d006678291e263ae006f19874e51c07555cf645562031",
+  )
+  let pk = @rsa.RsaPublicKey::from_modulus_exponent(n, e)
+  assert_eq(pk.modulus_bits(), 2041)
+  assert_eq(pk.modulus_len(), 256)
+  assert_false(@rsa.rsabssa_verify(pk, msg, sig, 0))
+  assert_false(@rsa.rsabssa_verify(pk, msg, sig, 48))
+  assert_false(@rsa.rsabssa_verify_any(pk, msg, sig))
+}
+
+///|
+test "DER length overflow and malformed SPKI are rejected without allocation traps" {
+  let overflow = Bytes::from_array([
+    b'\x30', b'\x84', b'\x7f', b'\xff', b'\xff', b'\xff',
+  ])
+  let mut rejected = false
+  ignore(@rsa.RsaPublicKey::from_spki_der(overflow)) catch {
+    @rsa.InvalidKey(_) => rejected = true
+    _ => ()
+  }
+  assert_true(rejected)
+  // Non-minimal long-form length (0x81 0x30) and zero leading length octet.
+  let non_minimal = Bytes::from_array([b'\x30', b'\x81', b'\x30'])
+  let mut rejected_nm = false
+  ignore(@rsa.RsaPublicKey::from_spki_der(non_minimal)) catch {
+    _ => rejected_nm = true
+  }
+  assert_true(rejected_nm)
+  let zero_len = Bytes::from_array([b'\x30', b'\x82', b'\x00', b'\x80'])
+  let mut rejected_zl = false
+  ignore(@rsa.RsaPublicKey::from_spki_der(zero_len)) catch {
+    _ => rejected_zl = true
+  }
+  assert_true(rejected_zl)
+  // Trailing data after a valid SPKI is rejected.
+  let n = rsa_hex(
+    "89f9f8b0b71a2e437e568a31141efbdd2c780140f5717e51a81d6f158e54edf772042243a953949fea2aaebb0d0439702f482dcefe2dc27f94d56be1b1dac64df60df4819a66aae0d14daf0c142b904730142d20c503e601ed3e74296c0e28429ed671cff160975fcd67ac7e2a5f7534c36beba8464236c1ef4fd4df0a57a207",
+  )
+  let pk = @rsa.RsaPublicKey::from_modulus_exponent(n, rsa_hex("03"))
+  let spki = pk.spki_der()
+  let trailing = Bytes::makei(spki.length() + 1, fn(i) {
+    if i == spki.length() {
+      b'\x00'
+    } else {
+      spki[i]
+    }
+  })
+  let mut rejected_trailing = false
+  ignore(@rsa.RsaPublicKey::from_spki_der(trailing)) catch {
+    _ => rejected_trailing = true
+  }
+  assert_true(rejected_trailing)
+}
+
+///|
+test "RSA private key validation rejects p=1 and unbalanced CRT primes" {
+  let n = rsa_hex(
+    "89f9f8b0b71a2e437e568a31141efbdd2c780140f5717e51a81d6f158e54edf772042243a953949fea2aaebb0d0439702f482dcefe2dc27f94d56be1b1dac64df60df4819a66aae0d14daf0c142b904730142d20c503e601ed3e74296c0e28429ed671cff160975fcd67ac7e2a5f7534c36beba8464236c1ef4fd4df0a57a207",
+  )
+  let e = rsa_hex("03")
+  let one = rsa_hex("01")
+  let mut p_one_rejected = false
+  ignore(@rsa.RsaPrivateKey::from_components(n, e, one, one, n, one, one, one)) catch {
+    @rsa.InvalidKey(_) => p_one_rejected = true
+    _ => ()
+  }
+  assert_true(p_one_rejected)
+  let p = rsa_hex(
+    "90e32e82394553538cdece75921ebce6139f711060c73494ed192da3c82ad589",
+  )
+  let q = rsa_hex(
+    "f3ca007fef07192516c9f675379b4d11655ba6dbd0977c84c921d252e7003ecea6395c5fce22010dbbc5071273ba2a652cbddcbf570ca893ffb563fd508f16c2802afaa18cc98014ac4a248c93fa2f639ade7a15ea424455c93a5b0574d3670f",
+  )
+  let mut unbalanced_rejected = false
+  ignore(@rsa.RsaPrivateKey::from_components(n, e, one, p, q, one, one, one)) catch {
+    @rsa.InvalidKey(_) => unbalanced_rejected = true
+    _ => ()
+  }
+  assert_true(unbalanced_rejected)
+}
+
+///|
+test "PEM decoding rejects mismatched labels, bad base64 length, and trailing data" {
+  let valid = b"-----BEGIN TEST-----\nAAAA\n-----END TEST-----\n"
+  let mut ok = false
+  ignore(@rsa.RsaPrivateKey::from_pkcs8_pem(valid)) catch {
+    _ => ok = true
+  }
+  // The tiny body is not a valid PKCS#8 key, but PEM decoding itself must not
+  // panic; all malformed PEM variants below are rejected before DER parsing.
+  assert_true(ok)
+  let mismatched = b"-----BEGIN TEST-----\nAAAA\n-----END OTHER-----\n"
+  let mut rej = false
+  ignore(@rsa.RsaPrivateKey::from_pkcs8_pem(mismatched)) catch {
+    _ => rej = true
+  }
+  assert_true(rej)
+  let bad_len = b"-----BEGIN TEST-----\nAAA\n-----END TEST-----\n"
+  let mut rej2 = false
+  ignore(@rsa.RsaPrivateKey::from_pkcs8_pem(bad_len)) catch {
+    _ => rej2 = true
+  }
+  assert_true(rej2)
+  let mid_pad = b"-----BEGIN TEST-----\nAA=A\n-----END TEST-----\n"
+  let mut rej3 = false
+  ignore(@rsa.RsaPrivateKey::from_pkcs8_pem(mid_pad)) catch {
+    _ => rej3 = true
+  }
+  assert_true(rej3)
+  let trailing = b"-----BEGIN TEST-----\nAAAA\n-----END TEST-----\nX"
+  let mut rej4 = false
+  ignore(@rsa.RsaPrivateKey::from_pkcs8_pem(trailing)) catch {
+    _ => rej4 = true
+  }
+  assert_true(rej4)
+}
