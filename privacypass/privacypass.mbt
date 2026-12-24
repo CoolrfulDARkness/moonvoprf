@@ -11,6 +11,10 @@
 pub const TOKEN_TYPE_VOPRF : UInt32 = 0x0001U
 
 ///|
+/// RFC 9578 §6 Token Type `0x0002` (Blind RSA 2048-bit, Publicly Verifiable Token).
+pub const TOKEN_TYPE_BLIND_RSA : UInt32 = 0x0002U
+
+///|
 pub const NONCE_LEN : Int32 = 32
 
 ///|
@@ -142,11 +146,36 @@ pub fn TokenChallenge::new(
 }
 
 ///|
+/// Creates a validated Type `0x0002` (Blind RSA) `TokenChallenge`.
+pub fn TokenChallenge::new_blind_rsa(
+  issuer_name : Bytes,
+  redemption_context : Bytes,
+  origin_info : Bytes,
+) -> TokenChallenge raise PrivacyPassError {
+  if issuer_name.length() == 0 || issuer_name.length() > 65535 {
+    raise InvalidChallenge("issuer_name length must be in 1..65535")
+  }
+  if redemption_context.length() != 0 && redemption_context.length() != 32 {
+    raise InvalidChallenge("redemption_context length must be 0 or 32 bytes")
+  }
+  if origin_info.length() > 65535 {
+    raise InvalidChallenge("origin_info length must be <= 65535")
+  }
+  {
+    token_type: TOKEN_TYPE_BLIND_RSA,
+    issuer_name,
+    redemption_context,
+    origin_info,
+  }
+}
+
+///|
 /// Serializes `TokenChallenge` per RFC 9577 §2.1.
 pub fn TokenChallenge::encode(
   self : TokenChallenge,
 ) -> Bytes raise PrivacyPassError {
-  if self.token_type != TOKEN_TYPE_VOPRF {
+  if self.token_type != TOKEN_TYPE_VOPRF &&
+    self.token_type != TOKEN_TYPE_BLIND_RSA {
     raise InvalidTokenType(self.token_type)
   }
   if self.issuer_name.length() == 0 || self.issuer_name.length() > 65535 {
@@ -213,6 +242,26 @@ pub fn TokenRequest::decode(
     token_type,
     truncated_token_key_id: data[2],
     blinded_msg: slice_bytes(data, 3, suite.element_size()),
+  }
+}
+
+///|
+/// RFC 9578 §6.1 `TokenRequest` decoder for Type `0x0002` (Blind RSA 2048-bit).
+pub fn TokenRequest::decode_blind_rsa(
+  data : Bytes,
+) -> TokenRequest raise PrivacyPassError {
+  let expected_len = 3 + 256
+  if data.length() != expected_len {
+    raise InvalidLength(data.length())
+  }
+  let token_type = read_u16_be(data, 0)
+  if token_type != TOKEN_TYPE_BLIND_RSA {
+    raise InvalidTokenType(token_type)
+  }
+  {
+    token_type,
+    truncated_token_key_id: data[2],
+    blinded_msg: slice_bytes(data, 3, 256),
   }
 }
 
@@ -292,6 +341,26 @@ pub fn Token::decode(
     challenge_digest: slice_bytes(data, 34, CHALLENGE_DIGEST_LEN),
     token_key_id: slice_bytes(data, 66, TOKEN_KEY_ID_LEN),
     authenticator: slice_bytes(data, 98, nh),
+  }
+}
+
+///|
+/// RFC 9578 §6.3 `Token` decoder for Type `0x0002` (Blind RSA 2048-bit).
+pub fn Token::decode_blind_rsa(data : Bytes) -> Token raise PrivacyPassError {
+  let expected_len = 2 + 32 + 32 + 32 + 256
+  if data.length() != expected_len {
+    raise InvalidLength(data.length())
+  }
+  let token_type = read_u16_be(data, 0)
+  if token_type != TOKEN_TYPE_BLIND_RSA {
+    raise InvalidTokenType(token_type)
+  }
+  {
+    token_type,
+    nonce: slice_bytes(data, 2, 32),
+    challenge_digest: slice_bytes(data, 34, 32),
+    token_key_id: slice_bytes(data, 66, 32),
+    authenticator: slice_bytes(data, 98, 256),
   }
 }
 

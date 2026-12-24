@@ -1,0 +1,6 @@
+import {
+  "CoolrfulDARkness/moonvoprf/crypto/kdf",
+  "CoolrfulDARkness/moonvoprf/frost",
+}
+
+pkgtype(kind: "executable")

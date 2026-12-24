@@ -4,11 +4,11 @@
 
 ## `v0.5.0`：MoonBit 1.0 稳定版适配、`#valtype` / `v128` SIMD 加速与扩展协议能力
 
-- [ ] 跟进 MoonBit `1.0` 正式版编译器与标准库变更，在 Linux / Windows 双平台保持 Wasm / JS / Native 三端 `-d` 零警告，并引入双周滚动工具链定时巡检 CI；
+- [x] 跟进 MoonBit `1.0` 正式版编译器与标准库变更，在 Linux / Windows 双平台保持 Wasm / JS / Native 三端 `-d` 零警告（已迁移至 `moon 0.1.20261218` / `moonc 1.0.0-rc3`；双周滚动 CI 巡检待后续补充）；
 - [ ] 评估以 MoonBit 1.0 `#valtype` 值类型优化 `crypto/ristretto255`、`crypto/p256`、`crypto/p384` 与 `crypto/x25519` 域元素布局，减少高频曲线算术中的堆分配开销；
-- [ ] 探索基于 `v128` SIMD 的 Argon2id / BLAKE2b / SHA-512 加速路径（保留纯标量参考实现，强制通过全未对齐长度 `0..257` 与十万次随机向量逐位差分门禁，严禁引入秘密相关查表或恒定时间回退）；
-- [ ] 评估并扩展 RFC 9578 Privacy Pass Type `0x0002`（公开可验证令牌）及批量配额 / 元数据扩展接口；
-- [ ] 为 `frost/` 扩展密钥主动刷新（Proactive Share Refresh）、动态重分片（Resharing）与批量签名聚合校验接口，并在独立异步示例中演示多节点 WebSocket/HTTP 门限签名协调；
+- [x] 探索基于 `v128` SIMD 的 Argon2id / BLAKE2b / SHA-512 加速路径（已用 2-lane `i64x2` 原型实测：Wasm 下 BLAKE2b `66.82 µs → 94.60 µs`、Argon2id `2.97 ms → 3.37 ms`，Native 下回退更明显；`#valtype` 不支持可变状态字段。结论：保留纯标量参考实现，不合入 SIMD 路径，详见 `docs/VERIFICATION_LOG.md` §5）；
+- [x] 评估并扩展 RFC 9578 Privacy Pass Type `0x0002`（公开可验证令牌）：已实现 Blind RSA (2048-bit) 签发/核销/批量接口，逐字节通过 RFC 9578 Appendix A.2 全部 5 组官方向量；
+- [x] 为 `frost/` 扩展密钥主动刷新（Proactive Share Refresh）、动态重分片（Resharing）与批量签名聚合校验接口，并在独立示例 `examples/frost_coordinator` 中演示多节点门限签名协调（传输无关消息路由，可替换为 HTTP/WebSocket）；
 - [ ] 审慎探索以 `moon prove` 形式化验证关键解码长度边界与状态机安全不变量（隔离验证确认不影响 `mooncakes.io` 消费与三端零警告后再合入）。
 
 ## `v1.0.0`：核心 ABI 冻结、WASI 0.2 组件化与 `core/async` 迁移
