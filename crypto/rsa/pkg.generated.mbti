@@ -1,0 +1,89 @@
+// Generated file, DON'T EDIT IT
+package "CoolrfulDARkness/moonvoprf/crypto/rsa"
+
+import {
+  "CoolrfulDARkness/moonvoprf/crypto/kdf",
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub const RSA_SHA384_SALT_LEN : Int32 = 48
+
+pub fn rsabssa_blind(RsaPublicKey, Bytes, Int32, @kdf.Drbg) -> (Bytes, Bytes) raise RsaError
+
+pub fn rsabssa_blind_sign(RsaPrivateKey, Bytes) -> Bytes raise RsaError
+
+pub fn rsabssa_blind_with_randomness(RsaPublicKey, Bytes, Bytes, Bytes) -> (Bytes, Bytes) raise RsaError
+
+pub fn rsabssa_finalize(RsaPublicKey, Bytes, Bytes, Bytes, Int32) -> Bytes raise RsaError
+
+pub fn rsabssa_verify(RsaPublicKey, Bytes, Bytes, Int32) -> Bool
+
+pub fn rsabssa_verify_any(RsaPublicKey, Bytes, Bytes) -> Bool
+
+// Errors
+#derive(Eq, @debug.Debug)
+pub suberror RsaError {
+  InvalidKey(String)
+  InvalidLength(Int32)
+  InvalidSignature
+  MessageTooLong
+  EncodingError
+  BlindingError
+  InvalidInput
+  SigningFailure
+  UnsupportedKeySize(Int32)
+}
+
+// Types and methods
+pub struct RsaPrivateKey {
+  n : FixedArray[UInt32]
+  e : FixedArray[UInt32]
+  d : FixedArray[UInt32]
+  k : Int32
+  n_bits : Int32
+  n_bytes : Int32
+  n0inv : UInt32
+  r2 : FixedArray[UInt32]
+  has_crt : Bool
+  p : FixedArray[UInt32]
+  q : FixedArray[UInt32]
+  dp : FixedArray[UInt32]
+  dq : FixedArray[UInt32]
+  qinv : FixedArray[UInt32]
+  kp : Int32
+  p_n0inv : UInt32
+  p_r2 : FixedArray[UInt32]
+  q_n0inv : UInt32
+  q_r2 : FixedArray[UInt32]
+  pub_key : RsaPublicKey
+}
+pub fn RsaPrivateKey::from_components(Bytes, Bytes, Bytes, Bytes, Bytes, Bytes, Bytes, Bytes) -> Self raise RsaError
+pub fn RsaPrivateKey::from_pkcs1_der(Bytes) -> Self raise RsaError
+pub fn RsaPrivateKey::from_pkcs8_der(Bytes) -> Self raise RsaError
+pub fn RsaPrivateKey::from_pkcs8_pem(Bytes) -> Self raise RsaError
+pub fn RsaPrivateKey::modulus_len(Self) -> Int32
+pub fn RsaPrivateKey::public_key(Self) -> RsaPublicKey
+
+pub struct RsaPublicKey {
+  n : FixedArray[UInt32]
+  e : FixedArray[UInt32]
+  k : Int32
+  n_bits : Int32
+  n_bytes : Int32
+  n0inv : UInt32
+  r2 : FixedArray[UInt32]
+  spki : Bytes
+}
+pub fn RsaPublicKey::exponent(Self) -> Bytes
+pub fn RsaPublicKey::from_modulus_exponent(Bytes, Bytes) -> Self raise RsaError
+pub fn RsaPublicKey::from_spki_der(Bytes) -> Self raise RsaError
+pub fn RsaPublicKey::modulus(Self) -> Bytes
+pub fn RsaPublicKey::modulus_bits(Self) -> Int32
+pub fn RsaPublicKey::modulus_len(Self) -> Int32
+pub fn RsaPublicKey::spki_der(Self) -> Bytes
+pub fn RsaPublicKey::token_key_id(Self) -> Bytes
+
+// Type aliases
+
+// Traits
