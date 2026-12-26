@@ -92,7 +92,8 @@ pub suberror VoprfError {
 
 ///|
 /// Server key pair `(sk, pk)` bound to a specific `CipherSuite`.
-#derive(Debug, Eq)
+/// `Debug` output redacts `sk`.
+#derive(Eq)
 pub(all) struct KeyPair {
   sk : Bytes
   pk : Bytes
@@ -100,14 +101,35 @@ pub(all) struct KeyPair {
 }
 
 ///|
+pub impl Debug for KeyPair with fn to_repr(self) {
+  Repr::record({
+    "suite": Repr(self.suite),
+    "sk": Repr::string("<redacted>"),
+    "pk": Repr(self.pk),
+  })
+}
+
+///|
 /// Client blinding state retained between `Blind` and `Finalize`.
-#derive(Debug, Eq)
+/// `Debug` output redacts `blind` and `input`.
+#derive(Eq)
 pub(all) struct BlindState {
   suite : CipherSuite
   mode : Mode
   blind : Bytes
   input : Bytes
   blinded_element : Bytes
+}
+
+///|
+pub impl Debug for BlindState with fn to_repr(self) {
+  Repr::record({
+    "suite": Repr(self.suite),
+    "mode": Repr(self.mode),
+    "blind": Repr::string("<redacted>"),
+    "input": Repr::string("<redacted>"),
+    "blinded_element": Repr(self.blinded_element),
+  })
 }
 
 ///|

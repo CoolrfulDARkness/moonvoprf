@@ -455,12 +455,17 @@ pub fn[S, E] prime_order_sign(
 
 ///|
 /// RFC 9591 Appendix B: standard Schnorr signature verification over a prime-order group.
+/// Rejects identity `public_key` and identity `sig.r` before evaluating the
+/// verification equation.
 pub fn[S, E] prime_order_verify(
   ops : SuiteOps[S, E],
   msg : Bytes,
   sig : Signature[S, E],
   public_key : E,
 ) -> Result[Bool, FrostError] {
+  if (ops.element_is_identity)(public_key) || (ops.element_is_identity)(sig.r) {
+    return Err(FrostError::IdentityElement)
+  }
   let c = match compute_challenge(ops, sig.r, public_key, msg) {
     Ok(v) => v
     Err(e) => return Err(e)

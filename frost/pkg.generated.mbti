@@ -11,6 +11,10 @@ import {
 // Values
 pub fn[S, E] aggregate(SuiteOps[S, E], Array[CommitmentEntry[E]], Bytes, PublicKeyPackage[E], Array[SignatureShare[S]]) -> Result[Signature[S, E], FrostError]
 
+pub fn[S, E] aggregate_and_verify_batch(SuiteOps[S, E], PublicKeyPackage[E], Array[SigningRound[S, E]], Bytes) -> Result[Array[Signature[S, E]], FrostError]
+
+pub fn[S, E] aggregate_batch(SuiteOps[S, E], PublicKeyPackage[E], Array[SigningRound[S, E]]) -> Result[Array[Signature[S, E]], FrostError]
+
 pub fn[S, E] commit(SuiteOps[S, E], S, @kdf.Drbg) -> Result[(SigningNonces[S, E], SigningCommitments[E]), FrostError]
 
 pub fn[S, E] commit_with_randomness(SuiteOps[S, E], S, Bytes, Bytes) -> Result[(SigningNonces[S, E], SigningCommitments[E]), FrostError]
@@ -57,6 +61,20 @@ pub fn[S, E] random_nonzero_scalar(SuiteOps[S, E], @kdf.Drbg) -> S
 
 pub fn[S, E] random_scalar(SuiteOps[S, E], @kdf.Drbg) -> S
 
+pub fn[S, E] refresh_part1(SuiteOps[S, E], Int32, Int32, Int32, @kdf.Drbg) -> Result[(RefreshRound1Secret[S], RefreshRound1Package[E]), FrostError]
+
+pub fn[S, E] refresh_part2(SuiteOps[S, E], RefreshRound1Secret[S], Array[RefreshRound1Package[E]]) -> Result[(RefreshRound2Secret[S, E], Array[RefreshRound2Package[S]]), FrostError]
+
+pub fn[S, E] refresh_part3(SuiteOps[S, E], KeyPackage[S, E], PublicKeyPackage[E], RefreshRound2Secret[S, E], Array[RefreshRound1Package[E]], Array[RefreshRound2Package[S]]) -> Result[(KeyPackage[S, E], PublicKeyPackage[E]), FrostError]
+
+pub fn[S, E] refresh_vss_verify(SuiteOps[S, E], Int32, S, RefreshCommitment[E]) -> Result[Bool, FrostError]
+
+pub fn[S, E] reshare_part1(SuiteOps[S, E], KeyPackage[S, E], PublicKeyPackage[E], Array[Int32], Int32, Int32, @kdf.Drbg) -> Result[(ReshareRound1Secret[S, E], ReshareRound1Package[E]), FrostError]
+
+pub fn[S, E] reshare_part2(SuiteOps[S, E], ReshareRound1Secret[S, E], Array[ReshareRound1Package[E]]) -> Result[Array[ReshareRound2Package[S]], FrostError]
+
+pub fn[S, E] reshare_part3(SuiteOps[S, E], Int32, Int32, Int32, PublicKeyPackage[E], Array[ReshareRound1Package[E]], Array[ReshareRound2Package[S]]) -> Result[(KeyPackage[S, E], PublicKeyPackage[E]), FrostError]
+
 pub fn ristretto255_sha512() -> SuiteOps[@ristretto255.Scalar, @ristretto255.Point]
 
 pub fn[S, E] secret_share_combine(SuiteOps[S, E], Array[(Int32, S)], Int32) -> Result[S, FrostError]
@@ -72,6 +90,12 @@ pub fn[S, E] trusted_dealer_keygen(SuiteOps[S, E], @kdf.Drbg, Int32, Int32) -> R
 pub fn[S, E] trusted_dealer_keygen_with_secret(SuiteOps[S, E], S, Array[S], Int32) -> Result[(Array[KeyPackage[S, E]], PublicKeyPackage[E], VssCommitment[E]), FrostError]
 
 pub fn[S, E] validate_commitment_list(SuiteOps[S, E], Array[CommitmentEntry[E]], Int32) -> Result[Unit, FrostError]
+
+pub fn[S, E] verify_signature(SuiteOps[S, E], Bytes, Signature[S, E], E) -> Result[Bool, FrostError]
+
+pub fn[S, E] verify_signature_batch(SuiteOps[S, E], Array[SignatureVerificationItem[S, E]], Bytes) -> Result[Bool, FrostError]
+
+pub fn[S, E] verify_signature_batch_all(SuiteOps[S, E], Array[SignatureVerificationItem[S, E]]) -> Result[Array[Bool], FrostError]
 
 pub fn[S, E] verify_signature_share(SuiteOps[S, E], Int32, E, SigningCommitments[E], S, Array[CommitmentEntry[E]], E, Bytes) -> Result[Bool, FrostError]
 
@@ -99,12 +123,12 @@ pub(all) struct DkgRound1Package[S, E] {
 
 type DkgRound1Secret[S]
 
-#derive(@debug.Debug)
 pub(all) struct DkgRound2Package[S] {
   sender : Int32
   receiver : Int32
   secret_share : S
 }
+pub impl[S] @debug.Debug for DkgRound2Package[S]
 
 type DkgRound2Secret[S, E]
 
@@ -129,7 +153,6 @@ pub(all) enum FrostError {
 }
 pub impl Show for FrostError
 
-#derive(@debug.Debug)
 pub(all) struct KeyPackage[S, E] {
   identifier : Int32
   signing_share : S
@@ -138,6 +161,7 @@ pub(all) struct KeyPackage[S, E] {
   min_signers : Int32
   max_signers : Int32
 }
+pub impl[S, E] @debug.Debug for KeyPackage[S, E]
 
 #derive(@debug.Debug)
 pub(all) struct PublicKeyPackage[E] {
@@ -147,6 +171,43 @@ pub(all) struct PublicKeyPackage[E] {
   max_signers : Int32
 }
 pub fn[E] PublicKeyPackage::verifying_share_for(Self[E], Int32) -> Result[E, FrostError]
+
+#derive(@debug.Debug)
+pub(all) struct RefreshCommitment[E] {
+  coeffs : Array[E]
+}
+
+#derive(@debug.Debug)
+pub(all) struct RefreshRound1Package[E] {
+  identifier : Int32
+  commitment : RefreshCommitment[E]
+}
+
+type RefreshRound1Secret[S]
+
+pub(all) struct RefreshRound2Package[S] {
+  sender : Int32
+  receiver : Int32
+  secret_share : S
+}
+pub impl[S] @debug.Debug for RefreshRound2Package[S]
+
+type RefreshRound2Secret[S, E]
+
+#derive(@debug.Debug)
+pub(all) struct ReshareRound1Package[E] {
+  identifier : Int32
+  commitment : VssCommitment[E]
+}
+
+type ReshareRound1Secret[S, E]
+
+pub(all) struct ReshareRound2Package[S] {
+  sender : Int32
+  receiver : Int32
+  secret_share : S
+}
+pub impl[S] @debug.Debug for ReshareRound2Package[S]
 
 #derive(@debug.Debug)
 pub(all) struct Signature[S, E] {
@@ -161,6 +222,14 @@ pub(all) struct SignatureShare[S] {
 }
 
 #derive(@debug.Debug)
+pub(all) struct SignatureVerificationItem[S, E] {
+  message : Bytes
+  signature : Signature[S, E]
+  public_key : E
+}
+pub fn[S, E] SignatureVerificationItem::new(Bytes, Signature[S, E], E) -> Self[S, E]
+
+#derive(@debug.Debug)
 pub(all) struct SigningCommitments[E] {
   hiding : E
   binding : E
@@ -169,6 +238,14 @@ pub(all) struct SigningCommitments[E] {
 type SigningNonces[S, E]
 pub fn[S, E] SigningNonces::commitments(Self[S, E]) -> SigningCommitments[E]
 pub fn[S, E] SigningNonces::is_used(Self[S, E]) -> Bool
+
+#derive(@debug.Debug)
+pub(all) struct SigningRound[S, E] {
+  message : Bytes
+  commitment_list : Array[CommitmentEntry[E]]
+  sig_shares : Array[SignatureShare[S]]
+}
+pub fn[S, E] SigningRound::new(Bytes, Array[CommitmentEntry[E]], Array[SignatureShare[S]]) -> Self[S, E]
 
 pub(all) struct SuiteOps[S, E] {
   context_string : String

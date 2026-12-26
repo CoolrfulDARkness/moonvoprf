@@ -4,7 +4,7 @@
 
 ///|
 /// Per-participant secret key package produced by Trusted Dealer or DKG.
-#derive(Debug)
+/// `Debug` output redacts `signing_share`.
 pub(all) struct KeyPackage[S, E] {
   identifier : Int32
   signing_share : S
@@ -12,6 +12,16 @@ pub(all) struct KeyPackage[S, E] {
   verifying_key : E
   min_signers : Int32
   max_signers : Int32
+}
+
+///|
+pub impl[S, E] Debug for KeyPackage[S, E] with fn to_repr(self) {
+  Repr::record({
+    "identifier": Repr::integer(self.identifier.to_string()),
+    "signing_share": Repr::string("<redacted>"),
+    "min_signers": Repr::integer(self.min_signers.to_string()),
+    "max_signers": Repr::integer(self.max_signers.to_string()),
+  })
 }
 
 ///|

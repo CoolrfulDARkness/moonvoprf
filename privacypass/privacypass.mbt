@@ -11,6 +11,10 @@
 pub const TOKEN_TYPE_VOPRF : UInt32 = 0x0001U
 
 ///|
+/// RFC 9578 §6 Token Type `0x0002` (Blind RSA 2048-bit, Publicly Verifiable Token).
+pub const TOKEN_TYPE_BLIND_RSA : UInt32 = 0x0002U
+
+///|
 pub const NONCE_LEN : Int32 = 32
 
 ///|
@@ -142,11 +146,36 @@ pub fn TokenChallenge::new(
 }
 
 ///|
+/// Creates a validated Type `0x0002` (Blind RSA) `TokenChallenge`.
+pub fn TokenChallenge::new_blind_rsa(
+  issuer_name : Bytes,
+  redemption_context : Bytes,
+  origin_info : Bytes,
+) -> TokenChallenge raise PrivacyPassError {
+  if issuer_name.length() == 0 || issuer_name.length() > 65535 {
+    raise InvalidChallenge("issuer_name length must be in 1..65535")
+  }
+  if redemption_context.length() != 0 && redemption_context.length() != 32 {
+    raise InvalidChallenge("redemption_context length must be 0 or 32 bytes")
+  }
+  if origin_info.length() > 65535 {
+    raise InvalidChallenge("origin_info length must be <= 65535")
+  }
+  {
+    token_type: TOKEN_TYPE_BLIND_RSA,
+    issuer_name,
+    redemption_context,
+    origin_info,
+  }
+}
+
+///|
 /// Serializes `TokenChallenge` per RFC 9577 §2.1.
 pub fn TokenChallenge::encode(
   self : TokenChallenge,
 ) -> Bytes raise PrivacyPassError {
-  if self.token_type != TOKEN_TYPE_VOPRF {
+  if self.token_type != TOKEN_TYPE_VOPRF &&
+    self.token_type != TOKEN_TYPE_BLIND_RSA {
     raise InvalidTokenType(self.token_type)
   }
   if self.issuer_name.length() == 0 || self.issuer_name.length() > 65535 {
@@ -213,6 +242,26 @@ pub fn TokenRequest::decode(
     token_type,
     truncated_token_key_id: data[2],
     blinded_msg: slice_bytes(data, 3, suite.element_size()),
+  }
+}
+
+///|
+/// RFC 9578 §6.1 `TokenRequest` decoder for Type `0x0002` (Blind RSA 2048-bit).
+pub fn TokenRequest::decode_blind_rsa(
+  data : Bytes,
+) -> TokenRequest raise PrivacyPassError {
+  let expected_len = 3 + 256
+  if data.length() != expected_len {
+    raise InvalidLength(data.length())
+  }
+  let token_type = read_u16_be(data, 0)
+  if token_type != TOKEN_TYPE_BLIND_RSA {
+    raise InvalidTokenType(token_type)
+  }
+  {
+    token_type,
+    truncated_token_key_id: data[2],
+    blinded_msg: slice_bytes(data, 3, 256),
   }
 }
 
@@ -292,6 +341,26 @@ pub fn Token::decode(
     challenge_digest: slice_bytes(data, 34, CHALLENGE_DIGEST_LEN),
     token_key_id: slice_bytes(data, 66, TOKEN_KEY_ID_LEN),
     authenticator: slice_bytes(data, 98, nh),
+  }
+}
+
+///|
+/// RFC 9578 §6.3 `Token` decoder for Type `0x0002` (Blind RSA 2048-bit).
+pub fn Token::decode_blind_rsa(data : Bytes) -> Token raise PrivacyPassError {
+  let expected_len = 2 + 32 + 32 + 32 + 256
+  if data.length() != expected_len {
+    raise InvalidLength(data.length())
+  }
+  let token_type = read_u16_be(data, 0)
+  if token_type != TOKEN_TYPE_BLIND_RSA {
+    raise InvalidTokenType(token_type)
+  }
+  {
+    token_type,
+    nonce: slice_bytes(data, 2, 32),
+    challenge_digest: slice_bytes(data, 34, 32),
+    token_key_id: slice_bytes(data, 66, 32),
+    authenticator: slice_bytes(data, 98, 256),
   }
 }
 
@@ -460,6 +529,9 @@ pub fn Issuer::verify_and_redeem(
   if token.token_type != TOKEN_TYPE_VOPRF {
     raise InvalidTokenType(token.token_type)
   }
+  if challenge.token_type != TOKEN_TYPE_VOPRF {
+    raise InvalidTokenType(challenge.token_type)
+  }
   if token.nonce.length() != NONCE_LEN {
     raise InvalidLength(token.nonce.length())
   }
@@ -499,7 +571,8 @@ pub fn Issuer::verify_and_redeem(
 
 ///|
 /// Client-side state held between `create_request` and `finalize_token`.
-#derive(Debug, Eq)
+/// `Debug` output redacts the nonce, challenge digest, key ID, and blind state.
+#derive(Eq)
 struct ClientRequestState {
   suite : @voprf.CipherSuite
   token_type : UInt32
@@ -507,6 +580,18 @@ struct ClientRequestState {
   challenge_digest : Bytes
   token_key_id : Bytes
   blind_state : @voprf.BlindState
+}
+
+///|
+pub impl Debug for ClientRequestState with fn to_repr(self) {
+  Repr::record({
+    "suite": Repr(self.suite),
+    "token_type": Repr::integer(self.token_type.to_string()),
+    "nonce": Repr::string("<redacted>"),
+    "challenge_digest": Repr::string("<redacted>"),
+    "token_key_id": Repr::string("<redacted>"),
+    "blind_state": Repr::string("<redacted>"),
+  })
 }
 
 ///|
@@ -540,6 +625,9 @@ pub fn Client::create_request(
   nonce : Bytes,
   blind_seed : Bytes,
 ) -> (TokenRequest, ClientRequestState) raise PrivacyPassError {
+  if challenge.token_type != TOKEN_TYPE_VOPRF {
+    raise InvalidTokenType(challenge.token_type)
+  }
   if nonce.length() != NONCE_LEN {
     raise InvalidLength(nonce.length())
   }

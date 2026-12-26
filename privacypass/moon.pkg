@@ -1,9 +1,12 @@
 import {
   "CoolrfulDARkness/moonvoprf/crypto/ct",
+  "CoolrfulDARkness/moonvoprf/crypto/kdf",
+  "CoolrfulDARkness/moonvoprf/crypto/rsa",
   "CoolrfulDARkness/moonvoprf/crypto/sha2",
   "CoolrfulDARkness/moonvoprf/voprf",
 }
 
 import {
   "CoolrfulDARkness/moonvoprf/crypto/p384",
+  "moonbitlang/core/debug",
 } for "test"
