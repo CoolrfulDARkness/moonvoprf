@@ -297,13 +297,24 @@ pub fn TokenResponse::decode(
 
 ///|
 /// RFC 9578 §2.2 / §5.3 finalized anonymous `Token` presented by Client on redemption.
-#derive(Debug, Eq)
+#derive(Eq)
 pub(all) struct Token {
   token_type : UInt32
   nonce : Bytes
   challenge_digest : Bytes
   token_key_id : Bytes
   authenticator : Bytes
+}
+
+///|
+pub impl Debug for Token with fn to_repr(self) {
+  Repr::record({
+    "token_type": Repr::integer(self.token_type.to_string()),
+    "nonce": Repr::string("<redacted>"),
+    "challenge_digest": Repr(self.challenge_digest),
+    "token_key_id": Repr(self.token_key_id),
+    "authenticator": Repr::string("<redacted>"),
+  })
 }
 
 ///|

@@ -154,13 +154,7 @@ fn[S, E] run_reshare(
       }
     }
     let (new_kp, new_pub) = @frost.reshare_part3(
-      ops,
-      new_id,
-      new_max_signers,
-      new_min_signers,
-      old_pub,
-      r1_packages,
-      received,
+      ops, new_id, new_max_signers, new_min_signers, old_pub, r1_packages, received,
     ).unwrap()
     new_kps.push(new_kp)
     new_pub_opt = Some(new_pub)
@@ -242,6 +236,7 @@ fn main {
       ),
     )
   }
+  // Fixed seed only for reproducible demo output; production callers must pass fresh unpredictable CSPRNG bytes.
   let batch_seed = Bytes::make(32, b'C')
   let batch_ok = @frost.verify_signature_batch(ops, items, batch_seed).unwrap()
   assert_eq(batch_ok, true)

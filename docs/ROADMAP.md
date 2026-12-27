@@ -1,10 +1,11 @@
-# MoonVOPRF 前瞻路线图（Roadmap: v0.5.0 → v1.0.0+）
+# MoonVOPRF 前瞻路线图（Roadmap: v0.6.0 → v1.0.0+）
 
 本路线图仅规划尚未启动的未来演进里程碑。所有版本持续遵守核心模块零外部依赖（根 `moon.mod` 0 deps）、零重复密码原语、Sans-I/O 核心与异步网络适配层物理隔离，以及公开 `.mbti` ABI 语义化稳定性守则。
 
 ## `v0.5.0`：MoonBit 1.0 稳定版适配、`#valtype` / `v128` SIMD 加速与扩展协议能力
 
-- [x] 跟进 MoonBit `1.0` 正式版编译器与标准库变更，在 Linux / Windows 双平台保持 Wasm / JS / Native 三端 `-d` 零警告（已迁移至 `moon 0.1.20261218` / `moonc 1.0.0-rc3`；双周滚动 CI 巡检待后续补充）；
+- [x] 跟进 MoonBit `1.0` 正式版编译器与标准库变更，在 Linux / Windows 双平台保持 Wasm / JS / Native 三端 `-d` 零警告（已迁移至 `moon 0.1.20261218` / `moonc 1.0.0-rc3`）；
+- [ ] 双周滚动工具链巡检 CI（待后续补充）；
 - [ ] 评估以 MoonBit 1.0 `#valtype` 值类型优化 `crypto/ristretto255`、`crypto/p256`、`crypto/p384` 与 `crypto/x25519` 域元素布局，减少高频曲线算术中的堆分配开销；
 - [x] 探索基于 `v128` SIMD 的 Argon2id / BLAKE2b / SHA-512 加速路径（已用 2-lane `i64x2` 原型实测：Wasm 下 BLAKE2b `66.82 µs → 94.60 µs`、Argon2id `2.97 ms → 3.37 ms`，Native 下回退更明显；`#valtype` 不支持可变状态字段。结论：保留纯标量参考实现，不合入 SIMD 路径，详见 `docs/VERIFICATION_LOG.md` §5）；
 - [x] 评估并扩展 RFC 9578 Privacy Pass Type `0x0002`（公开可验证令牌）：已实现 Blind RSA (2048-bit) 签发/核销/批量接口，逐字节通过 RFC 9578 Appendix A.2 全部 5 组官方向量；
