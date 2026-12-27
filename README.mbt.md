@@ -104,7 +104,7 @@ python -m http.server 8080
 # 打开 http://localhost:8080/examples/web-demo/
 ```
 
-### 5. 验证已发布 `mooncakes.io` 包外部消费端（`examples/consumer`，`moonvoprf@0.4.1`，4/4 PASS；本地 `feat/v0.5.0` 尚未发布）
+### 5. 验证已发布 `mooncakes.io` 包外部消费端（`examples/consumer`，`moonvoprf@0.5.0`，4/4 PASS）
 ```bash
 cd examples/consumer
 moon update && moon check -d
@@ -112,7 +112,7 @@ moon test --target wasm -d
 moon test --target js -d
 ```
 
-> **发布包一致性说明**：自 `0.3.1` 起，发布包内随附的 `examples/consumer/moon.mod` 与 `examples/async_auth_server/moon.mod` 与包自身版本**保持同一 pin**（`0.4.1` 包内为 `@0.4.1`），不再出现「包内 pin 落后于包版本」的情况。历史说明：`0.3.0` 包内嵌的 `examples/consumer/moon.mod` 记录的是当时的 `0.2.0`，属该版本的既成快照，已在 `0.3.1` 修正。`examples/` 目录无法通过 `moon.mod` 字段排除（当前 MoonBit 工具链的清单解析器不接受 `include` / `exclude` 键，实测报 `Unexpected key` 错误），因此「发布包内嵌 `examples/`」是既成事实；保证包内 pin 与包版本一致，是可控范围内的正确做法。
+> **发布包一致性说明**：自 `0.3.1` 起，发布包内随附的 `examples/consumer/moon.mod` 与 `examples/async_auth_server/moon.mod` 与包自身版本**保持同一 pin**（`0.5.0` 包内为 `@0.5.0`），不再出现「包内 pin 落后于包版本」的情况。历史说明：`0.3.0` 包内嵌的 `examples/consumer/moon.mod` 记录的是当时的 `0.2.0`，属该版本的既成快照，已在 `0.3.1` 修正。`examples/` 目录无法通过 `moon.mod` 字段排除（当前 MoonBit 工具链的清单解析器不接受 `include` / `exclude` 键，实测报 `Unexpected key` 错误），因此「发布包内嵌 `examples/`」是既成事实；保证包内 pin 与包版本一致，是可控范围内的正确做法。
 
 ### 6. 代码调用示例（统一协议栈）
 ```moonbit nocheck
@@ -137,15 +137,15 @@ let (r1_sec, r1_pkg) = @frost.dkg_part1(ops, 1, 3, 2, drbg).unwrap()
 
 ## 工具链版本记录（Toolchain Pin）
 
-当前 `feat/v0.5.0` 分支的 `moon fmt --check`、`moon info` 产出的 `.mbti`、`moon check -d` 与三端 `moon test -d` 均在 MoonBit 工具链 **`moon 0.1.20261218`（`moonc v1.0.0-rc3+59b6157b9`）** 上实测通过（三端各 **225/225** 项测试）。`.github/workflows/` 下的 `ci.yml`、`pages.yml`、`consumer-verify.yml` 在安装步骤之后都会执行 `moon version --all` 记录实际使用的版本，并与 CI 中记录的 `0.1.20261218` 比对；不一致时输出 `::warning::` 提示（不阻断构建）。README 文本不参与该 CI 检查。之所以不做硬性钉版：MoonBit 官方分发只提供 `latest` 通道，指定版本的下载地址返回 403，因此只能在安装后记录并提示漂移，无法在安装阶段固定版本。历史工具链记录（`0.1.20261119` / `0.1.20261126` / `0.1.20261207`）仅作为旧版本兼容性参考，不再代表当前分支基线。
+当前 `v0.5.0` 的 `moon fmt --check`、`moon info` 产出的 `.mbti`、`moon check -d` 与三端 `moon test -d` 均在 MoonBit 工具链 **`moon 0.1.20261218`（`moonc v1.0.0-rc3+59b6157b9`）** 上实测通过（三端各 **225/225** 项测试）。`.github/workflows/` 下的 `ci.yml`、`pages.yml`、`consumer-verify.yml` 在安装步骤之后都会执行 `moon version --all` 记录实际使用的版本，并与 CI 中记录的 `0.1.20261218` 比对；不一致时输出 `::warning::` 提示（不阻断构建）。README 文本不参与该 CI 检查。之所以不做硬性钉版：MoonBit 官方分发只提供 `latest` 通道，指定版本的下载地址返回 403，因此只能在安装后记录并提示漂移，无法在安装阶段固定版本。历史工具链记录（`0.1.20261119` / `0.1.20261126` / `0.1.20261207`）仅作为旧版本兼容性参考，不再代表当前分支基线。
 
 ---
 
-## 实测性能与产物体积速览（`v0.4.1` 历史基线；`v0.5.0` 功能分支未重新采集）
+## 实测性能与产物体积速览（`v0.4.1` 历史基线；`v0.5.0` 新增 RSA/FROST 后未重新采集基准）
 
 > 完整 23 项 Wasm / Native MSVC 基准与 25 项逐访问点恒定时间核查台账（含 `crypto/rsa` 审计状态）见 [`docs/CONSTANT_TIME.md`](docs/CONSTANT_TIME.md)。
 
-- **Release 产物体积**：完整四协议统一 CLI (`cmd/main`, `--target wasm --release`) 仅 **`220.0 KB`**（`225,228 B`）；零依赖浏览器 ES Module (`opaque/js_api`, `--target js --release`) 未压缩 `975.6 KB`（`999,026 B`）。
+- **Release 产物体积**：`v0.4.1` 基线为完整四协议统一 CLI (`cmd/main`, `--target wasm --release`) **`220.0 KB`**（`225,228 B`）、零依赖浏览器 ES Module (`opaque/js_api`, `--target js --release`) 未压缩 `975.6 KB`（`999,026 B`）；`v0.5.0`（`b235055`，RC3 实测）为 `cmd/main` **`197,026 B`**（`192.4 KB`）、`opaque/js_api` **`999,337 B`**（`975.9 KB`）。
 - **代表性基准（Windows AMD64, MoonBit `v0.10.22`, VS 2022 MSVC）**：
 
 | 基准项 | Wasm (`mean ± σ`) | Native MSVC (`mean ± σ`) |
@@ -169,7 +169,7 @@ let (r1_sec, r1_pkg) = @frost.dkg_part1(ops, 1, 3, 2, drbg).unwrap()
 - **外部 CSPRNG 熵源责任**：为保持源码层零 C/FFI 绑定与 Wasm/JS/Native 三端零依赖，本库不内置操作系统熵源调用；生产环境**必须**由宿主密码学安全随机源（浏览器 `crypto.getRandomValues`、Node.js `node:crypto.randomBytes`、OS `getrandom`/`BCryptGenRandom`）提供所有随机种子与 Nonce。
 - **防双花持久化责任**：`privacypass::NonceRegistry` 是内存参考实现；多副本生产网关须将已消费 Nonce 原子写入外部共享持久化存储（如 Redis `SET NX` 或唯一键数据库）。
 - **RSA 侧信道残余风险（诚实披露）**：`crypto/rsa` 的 Montgomery 模幂、二进制扩展 GCD 模逆与 `limbs_cmp` 采用无分支/固定循环实现，`limbs_mod_inv` 结果选择已改为无分支掩码，并在 `rsabssa_blind_sign`/`rsabssa_finalize` 中清零中间秘密；但 `rsa_private_op` **尚未实现 RFC 9474 §7.1 建议的随机化 RSA blinding**，也未做实际时序测量。高价值签发密钥应部署在 HSM/隔离进程，或在独立审计后再用于生产。
-- **封装与调试脱敏**：`RsaPrivateKey`、`BlindRsaIssuer` 为抽象类型，外部包无法读取 `d/p/q/dp/dq/qinv/sk`；`BlindRsaClientState`、`ClientRequestState`、`BlindState`、`KeyPair`、`ServerSetup`、`RegistrationRecord`、`LoginResult`、`KeyPackage`、`RefreshRound2Package`、`ReshareRound2Package`、`DkgRound2Package` 的 `Debug` 输出均脱敏为 `<redacted>`。
+- **封装与调试脱敏**：`RsaPrivateKey`、`BlindRsaIssuer` 为抽象类型，外部包无法读取 `d/p/q/dp/dq/qinv/sk`；`BlindRsaClientState`、`ClientRequestState`、`BlindState`、`KeyPair`、`ServerSetup`、`RegistrationRecord`、`LoginResult`、`KeyPackage`、`RefreshRound2Package`、`ReshareRound2Package`、`DkgRound2Package`、`Token` 的 `Debug` 输出均脱敏为 `<redacted>`。`KeyPair.sk`、`BlindState.blind/input`、`KeyPackage.signing_share` 与 DKG/Refresh/Reshare Round 2 包的 `secret_share` 是调用方持有的秘密字段，当前保持公开字段（仅 `Debug` 脱敏），调用方应避免将其写入日志或外部输出。
 - **第三方审计状态**：全栈已通过全部 IETF 官方向量、OpenSSL 3.5.6 实时互验与内部红队审计（见 [`docs/SECURITY_AUDIT.md`](docs/SECURITY_AUDIT.md)），但**尚未经过独立第三方商业密码机构正式审计**。
 
 ---

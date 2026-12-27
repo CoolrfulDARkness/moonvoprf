@@ -14,7 +14,7 @@
 | **AUD-03** | **P1** | `voprf/protocol.mbt` & `privacypass/privacypass.mbt` | RFC 9497 使用 `I2OSP(len, 2)` 编码批量大小及元素下标（上限 `65535`）。若未在入口拦截 `len > 65535`，超长批量不仅可能导致 16 位下标截断碰撞，还会触发无上限内存分配与 CPU DoS。 | 在 `derive_proof_r`、`voprf_blind_evaluate_with_r`、`voprf_finalize_batch`、`poprf_blind_evaluate_with_r`、`poprf_finalize_batch`、`Issuer::issue_batch`、`Client::finalize_batch` 全入口前置 `MAX_BATCH_SIZE = 65535` 强边界校验（提交 `8face6d`）。 | `voprf/adversarial_test.mbt` & `privacypass/privacypass_test.mbt` |
 | **AUD-04** | **P1** | `crypto/ristretto255/scalar.mbt` (`Scalar::add`, `sc_mont_mul`) | 标量模加与 Montgomery 乘法在判定是否减去群阶 $\ell$ 时曾存在数据相关分支 `if carry != 0U \|\| borrow == 0U` 与 `if t[8] != 0UL \|\| borrow == 0U`，对秘密标量（盲化因子、私钥份额、Nonce）存在分支预测/时序侧信道风险。 | 替换为完全无分支位掩码表达式 `carry \| (1U - borrow)` 与 `(1U - @ct.ct_is_zero_u64(t[8]).to_uint()) \| (1U - borrow)` 并送入 `sc_ct_select`（提交 `8face6d`）。 | `crypto/ristretto255` 全量标量算术与 RFC 9497/9807/9591 向量回归 |
 | **AUD-05** | **P1** | `privacypass/privacypass.mbt::Client::new` & `voprf/protocol.mbt::validate_public_key` | `Client::new` 此前仅校验 `issuer_pk.length() == suite.element_size()`，未立即验证公钥是否为合法的规范非单位元群元素，导致恶意或损坏的发行方公钥可延迟至 `finalize_token` 才被发现。 | 新增 `voprf::validate_public_key` 并在 `Client::new` 构造时强制执行严格规范解码与非单位元验证，立刻拒绝单位元、离线点与非规范编码（提交 `8face6d`）。 | `privacypass/privacypass_test.mbt`（零点、非规范 Ristretto255、离线 P-256 构造即拒） |
-| **AUD-06** | **P1** | `crypto/ristretto255/field.mbt::raw_sub8`, `crypto/{p256,p384}/curve.mbt::encode_compressed`, `crypto/kdf/{argon2id,scrypt}.mbt` | 深度恒定时间红队审计检出三处细节缺陷：(1) `raw_sub8` 存在数据相关借位分支 `if ai >= bi`（被 `Scalar::sub` / `sc_mont_mul` 与 `Fe` 减法调用）；(2) `p256`/`p384` 压缩编码前缀字节使用 `if fp_sgn0(y_aff) == 1U` 条件分支；(3) `argon2id` 与 `scrypt` 内部工作缓冲（含口令派生状态与大内存矩阵）在函数返回前未显式 `zeroize`。 | `raw_sub8` 改写为 64-bit 无符号无分支借位传播 `borrow = (d >> 63) & 1UL`；`p256`/`p384` 压缩前缀改为 `@ct.ct_select_byte(fp_sgn0(y_aff), b'\x03', b'\x02')`；`argon2id`/`scrypt` 在输出拷贝后统一调用 `@ct.zeroize*` 清零全部中间缓冲（`v0.3.6`）。 | 全量 193/193 三端回归 + RFC 9496/9497/9578/9807/9591 向量 + OpenSSL 10/10 与纯 Python RFC 11/11 互操作验证 |
+| **AUD-06** | **P1** | `crypto/ristretto255/field.mbt::raw_sub8`, `crypto/{p256,p384}/curve.mbt::encode_compressed`, `crypto/kdf/{argon2id,scrypt}.mbt` | 深度恒定时间红队审计检出三处细节缺陷：(1) `raw_sub8` 存在数据相关借位分支 `if ai >= bi`（被 `Scalar::sub` / `sc_mont_mul` 与 `Fe` 减法调用）；(2) `p256`/`p384` 压缩编码前缀字节使用 `if fp_sgn0(y_aff) == 1U` 条件分支；(3) `argon2id` 与 `scrypt` 内部工作缓冲（含口令派生状态与大内存矩阵）在函数返回前未显式 `zeroize`。 | `raw_sub8` 改写为 64-bit 无符号无分支借位传播 `borrow = (d >> 63) & 1UL`；`p256`/`p384` 压缩前缀改为 `@ct.ct_select_byte(fp_sgn0(y_aff), b'\x03', b'\x02')`；`argon2id`/`scrypt` 在输出拷贝后统一调用 `@ct.zeroize*` 清零全部中间缓冲（`v0.3.6`）。 | 全量 225/225 三端回归 + RFC 9496/9497/9578/9807/9591 向量 + OpenSSL 10/10 与纯 Python RFC 11/11 互操作验证 |
 
 ---
 
@@ -49,9 +49,23 @@
 
 ---
 
+## 3.1 v0.5.0 红队审计修复（2026-12-25）
+
+- **P1-1 rogue resharing**：`reshare_part3` 绑定旧 `PublicKeyPackage`/旧门限/旧参与者集合，并强制派生群公钥等于旧群公钥；`reshare_part1` 深拷贝旧公钥包。
+- **P2-1 可预测 DRBG 批量绕过**：`verify_signature_batch` / `aggregate_and_verify_batch` 改为接收 32 字节种子，权重由 `H2(domain || seed || transcript || index || counter)` 派生并绑定全部待验项。
+- **P2-2/P2-3 私钥封装与 Debug 泄露**：`RsaPrivateKey`、`BlindRsaIssuer` 改为抽象类型；`BlindRsaClientState`、`ClientRequestState`、`BlindState`、`KeyPair`、`ServerSetup`、`RegistrationRecord`、`LoginResult`、`KeyPackage`、`RefreshRound2Package`、`ReshareRound2Package`、`DkgRound2Package`、`Token` 的 Debug 输出脱敏为 `<redacted>`。`KeyPair.sk`、`BlindState.blind/input`、`KeyPackage.signing_share` 与 Round 2 `secret_share` 仍为调用方持有的公开字段（仅 Debug 脱敏），已在 README 安全说明中明确。
+- **P2-4/P3-1 非字节对齐模数**：`rsabssa_verify` 在 `I2OSP` 前检查 `m < 2^emBits`；Privacy Pass 层强制精确 2048-bit 模数。
+- **P2-5/P3-4 DER/PEM/SPKI 严格化**：`der_read_tlv` 使用 checked 长度边界；拒绝非最小长度、重复/未知参数、错误 `trailerField`、尾部数据、PEM 标签不匹配/非 4 倍数 base64/中间 padding。
+- **P2-6 盐长**：Privacy Pass Type `0x0002` 仅接受 48 字节盐，拒绝 PSSZERO 令牌。
+- **P2-7 跨类型 challenge**：Type `0x0001` 的 `Client::create_request` 与 `Issuer::verify_and_redeem` 显式校验 `challenge.token_type == 0x0001`。
+- **第二轮红队复审（2026-12-27）**：`limbs_half_mod` 进位选择改为无分支掩码；`Token` 增加脱敏 `Debug`；`examples/consumer` 与 `examples/async_auth_server` pin 同步为 `@0.5.0`；`privacypass/rfc9578_a2_vectors_test.mbt` 原始控制字节改为转义；`THIRD_PARTY_NOTICES.md` 补充 RFC 9474 与 RFC 9578 A.2 归属；`examples/frost_coordinator` 通过 `moon fmt --check`；`docs/CONSTANT_TIME.md` 收窄清零声明并修正 `#valtype` 前瞻表述。
+- **回归验证**：三端 **225/225 PASS**；RFC 9578 A.2 5/5、RFC 9474 A.3/A.4 10/10、FROST 54/54、OpenSSL 10/10、Python RFC 11/11、Web smoke 31/31、HTTP smoke 9/9、Native Async 3/3。
+
+---
+
 ## 4. 残余风险边界、威胁模型与非目标（Threat Model & Non-Goals）
 
-> 逐访问点 24 项完整恒定时间核查台账与 Wasm / Native MSVC 实测性能基线见 [`docs/CONSTANT_TIME.md`](CONSTANT_TIME.md)。
+> 逐访问点 25 项完整恒定时间核查台账与 Wasm / Native MSVC 实测性能基线见 [`docs/CONSTANT_TIME.md`](CONSTANT_TIME.md)。
 
 本库坚持诚实透明的安全工程边界声明：
 

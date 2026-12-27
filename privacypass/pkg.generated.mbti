@@ -109,7 +109,7 @@ pub fn NonceRegistry::is_spent(Self, Bytes) -> Bool
 pub fn NonceRegistry::mark_spent(Self, Bytes) -> Bool
 pub fn NonceRegistry::new() -> Self
 
-#derive(Eq, @debug.Debug)
+#derive(Eq)
 pub(all) struct Token {
   token_type : UInt32
   nonce : Bytes
@@ -120,6 +120,7 @@ pub(all) struct Token {
 pub fn Token::decode(@voprf.CipherSuite, Bytes) -> Self raise PrivacyPassError
 pub fn Token::decode_blind_rsa(Bytes) -> Self raise PrivacyPassError
 pub fn Token::encode(Self) -> Bytes
+pub impl @debug.Debug for Token
 
 #derive(Eq, @debug.Debug)
 pub(all) struct TokenChallenge {

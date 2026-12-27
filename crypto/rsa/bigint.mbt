@@ -208,7 +208,7 @@ fn limbs_half_mod(
   let odd = x[0] & 1U
   let (sum, carry) = limbs_add(x, n)
   let out = FixedArray::make(k, 0U)
-  let mut carry_bit = if odd == 1U { carry << 31 } else { 0U }
+  let mut carry_bit = (carry << 31) & (0U - odd)
   for i = k - 1; i >= 0; i = i - 1 {
     let v = @ct.ct_select_u32(odd, sum[i], x[i])
     out[i] = (v >> 1) | carry_bit

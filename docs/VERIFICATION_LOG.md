@@ -8,9 +8,9 @@
 
 ```mermaid
 flowchart LR
-    L1["Layer 1\nIETF & FIPS 官方向量全覆盖\nRFC 9497 (24组)\nRFC 9578 A.1 (5组 P-384)\nRFC 9807 (9组) · RFC 9591 (E.3+E.4)\nRFC 9380/9496/7748/9106/7914"]
+    L1["Layer 1\nIETF & FIPS 官方向量全覆盖\nRFC 9497 (24组)\nRFC 9578 A.1 (5组 P-384) · A.2 (5组 RSA)\nRFC 9474 A.3/A.4 (2组) · RFC 9807 (9组) · RFC 9591 (E.3+E.4)\nRFC 9380/9496/7748/9106/7914"]
     L2["Layer 2\n跨语言工业级双向对拍\nOpenSSL 3.5.6 (10/10) · Python RFC (11/11)\nGo Cloudflare CIRCL (20/20, CI)\nRust Zcash FROST (8/8, CI)"]
-    L3["Layer 3\n90+ 项协议安全对抗测试\nVOPRF (24) / Privacy Pass (10)\nOPAQUE (27) / FROST (34)"]
+    L3["Layer 3\n90+ 项协议安全对抗测试\nVOPRF (24) / Privacy Pass (13)\nOPAQUE (27) / FROST (34)"]
     L4["Layer 4\n三端零警告回归\nWasm / JS / Native MSVC\n225/225 PASS · 0 Warnings"]
     L5["Layer 5\nWeb / HTTP / Native Async 冒烟\nWeb Lab (31/31) · Node HTTP (9/9)\nNative Async (3/3) · Consumer (4/4)"]
     L6["Layer 6\n23 项跨协议性能基准\nVOPRF / X25519 / OPAQUE / FROST\nbench/bench_wbtest.mbt"]
@@ -20,7 +20,7 @@ flowchart LR
 
 ---
 
-## 2. 最新全量三端实测结果（Windows AMD64, MoonBit `0.1.20261218` / `moonc 1.0.0-rc3`, MSVC 2022, `feat/v0.5.0`）
+## 2. 最新全量三端实测结果（Windows AMD64, MoonBit `0.1.20261218` / `moonc 1.0.0-rc3`, MSVC 2022, `v0.5.0`）
 
 | 验证门禁 | 命令 | 实测结果 | 警告 / 失败 |
 | :--- | :--- | :--- | :---: |
@@ -35,12 +35,12 @@ flowchart LR
 | **7 阶段统一 CLI 演示** | `moon run --target wasm cmd/main` | **7 / 7 阶段全部 PASS**（覆盖 R255/P256/P384） | **0 / 0** |
 | **四协议 JS ESM 浏览器冒烟** | `moon build opaque/js_api --target js --release && node examples/web-demo/smoke.mjs` | **31 / 31 PASSED**（含 P384-SHA384 Privacy Pass） | **0 / 0** |
 | **零依赖 Node HTTP 网关冒烟** | `node examples/http-auth-demo/smoke_http.mjs` | **9 / 9 PASSED**（默认 P384-SHA384 Privacy Pass） | **0 / 0** |
-| **原生 MoonBit Async HTTP 网关** | `cd examples/async_auth_server && moon test --target native -d` | **3 / 3 PASSED**（含 R255 OPAQUE + P-384 Privacy Pass） | **0 / 0** |
-| **外部消费端包验证** | `cd examples/consumer && moon test --target wasm -d && moon test --target js -d` | **4 / 4 PASSED**（Wasm & JS，覆盖 R255/P256/P384） | **0 / 0** |
-| **23 项跨协议性能基准 & 产物体积** | `moon bench --target wasm/native bench` & `cmd/main` `.wasm` | **23 / 23 PASS** · Release `.wasm` **`220.0 KB`**（`225,228 B`，详见 [`CONSTANT_TIME.md`](CONSTANT_TIME.md) §4） | **0 / 0** |
+| **原生 MoonBit Async HTTP 网关** | `cd examples/async_auth_server && moon test --target native -d` | **3 / 3 PASSED**（`@0.5.0`，含 R255 OPAQUE + P-384 Privacy Pass） | **0 / 0** |
+| **外部消费端包验证** | `cd examples/consumer && moon test --target wasm -d && moon test --target js -d` | **4 / 4 PASSED**（`@0.5.0`，Wasm & JS，覆盖 R255/P256/P384） | **0 / 0** |
+| **23 项跨协议性能基准 & 产物体积** | `moon bench --target wasm/native bench` & `cmd/main` `.wasm` | **23 / 23 PASS** · Release `.wasm` **`192.4 KB`**（`197,026 B`，`b235055` RC3 实测；`v0.4.1` 基线 `220.0 KB` / `225,228 B`，详见 [`CONSTANT_TIME.md`](CONSTANT_TIME.md) §4） | **0 / 0** |
 | **RFC 9578 A.2 Blind RSA 官方向量** | `moon test -p privacypass --target wasm -d` | **5 / 5 端到端逐字节 PASS**（另含随机签发/批量/PSSZERO 拒绝/跨类型/2041-bit/Debug 脱敏等 19 项） | **0 / 0** |
 | **RFC 9474 A.3/A.4 Blind RSA 官方向量** | `moon test -p crypto/rsa --target wasm -d` | **10 / 10 PASS**（含 A.3/A.4 向量、2041-bit 截断拒绝、DER 溢出、CRT 校验、PEM/SPKI 严格化、`limbs_cmp`） | **0 / 0** |
-| **FROST Refresh / Resharing / Batch 测试** | `moon test -p frost --target wasm -d` | **54 / 54 PASS**（含 Refresh/Resharing/Batch 与 rogue resharing/可预测种子/Debug 脱敏回归） | **0 / 0** |
+| **FROST Refresh / Resharing / Batch 测试** | `moon test -p CoolrfulDARkness/moonvoprf/frost --target wasm -d` | **54 / 54 PASS**（含 Refresh/Resharing/Batch 与 rogue resharing/可预测种子/Debug 脱敏回归） | **0 / 0** |
 | **独立多节点协调示例** | `cd examples/frost_coordinator && moon run . --target wasm` | **5 / 5 阶段 PASS**（DKG → Refresh → Resharing → 批量签名/校验 → 作弊归因） | **0 / 0** |
 
 ### 2.1 各子包测试分布明细（合计 225 项）
@@ -120,9 +120,9 @@ moon bench --target wasm bench
 
 ### 5.1 RFC 9578 Type `0x0002` Blind RSA (2048-bit)
 
-- 新增 `crypto/rsa`：32-bit limb 大整数、CIOS Montgomery 乘法、常量时间模幂与二进制扩展 GCD 模逆、CRT 私钥运算、PKCS#8/PKCS#1 PEM 解析、RSASSA-PSS SPKI 构造/解析、EMSA-PSS-ENCODE/VERIFY、MGF1-SHA384，以及 `rsabssa_blind_with_randomness` / `rsabssa_blind` / `rsabssa_blind_sign` / `rsabssa_finalize` / `rsabssa_verify` / `rsabssa_verify_any`。
+- 新增 `crypto/rsa`：32-bit limb 大整数、CIOS Montgomery 乘法、常量时间模幂与二进制扩展 GCD 模逆、CRT 私钥运算、PKCS#8 PEM 与 PKCS#8/PKCS#1 DER 解析、RSASSA-PSS SPKI 构造/解析、EMSA-PSS-ENCODE/VERIFY、MGF1-SHA384，以及 `rsabssa_blind_with_randomness` / `rsabssa_blind` / `rsabssa_blind_sign` / `rsabssa_finalize` / `rsabssa_verify` / `rsabssa_verify_any`。
 - 实现遵循 RFC 9578 §6 与 RFC 9474：`token_key_id = SHA256(RSASSA-PSS SPKI DER)`，`emBits = modBits - 1`（RFC 9474 errata 9089）；`crypto/rsa` 底层支持 `RSABSSA-SHA384-PSS-Deterministic` 与 `RSABSSA-SHA384-PSSZERO-Deterministic` 两种变体（A.3/A.4 向量均通过），但 Privacy Pass Type `0x0002` 层按 RFC 9578 §6.4/§6.5 强制 2048-bit 模数与 48 字节盐，拒绝 0 字节盐（PSSZERO）令牌。
-- `privacypass` 新增抽象 `BlindRsaIssuer` / `BlindRsaClient` / `BlindRsaTokenResponse` / `verify_blind_rsa_token`，支持单次与批量签发/核销；`TokenChallenge::encode` 允许 Type `0x0002`，Type `0x0001` 路径显式拒绝 Type `0x0002` challenge。
+- `privacypass` 新增 `BlindRsaIssuer`（抽象类型）/ `BlindRsaClient`（字段私有）/ `BlindRsaTokenResponse`（公开字段）/ `verify_blind_rsa_token`，支持单次与批量签发/核销；`TokenChallenge::encode` 允许 Type `0x0002`，Type `0x0001` 路径显式拒绝 Type `0x0002` challenge。
 - 官方向量：RFC 9578 Appendix A.2 全部 5 组端到端逐字节通过；RFC 9474 Appendix A.3/A.4 全部 2 组通过。
 
 ### 5.2 FROST Proactive Share Refresh / 动态 Resharing / 批量签名聚合校验
@@ -131,17 +131,6 @@ moon bench --target wasm bench
 - `frost/reshare.mbt`：旧参与者作为 dealer，以 `lambda_i * f(i)` 为常数项生成新多项式，并强制校验 `C_0 == lambda_i * PK_i`；`reshare_part3` 新增旧 `PublicKeyPackage` 参数，强制 `round1_packages.length() >= old_min_signers`、每个 round1 identifier 属于旧 `verifying_shares`、派生群公钥等于旧群公钥；`reshare_part1` 深拷贝旧公钥包防数组别名；支持 2-of-3 → 3-of-5，新参与者 ID 固定为 `1..new_max_signers`。
 - `frost/batch.mbt`：`SigningRound` / `SignatureVerificationItem` / `aggregate_batch` / `verify_signature` / `verify_signature_batch`（32 字节不可预测种子 + 全部待验项 transcript 哈希派生权重）/ `verify_signature_batch_all` / `aggregate_and_verify_batch`（空 rounds 返回 `InvalidParameters`）。
 - 独立示例 `examples/frost_coordinator` 实测 5 阶段全部通过：DKG 2-of-3 → Proactive Refresh → Resharing 2-of-3→3-of-5 → 3 条消息批量聚合与批量校验 → 篡改份额触发 `CheaterDetected([3])`。
-
-### 5.4 2026-12-25 红队审计修复（v0.5.0 发布前）
-
-- **P1-1 rogue resharing**：`reshare_part3` 绑定旧 `PublicKeyPackage`/旧门限/旧参与者集合，并强制派生群公钥等于旧群公钥；`reshare_part1` 深拷贝旧公钥包；新增 rogue resharing 与数组别名回归测试。
-- **P2-1 可预测 DRBG 批量绕过**：`verify_signature_batch` / `aggregate_and_verify_batch` 改为接收 32 字节种子，权重由 `H2(domain || seed || transcript || index || counter)` 派生并绑定全部待验项；新增报告伪造构造回归测试。
-- **P2-2/P2-3 私钥封装与 Debug 泄露**：`RsaPrivateKey`、`BlindRsaIssuer` 改为抽象类型；`BlindRsaClientState`、`ClientRequestState`、`BlindState`、`KeyPair`、`ServerSetup`、`RegistrationRecord`、`LoginResult`、`KeyPackage`、`RefreshRound2Package`、`ReshareRound2Package`、`DkgRound2Package` 的 Debug 输出脱敏为 `<redacted>`。
-- **P2-4/P3-1 非字节对齐模数**：`rsabssa_verify` 在 `I2OSP` 前检查 `m < 2^emBits`；Privacy Pass 层强制精确 2048-bit 模数。
-- **P2-5/P3-4 DER/PEM/SPKI 严格化**：`der_read_tlv` 使用 checked 长度边界；拒绝非最小长度、重复/未知参数、错误 `trailerField`、尾部数据、PEM 标签不匹配/非 4 倍数 base64/中间 padding。
-- **P2-6 盐长**：Privacy Pass Type `0x0002` 仅接受 48 字节盐，拒绝 PSSZERO 令牌；RFC 9474 A.4 低层向量仍通过。
-- **P2-7 跨类型 challenge**：Type `0x0001` 的 `Client::create_request` 与 `Issuer::verify_and_redeem` 显式校验 `challenge.token_type == 0x0001`。
-- **P3 其他**：`prime_order_verify` 拒绝 identity 公钥/R；CRT 私钥拒绝 `p=1`/不平衡素数；`limbs_cmp` 改为全 limb 无早退、`limbs_mod_inv` 结果无分支选择并清零中间秘密；`BlindRsaClient::finalize_batch` 增加 `>65535` 上限；`examples/frost_coordinator` 增加 verifying share 变化断言与 CI 任务；RSA 未实现随机化 blinding 的残余风险已记录于 `docs/CONSTANT_TIME.md` §5-D。
 
 ### 5.3 `#valtype` / `v128` SIMD 评估（结论：保留纯标量实现，不合入）
 
@@ -157,4 +146,16 @@ moon bench --target wasm bench
 - **`#valtype`**：编译器明确拒绝含 `mut` 字段的 `#valtype` 结构（错误 `4173: Value type is not allowed for struct with mutable field`）；BLAKE2b/Argon2id/SHA-512 的热状态均为可变标量局部变量或 `FixedArray`，没有可安全改为不可变值类型的高频小结构，因此 `#valtype` 对这三者无直接收益。
 - **结论**：保留现有纯标量参考实现；不向根模块引入实验性 `moonbitlang/core/simd` 依赖，避免破坏三端零警告与零外部依赖约束。若未来 `@simd` 提供 64-bit rotate 且 Native lowering 改善，可重新评估。
 
+### 5.4 2026-12-25 红队审计修复（v0.5.0）
+
+- **P1-1 rogue resharing**：`reshare_part3` 绑定旧 `PublicKeyPackage`/旧门限/旧参与者集合，并强制派生群公钥等于旧群公钥；`reshare_part1` 深拷贝旧公钥包；新增 rogue resharing 与数组别名回归测试。
+- **P2-1 可预测 DRBG 批量绕过**：`verify_signature_batch` / `aggregate_and_verify_batch` 改为接收 32 字节种子，权重由 `H2(domain || seed || transcript || index || counter)` 派生并绑定全部待验项；新增报告伪造构造回归测试。
+- **P2-2/P2-3 私钥封装与 Debug 泄露**：`RsaPrivateKey`、`BlindRsaIssuer` 改为抽象类型；`BlindRsaClientState`、`ClientRequestState`、`BlindState`、`KeyPair`、`ServerSetup`、`RegistrationRecord`、`LoginResult`、`KeyPackage`、`RefreshRound2Package`、`ReshareRound2Package`、`DkgRound2Package` 的 Debug 输出脱敏为 `<redacted>`。
+- **P2-4/P3-1 非字节对齐模数**：`rsabssa_verify` 在 `I2OSP` 前检查 `m < 2^emBits`；Privacy Pass 层强制精确 2048-bit 模数。
+- **P2-5/P3-4 DER/PEM/SPKI 严格化**：`der_read_tlv` 使用 checked 长度边界；拒绝非最小长度、重复/未知参数、错误 `trailerField`、尾部数据、PEM 标签不匹配/非 4 倍数 base64/中间 padding。
+- **P2-6 盐长**：Privacy Pass Type `0x0002` 仅接受 48 字节盐，拒绝 PSSZERO 令牌；RFC 9474 A.4 低层向量仍通过。
+- **P2-7 跨类型 challenge**：Type `0x0001` 的 `Client::create_request` 与 `Issuer::verify_and_redeem` 显式校验 `challenge.token_type == 0x0001`。
+- **P3 其他**：`prime_order_verify` 拒绝 identity 公钥/R；CRT 私钥拒绝 `p=1`/不平衡素数；`limbs_cmp` 改为全 limb 无早退、`limbs_mod_inv` 结果无分支选择并清零关键中间秘密；`BlindRsaClient::finalize_batch` 增加 `>65535` 上限；`examples/frost_coordinator` 增加 verifying share 变化断言与 CI 任务；RSA 未实现随机化 blinding 的残余风险已记录于 `docs/CONSTANT_TIME.md` §5-D。
+- **P2-3 说明**：`KeyPair.sk`、`BlindState.blind/input`、`KeyPackage.signing_share` 与 DKG/Refresh/Reshare Round 2 包的 `secret_share` 为调用方持有的秘密字段，本轮仅脱敏 `Debug` 输出，未改为私有字段（避免破坏既有 API 与大量调用点）；已在 README 安全说明中明确。
+- **第二轮红队复审修复（2026-12-27）**：`limbs_half_mod` 进位选择改为无分支掩码；`Token` 增加脱敏 `Debug`；`examples/consumer` 与 `examples/async_auth_server` 的 pin 同步为 `@0.5.0`；`privacypass/rfc9578_a2_vectors_test.mbt` 原始控制字节改为转义；`THIRD_PARTY_NOTICES.md` 补充 RFC 9474 与 RFC 9578 A.2 归属；`examples/frost_coordinator` 通过 `moon fmt --check`；`docs/CONSTANT_TIME.md` 收窄清零声明并修正 `#valtype` 前瞻表述。
 ---
