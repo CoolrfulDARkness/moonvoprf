@@ -53,13 +53,20 @@
 
 - **P1-1 rogue resharing**：`reshare_part3` 绑定旧 `PublicKeyPackage`/旧门限/旧参与者集合，并强制派生群公钥等于旧群公钥；`reshare_part1` 深拷贝旧公钥包。
 - **P2-1 可预测 DRBG 批量绕过**：`verify_signature_batch` / `aggregate_and_verify_batch` 改为接收 32 字节种子，权重由 `H2(domain || seed || transcript || index || counter)` 派生并绑定全部待验项。
-- **P2-2/P2-3 私钥封装与 Debug 泄露**：`RsaPrivateKey`、`BlindRsaIssuer` 改为抽象类型；`BlindRsaClientState`、`ClientRequestState`、`BlindState`、`KeyPair`、`ServerSetup`、`RegistrationRecord`、`LoginResult`、`KeyPackage`、`RefreshRound2Package`、`ReshareRound2Package`、`DkgRound2Package`、`Token` 的 Debug 输出脱敏为 `<redacted>`。`KeyPair.sk`、`BlindState.blind/input`、`KeyPackage.signing_share` 与 Round 2 `secret_share` 仍为调用方持有的公开字段（仅 Debug 脱敏），已在 README 安全说明中明确。
+- **P2-2/P2-3 私钥封装与 Debug 泄露**：`RsaPrivateKey`、`BlindRsaIssuer` 改为抽象类型；`BlindRsaClientState`、`ClientRequestState`、`BlindState`、`KeyPair`、`ServerSetup`、`RegistrationRecord`、`LoginResult`、`KeyPackage`、`RefreshRound2Package`、`ReshareRound2Package`、`DkgRound2Package`、`Token` 的 Debug 输出脱敏为 `<redacted>`。`KeyPair.sk`、`BlindState.blind/input`、`KeyPackage.signing_share` 与 Round 2 `secret_share` 在 `v0.5.0` 中仍为调用方持有的公开字段（仅 Debug 脱敏）；`v0.6.0` 已改为 `priv` 字段并提供显式访问器（见 §3.2）。
 - **P2-4/P3-1 非字节对齐模数**：`rsabssa_verify` 在 `I2OSP` 前检查 `m < 2^emBits`；Privacy Pass 层强制精确 2048-bit 模数。
 - **P2-5/P3-4 DER/PEM/SPKI 严格化**：`der_read_tlv` 使用 checked 长度边界；拒绝非最小长度、重复/未知参数、错误 `trailerField`、尾部数据、PEM 标签不匹配/非 4 倍数 base64/中间 padding。
 - **P2-6 盐长**：Privacy Pass Type `0x0002` 仅接受 48 字节盐，拒绝 PSSZERO 令牌。
 - **P2-7 跨类型 challenge**：Type `0x0001` 的 `Client::create_request` 与 `Issuer::verify_and_redeem` 显式校验 `challenge.token_type == 0x0001`。
 - **第二轮红队复审（2026-12-27）**：`limbs_half_mod` 进位选择改为无分支掩码；`Token` 增加脱敏 `Debug`；`examples/consumer` 与 `examples/async_auth_server` pin 同步为 `@0.5.0`；`privacypass/rfc9578_a2_vectors_test.mbt` 原始控制字节改为转义；`THIRD_PARTY_NOTICES.md` 补充 RFC 9474 与 RFC 9578 A.2 归属；`examples/frost_coordinator` 通过 `moon fmt --check`；`docs/CONSTANT_TIME.md` 收窄清零声明并修正 `#valtype` 前瞻表述。
 - **回归验证**：三端 **225/225 PASS**；RFC 9578 A.2 5/5、RFC 9474 A.3/A.4 10/10、FROST 54/54、OpenSSL 10/10、Python RFC 11/11、Web smoke 31/31、HTTP smoke 9/9、Native Async 3/3。
+
+## 3.2 v0.6.0 安全加固（2026-12-28）
+
+- **RFC 9474 §7.1 随机化 RSA blinding**：`rsa_private_op_blinded` 从调用方 `@kdf.Drbg` 采样与 `n` 互素的随机 `r`，计算 `(m·r^e)^d·r^-1 mod n`，并在返回前清零 `r`/`r^-1`/`r^e`/`m_blind`/`s_blind`；`rsabssa_blind_sign` 与 `BlindRsaIssuer::issue`/`issue_batch` 新增 `@kdf.Drbg` 参数；新增不同 DRBG 下盲签结果一致性的回归测试。
+- **秘密字段封装**：`KeyPair.sk`、`BlindState.blind/input`、`KeyPackage.signing_share`、`DkgRound2Package.secret_share`、`RefreshRound2Package.secret_share`、`ReshareRound2Package.secret_share` 改为 `priv` 字段；新增 `secret_key()`/`blind()`/`input()`/`signing_share()`/`secret_share()` 访问器与 `BlindState::new`/`DkgRound2Package::new`/`RefreshRound2Package::new`/`ReshareRound2Package::new` 构造器。
+- **基准重采**：23 项基准在 RC3 下重跑 3 轮，更新 `docs/CONSTANT_TIME.md` 与 README。
+- **回归验证**：三端 **225/225 PASS**；RFC 9578 A.2 5/5、RFC 9474 A.3/A.4 10/10、FROST 54/54。
 
 ---
 

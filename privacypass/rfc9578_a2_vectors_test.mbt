@@ -94,9 +94,14 @@ test "RFC 9578 A.2 Test Vector 1: Blind RSA (2048-bit) end-to-end issuance" {
     expected_request,
   )
   assert_eq(req_decoded, req)
-  let resp = issuer.issue(req_decoded)
+  let resp = issuer.issue(req_decoded, @kdf.Drbg::from_seed(b"a2-issue"))
   assert_eq(resp.encode(), expected_response)
   assert_eq(resp.encode().length(), @privacypass.BLIND_RSA_RESPONSE_LEN)
+  let resp_alt = issuer.issue(
+    req_decoded,
+    @kdf.Drbg::from_seed(b"a2-issue-alt"),
+  )
+  assert_eq(resp_alt.encode(), expected_response)
   let resp_decoded = @privacypass.BlindRsaTokenResponse::decode(
     expected_response,
   )
@@ -177,9 +182,14 @@ test "RFC 9578 A.2 Test Vector 2: Blind RSA (2048-bit) end-to-end issuance" {
     expected_request,
   )
   assert_eq(req_decoded, req)
-  let resp = issuer.issue(req_decoded)
+  let resp = issuer.issue(req_decoded, @kdf.Drbg::from_seed(b"a2-issue"))
   assert_eq(resp.encode(), expected_response)
   assert_eq(resp.encode().length(), @privacypass.BLIND_RSA_RESPONSE_LEN)
+  let resp_alt = issuer.issue(
+    req_decoded,
+    @kdf.Drbg::from_seed(b"a2-issue-alt"),
+  )
+  assert_eq(resp_alt.encode(), expected_response)
   let resp_decoded = @privacypass.BlindRsaTokenResponse::decode(
     expected_response,
   )
@@ -260,9 +270,14 @@ test "RFC 9578 A.2 Test Vector 3: Blind RSA (2048-bit) end-to-end issuance" {
     expected_request,
   )
   assert_eq(req_decoded, req)
-  let resp = issuer.issue(req_decoded)
+  let resp = issuer.issue(req_decoded, @kdf.Drbg::from_seed(b"a2-issue"))
   assert_eq(resp.encode(), expected_response)
   assert_eq(resp.encode().length(), @privacypass.BLIND_RSA_RESPONSE_LEN)
+  let resp_alt = issuer.issue(
+    req_decoded,
+    @kdf.Drbg::from_seed(b"a2-issue-alt"),
+  )
+  assert_eq(resp_alt.encode(), expected_response)
   let resp_decoded = @privacypass.BlindRsaTokenResponse::decode(
     expected_response,
   )
@@ -341,9 +356,14 @@ test "RFC 9578 A.2 Test Vector 4: Blind RSA (2048-bit) end-to-end issuance" {
     expected_request,
   )
   assert_eq(req_decoded, req)
-  let resp = issuer.issue(req_decoded)
+  let resp = issuer.issue(req_decoded, @kdf.Drbg::from_seed(b"a2-issue"))
   assert_eq(resp.encode(), expected_response)
   assert_eq(resp.encode().length(), @privacypass.BLIND_RSA_RESPONSE_LEN)
+  let resp_alt = issuer.issue(
+    req_decoded,
+    @kdf.Drbg::from_seed(b"a2-issue-alt"),
+  )
+  assert_eq(resp_alt.encode(), expected_response)
   let resp_decoded = @privacypass.BlindRsaTokenResponse::decode(
     expected_response,
   )
@@ -424,9 +444,14 @@ test "RFC 9578 A.2 Test Vector 5: Blind RSA (2048-bit) end-to-end issuance" {
     expected_request,
   )
   assert_eq(req_decoded, req)
-  let resp = issuer.issue(req_decoded)
+  let resp = issuer.issue(req_decoded, @kdf.Drbg::from_seed(b"a2-issue"))
   assert_eq(resp.encode(), expected_response)
   assert_eq(resp.encode().length(), @privacypass.BLIND_RSA_RESPONSE_LEN)
+  let resp_alt = issuer.issue(
+    req_decoded,
+    @kdf.Drbg::from_seed(b"a2-issue-alt"),
+  )
+  assert_eq(resp_alt.encode(), expected_response)
   let resp_decoded = @privacypass.BlindRsaTokenResponse::decode(
     expected_response,
   )
@@ -478,7 +503,7 @@ test "RFC 9578 Type 0x0002 random issuance, batch, PSSZERO, and rejection paths"
   let drbg = @kdf.Drbg::from_seed(Bytes::make(32, b'B'))
   let nonce = Bytes::make(32, b'w')
   let (req, state) = client.create_request_random(challenge, nonce, drbg)
-  let resp = issuer.issue(req)
+  let resp = issuer.issue(req, @kdf.Drbg::from_seed(b"a2-issue"))
   let token = client.finalize_token(state, resp)
   assert_true(@privacypass.verify_blind_rsa_token(pk_spki, token, challenge))
   let registry = @privacypass.NonceRegistry::new()
@@ -493,7 +518,7 @@ test "RFC 9578 Type 0x0002 random issuance, batch, PSSZERO, and rejection paths"
     reqs.push(r)
     states.push(s)
   }
-  let resps = issuer.issue_batch(reqs)
+  let resps = issuer.issue_batch(reqs, drbg)
   assert_eq(resps.length(), 3)
   let tokens = client.finalize_batch(states, resps)
   assert_eq(tokens.length(), 3)
@@ -524,7 +549,11 @@ test "RFC 9578 Type 0x0002 random issuance, batch, PSSZERO, and rejection paths"
     low_level_pk.token_key_id(),
   ])
   let (blinded0, inv0) = @rsa.rsabssa_blind(low_level_pk, token_input, 0, drbg)
-  let blind_sig0 = @rsa.rsabssa_blind_sign(low_level_sk, blinded0)
+  let blind_sig0 = @rsa.rsabssa_blind_sign(
+    low_level_sk,
+    blinded0,
+    @kdf.Drbg::from_seed(b"a2-blind-sign"),
+  )
   let sig0 = @rsa.rsabssa_finalize(
     low_level_pk, token_input, blind_sig0, inv0, 0,
   )
@@ -566,7 +595,7 @@ test "RFC 9578 Type 0x0002 random issuance, batch, PSSZERO, and rejection paths"
     truncated_token_key_id: (req.truncated_token_key_id.to_uint() ^ 0x01U).to_byte(),
   }
   let mut req_key_mismatch = false
-  ignore(issuer.issue(bad_req)) catch {
+  ignore(issuer.issue(bad_req, @kdf.Drbg::from_seed(b"a2-issue"))) catch {
     @privacypass.KeyIdMismatch => req_key_mismatch = true
     _ => ()
   }

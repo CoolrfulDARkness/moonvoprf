@@ -46,7 +46,23 @@ struct DkgRound2Secret[S, E] {
 pub(all) struct DkgRound2Package[S] {
   sender : Int32
   receiver : Int32
-  secret_share : S
+  priv secret_share : S
+}
+
+///|
+/// Explicit accessor for the DKG Round 2 secret share.
+pub fn[S] DkgRound2Package::secret_share(self : DkgRound2Package[S]) -> S {
+  self.secret_share
+}
+
+///|
+/// Constructs a DKG Round 2 package from its wire fields.
+pub fn[S] DkgRound2Package::new(
+  sender : Int32,
+  receiver : Int32,
+  secret_share : S,
+) -> DkgRound2Package[S] {
+  { sender, receiver, secret_share, }
 }
 
 ///|

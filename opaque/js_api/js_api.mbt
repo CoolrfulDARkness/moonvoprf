@@ -1089,7 +1089,7 @@ fn[S, E] run_frost_threshold_suite(
   let sign_drbg = @frost.drbg_from_seed(
     derive_demo_bytes(b"frost-sign", call_id, ctx_bytes, b"round1"),
   )
-  let (n1, c1) = match @frost.commit(ops, kps[0].signing_share, sign_drbg) {
+  let (n1, c1) = match @frost.commit(ops, kps[0].signing_share(), sign_drbg) {
     Ok(v) => v
     Err(e) =>
       return build_frost_json(
@@ -1105,7 +1105,7 @@ fn[S, E] run_frost_threshold_suite(
         Show::to_string(e),
       )
   }
-  let (n2, c2) = match @frost.commit(ops, kps[1].signing_share, sign_drbg) {
+  let (n2, c2) = match @frost.commit(ops, kps[1].signing_share(), sign_drbg) {
     Ok(v) => v
     Err(e) =>
       return build_frost_json(

@@ -20,7 +20,7 @@ test "published consumer: RFC 9497 VOPRF & POPRF (ristretto255 + P-256 + P-384)"
     let st = @moonvoprf.voprf_blind(suite, b"consumer-secret", bytes32(b'\x12'))
     let (evals, proof) = @moonvoprf.voprf_blind_evaluate(
       suite,
-      kp.sk,
+      kp.secret_key(),
       kp.pk,
       [st.blinded_element],
       bytes32(b'\x13'),
@@ -28,7 +28,7 @@ test "published consumer: RFC 9497 VOPRF & POPRF (ristretto255 + P-256 + P-384)"
     let blind_out = @moonvoprf.voprf_finalize(st, kp.pk, evals[0], proof)
     let full_out = @moonvoprf.voprf_full_evaluate(
       suite,
-      kp.sk,
+      kp.secret_key(),
       b"consumer-secret",
     )
     assert_eq(blind_out, full_out)
@@ -46,7 +46,7 @@ test "published consumer: RFC 9497 VOPRF & POPRF (ristretto255 + P-256 + P-384)"
     )
     let (evals_p, proof_p) = @moonvoprf.poprf_blind_evaluate(
       suite,
-      kp_p.sk,
+      kp_p.secret_key(),
       kp_p.pk,
       [st_p.blinded_element],
       b"plan=pro",
@@ -61,7 +61,7 @@ test "published consumer: RFC 9497 VOPRF & POPRF (ristretto255 + P-256 + P-384)"
     )
     let full_p = @moonvoprf.poprf_full_evaluate(
       suite,
-      kp_p.sk,
+      kp_p.secret_key(),
       b"consumer-poprf-input",
       b"plan=pro",
     )
@@ -227,8 +227,8 @@ fn[S, E] run_frost_consumer_suite(
   let sign_drbg = @frost.drbg_from_seed(
     bytes32((seed_tag.to_int() + 10).to_byte()),
   )
-  let (n1, c1) = @frost.commit(ops, kps[0].signing_share, sign_drbg).unwrap()
-  let (n2, c2) = @frost.commit(ops, kps[1].signing_share, sign_drbg).unwrap()
+  let (n1, c1) = @frost.commit(ops, kps[0].signing_share(), sign_drbg).unwrap()
+  let (n2, c2) = @frost.commit(ops, kps[1].signing_share(), sign_drbg).unwrap()
   let comms : Array[@frost.CommitmentEntry[E]] = [
     @frost.CommitmentEntry::new(1, c1),
     @frost.CommitmentEntry::new(2, c2),

@@ -1,6 +1,6 @@
 # MoonVOPRF 恒定时间（Constant-Time）逐访问点审计清单
 
-> **版本**：v0.5.0（`feat/v0.5.0`）· **定位**：覆盖 `CoolrfulDARkness/moonvoprf` 全密码底座与四大上层协议（`crypto/{ct,sha2,kdf,ristretto255,p256,p384,x25519,rsa}`、`voprf`、`privacypass`、`opaque`、`frost`）的逐访问点秘密相关内存访问、秘密依赖分支与内存清零完整审计清单，及 Wasm / Native MSVC 实测性能与产物体积基线。
+> **版本**：v0.6.0（`main`）· **定位**：覆盖 `CoolrfulDARkness/moonvoprf` 全密码底座与四大上层协议（`crypto/{ct,sha2,kdf,ristretto255,p256,p384,x25519,rsa}`、`voprf`、`privacypass`、`opaque`、`frost`）的逐访问点秘密相关内存访问、秘密依赖分支与内存清零完整审计清单，及 Wasm / Native MSVC 实测性能与产物体积基线。
 >
 > **判定标准**：密码核心的（a）内存访问集合（地址序列）与（b）控制流（分支 / 循环次数）必须与秘密数据（私钥、盲化标量、Nonce、中间点/域状态、MAC/Tag 校验值）无关；下标严格来自公开值（轮常数、公开循环计数、固定窗口扫描计数、显式十六进制序列化工具）的访问视为合规；标准规范强制定义的数据相关内存硬访问（RFC 9106 Argon2id 后半程、RFC 7914 scrypt `ROMix`）单独显式分类并透明披露。
 
@@ -46,9 +46,9 @@
 | **V-22** | `opaque/{ake,envelope}.mbt` | `recover_envelope`、`generate_ke3`、`server_finish`、`generate_ke2_for_unknown_user` | `Envelope.auth_tag`、`KE2.server_mac`、`KE3.client_mac` 全走 `@kdf.ct_equal`（委托 `@ct.ct_eq`）；`generate_ke2_for_unknown_user` 采用预置常量有效假公钥 `dummy_client_public_key` + 随机 `masking_key` + 全零 `Envelope`（RFC 9807 §6.3.2.2），与已知用户 `generate_ke2` 执行**完全相同的 6 次椭圆曲线标量乘** | **已加固（v0.4.1）** | 消除未知用户额外密钥派生引起的 +7%–13% 时序差 |
 | **V-23** | `frost/{nonce,dkg,signing}.mbt` | `SigningNonces::consume`、`dkg_part2`、`sign`、`aggregate` | `SigningNonces::consume`（`nonce.mbt:79-80`）与 `dkg_part2`（`dkg.mbt:329-332`）立即以 `(ops.scalar_zero)()` 覆写结构体/数组槽位并置 `used = true`，阻断逻辑复用；`frost` 未直接依赖 `crypto/ct`（因 `p256::Scalar` 为不可变值结构体，旧堆副本交由宿主 GC 回收，与 §5-C 声明一致）；`aggregate` 仅处理公开承诺与公开验证份额 | **合规（逻辑防复用 + GC 边界声明）** | 确认合规 |
 | **V-24** | 显式边界验证与十六进制编解码（`from_bytes` / `decode` / `hex_encode`） | `Scalar::from_bytes_canonical`、`Point::decode*`、`hex_encode` | 仅作用于显式外部 Wire 输入的规范性校验（结果即 API 错误码）或显式测试/日志序列化工具 | **声明边界**（见 §5-B） | 声明合规 |
-| **V-25** | `crypto/rsa/{bigint,rsabssa,der}.mbt` | `mont_mul` / `mont_pow` / `limbs_mod_inv` / `limbs_cmp` / `rsa_private_op` / `rsabssa_blind_sign` / `rsabssa_finalize` / DER-PEM-SPKI 解析 | 固定长度 CIOS Montgomery 循环与公开指数位宽；`limbs_mod_inv` 固定 `2*32*k+2` 轮并以无分支掩码选择 `x1/x2`、`limbs_half_mod` 进位选择改为无分支掩码；`limbs_cmp` 改为全 limb 无早退扫描；`rsa_private_op` 的 CRT/非 CRT 路径循环次数仅依赖公开模数位宽；`rsabssa_blind_sign` 执行 `s^e == m` 故障检查并清零关键中间秘密（`limbs_mod_inv`/`mont_pow` 内部数组与非 CRT 路径由 GC 回收）；DER/PEM/SPKI 解析为公开输入校验边界 | **部分合规 + 残余风险披露**（见 §5-D） | **已加固（v0.5.0 红队修复）**：`limbs_cmp` 去除早退、`limbs_mod_inv` 结果无分支选择、`limbs_half_mod` 无分支进位、关键中间秘密清零、DER 长度溢出/非最小编码/重复参数/尾部数据严格拒绝；**未实现随机化 RSA blinding，未做实际时序测量** |
+| **V-25** | `crypto/rsa/{bigint,rsabssa,der}.mbt` | `mont_mul` / `mont_pow` / `limbs_mod_inv` / `limbs_cmp` / `rsa_private_op` / `rsabssa_blind_sign` / `rsabssa_finalize` / DER-PEM-SPKI 解析 | 固定长度 CIOS Montgomery 循环与公开指数位宽；`limbs_mod_inv` 固定 `2*32*k+2` 轮并以无分支掩码选择 `x1/x2`、`limbs_half_mod` 进位选择改为无分支掩码；`limbs_cmp` 改为全 limb 无早退扫描；`rsa_private_op` 的 CRT/非 CRT 路径循环次数仅依赖公开模数位宽；`rsabssa_blind_sign` 执行 `s^e == m` 故障检查并清零关键中间秘密（`limbs_mod_inv`/`mont_pow` 内部数组与非 CRT 路径由 GC 回收）；DER/PEM/SPKI 解析为公开输入校验边界 | **部分合规 + 残余风险披露**（见 §5-D） | **已加固（v0.5.0 红队修复 + v0.6.0 RSA blinding）**：`limbs_cmp` 去除早退、`limbs_mod_inv` 结果无分支选择、`limbs_half_mod` 无分支进位、关键中间秘密清零、DER 长度溢出/非最小编码/重复参数/尾部数据严格拒绝；**v0.6.0 已实现 RFC 9474 §7.1 随机化 RSA blinding**（`rsa_private_op_blinded`，`rsabssa_blind_sign`/`BlindRsaIssuer::issue` 接收 `@kdf.Drbg`）；未做实际时序测量，未经过独立第三方审计 |
 
-**总评**：全部椭圆曲线点乘、域算术、标量规约、SHA-2、X25519、HMAC/HKDF/PBKDF2/BLAKE2b/DRBG 及 MAC/Tag 校验热路径均实现 **0 秘密相关表下标、0 秘密相关控制流分支**；历史检出的 AUD-04 与 AUD-06 共 5 处细节分支/清零缺陷已全部修复并锁定回归。`crypto/rsa` 的模幂/模逆/比较已按固定循环与无分支选择加固，但**尚未实现随机化 RSA blinding 且未做时序实测**，按 §5-D 诚实披露为部分合规。
+**总评**：全部椭圆曲线点乘、域算术、标量规约、SHA-2、X25519、HMAC/HKDF/PBKDF2/BLAKE2b/DRBG 及 MAC/Tag 校验热路径均实现 **0 秘密相关表下标、0 秘密相关控制流分支**；历史检出的 AUD-04 与 AUD-06 共 5 处细节分支/清零缺陷已全部修复并锁定回归。`crypto/rsa` 的模幂/模逆/比较已按固定循环与无分支选择加固，并在 `v0.6.0` 实现 **RFC 9474 §7.1 随机化 RSA blinding**；尚未做实际时序测量与独立第三方审计，按 §5-D 诚实披露为部分合规。
 
 ---
 
@@ -65,9 +65,9 @@
 
 ---
 
-## 4. 实测性能基线与发布产物体积（v0.4.1 历史基线；v0.5.0 未重新采集）
+## 4. 实测性能基线与发布产物体积（v0.6.0 当前实测，RC3 3 轮；v0.4.1 历史基线保留对照）
 
-> 测量环境：Windows AMD64，MoonBit `0.1.20261119`（`moonc v0.10.22+124d61d05`），VS 2022 MSVC Build Tools。以下数字为 v0.4.1 历史基线；`v0.5.0` 新增 RSA/FROST 能力后尚未重新采集基准；产物体积见 §4.1（`b235055` RC3 实测）。  
+> 测量环境：Windows AMD64，MoonBit `0.1.20261218`（`moonc v1.0.0-rc3+59b6157b9`），VS 2022 MSVC Build Tools；下表为 `v0.6.0` 3 轮独立运行均值 ± 标准差。`v0.4.1` 历史基线（`moon 0.1.20261119`）保留在 `docs/VERIFICATION_LOG.md` §5 对照；产物体积见 §4.1。
 > 复现命令：`moon bench --target wasm bench`、`vcvars64.bat && moon bench --target native bench`、`moon build cmd/main --target wasm --release`。
 
 ### 4.1 发布产物体积（零外部依赖、包含全部四大 IETF 协议栈）
@@ -78,36 +78,38 @@
 | **`opaque/js_api` Release ESM `.js`（`v0.4.1` 基线）** | `moon build opaque/js_api --target js --release` | **999,026 B (`975.6 KB`)** | 零 npm 依赖、未压缩 ES Module（16 个导出函数，直接驱动 GitHub Pages 浏览器实验室与 Node HTTP 网关） |
 | **`cmd/main` Release `.wasm`（`v0.5.0`）** | `moon build cmd/main --target wasm --release` | **197,026 B (`192.4 KB`)** | `b235055` RC3 实测（新增 RSA/FROST 后） |
 | **`opaque/js_api` Release ESM `.js`（`v0.5.0`）** | `moon build opaque/js_api --target js --release` | **999,337 B (`975.9 KB`)** | `b235055` RC3 实测 |
+| **`cmd/main` Release `.wasm`（`v0.6.0`）** | `moon build cmd/main --target wasm --release` | **196,807 B (`192.2 KB`)** | `v0.6.0` RC3 实测（RSA blinding + 秘密字段封装） |
+| **`opaque/js_api` Release ESM `.js`（`v0.6.0`）** | `moon build opaque/js_api --target js --release` | **999,467 B (`976.0 KB`)** | `v0.6.0` RC3 实测 |
 
 ### 4.2 23 项跨协议性能基准（Wasm vs. Native MSVC，均开启全量恒定时间）
 
 | # | 基准项 | Wasm (`mean ± σ`) | Native MSVC (`mean ± σ`) |
 | :---: | :--- | ---: | ---: |
-| 1 | SHA-256 1KB | `65.47 µs ± 2.03 µs` | `39.45 µs ± 634.46 ns` |
-| 2 | SHA-512 1KB | `51.19 µs ± 1.02 µs` | `29.81 µs ± 387.72 ns` |
-| 3 | RFC 9380 XMD SHA-256 96B | `46.72 µs ± 517.20 ns` | `29.83 µs ± 338.11 ns` |
-| 4 | Ristretto255 `hash_to_group` (Elligator-2) | `1.32 ms ± 35.79 µs` | `1.32 ms ± 28.51 µs` |
-| 5 | Ristretto255 scalar mul (4-bit CT) | `10.65 ms ± 252.41 µs` | `16.11 ms ± 7.40 ms` |
-| 6 | P-256 Simplified SWU `hash_to_curve` | `8.83 ms ± 257.67 µs` | `7.37 ms ± 138.83 µs` |
-| 7 | P-256 scalar mul (4-bit CT) | `16.58 ms ± 301.93 µs` | `15.87 ms ± 278.32 µs` |
-| 8 | Ristretto255 Base OPRF (Mode 0) full roundtrip | `38.18 ms ± 584.56 µs` | `41.79 ms ± 2.24 ms` |
-| 9 | Ristretto255 VOPRF (Mode 1 + DLEQ) full roundtrip | `171.53 ms ± 4.51 ms` | `193.75 ms ± 21.74 ms` |
-| 10 | Ristretto255 POPRF (Mode 2 + DLEQ) full roundtrip | `185.79 ms ± 3.70 ms` | `208.33 ms ± 6.17 ms` |
-| 11 | P-256 Base OPRF (Mode 0) full roundtrip | `65.64 ms ± 892.53 µs` | `63.49 ms ± 722.56 µs` |
-| 12 | P-256 VOPRF (Mode 1 + DLEQ) full roundtrip | `266.91 ms ± 1.92 ms` | `260.75 ms ± 5.33 ms` |
-| 13 | P-256 POPRF (Mode 2 + DLEQ) full roundtrip | `300.12 ms ± 6.90 ms` | `292.05 ms ± 8.58 ms` |
-| 14 | Ristretto255 VOPRF Batch-4 evaluate + verify | `323.71 ms ± 3.42 ms` | `364.10 ms ± 5.55 ms` |
-| 15 | RFC 7748 X25519 scalar multiplication | `1.09 ms ± 17.77 µs` | `1.51 ms ± 34.58 µs` |
-| 16 | RFC 9807 OPAQUE-Ristretto255-SHA512 registration | `60.78 ms ± 717.26 µs` | `65.58 ms ± 836.64 µs` |
-| 17 | RFC 9807 OPAQUE-Ristretto255-SHA512 3DH login | `157.84 ms ± 5.64 ms` | `165.81 ms ± 961.89 µs` |
-| 18 | RFC 9807 OPAQUE-Curve25519-SHA512 3DH login | `60.30 ms ± 1.19 ms` | `66.42 ms ± 619.35 µs` |
-| 19 | RFC 9807 OPAQUE-P256-SHA256 3DH login | `261.35 ms ± 7.04 ms` | `243.08 ms ± 4.94 ms` |
-| 20 | RFC 9591 FROST(ristretto255) 3-of-5 Pedersen DKG | `2.17 s ± 43.67 ms` | `2.45 s ± 36.59 ms` |
-| 21 | RFC 9591 FROST(ristretto255) 3-of-5 sign+agg+verify | `276.13 ms ± 24.40 ms` | `181.99 ms ± 106.85 ms` |
-| 22 | RFC 9591 FROST(P-256) 3-of-5 Pedersen DKG | `3.34 s ± 47.64 ms` | `3.25 s ± 112.98 ms` |
-| 23 | RFC 9591 FROST(P-256) 3-of-5 sign+agg+verify | `422.19 ms ± 4.19 ms` | `406.90 ms ± 7.62 ms` |
+| 1 | SHA-256 1KB | `12.10 µs ± 1.07 µs` | `8.30 µs ± 332.97 ns` |
+| 2 | SHA-512 1KB | `9.65 µs ± 841.70 ns` | `6.88 µs ± 247.84 ns` |
+| 3 | RFC 9380 XMD SHA-256 96B | `9.93 µs ± 895.67 ns` | `7.34 µs ± 1.56 µs` |
+| 4 | Ristretto255 `hash_to_group` (Elligator-2) | `292.26 µs ± 24.72 µs` | `298.19 µs ± 10.06 µs` |
+| 5 | Ristretto255 scalar mul (4-bit CT) | `2.71 ms ± 288.79 µs` | `2.75 ms ± 222.26 µs` |
+| 6 | P-256 Simplified SWU `hash_to_curve` | `1.66 ms ± 148.55 µs` | `1.61 ms ± 83.80 µs` |
+| 7 | P-256 scalar mul (4-bit CT) | `3.63 ms ± 332.57 µs` | `3.37 ms ± 129.70 µs` |
+| 8 | Ristretto255 Base OPRF (Mode 0) full roundtrip | `9.02 ms ± 735.22 µs` | `8.89 ms ± 101.43 µs` |
+| 9 | Ristretto255 VOPRF (Mode 1 + DLEQ) full roundtrip | `40.35 ms ± 3.63 ms` | `40.21 ms ± 868.15 µs` |
+| 10 | Ristretto255 POPRF (Mode 2 + DLEQ) full roundtrip | `46.98 ms ± 3.91 ms` | `44.91 ms ± 722.23 µs` |
+| 11 | P-256 Base OPRF (Mode 0) full roundtrip | `14.45 ms ± 1.07 ms` | `12.82 ms ± 334.10 µs` |
+| 12 | P-256 VOPRF (Mode 1 + DLEQ) full roundtrip | `58.66 ms ± 5.46 ms` | `53.84 ms ± 676.21 µs` |
+| 13 | P-256 POPRF (Mode 2 + DLEQ) full roundtrip | `66.34 ms ± 5.80 ms` | `61.05 ms ± 1.19 ms` |
+| 14 | Ristretto255 VOPRF Batch-4 evaluate + verify | `80.73 ms ± 8.15 ms` | `81.51 ms ± 729.95 µs` |
+| 15 | RFC 7748 X25519 scalar multiplication | `268.78 µs ± 26.82 µs` | `360.62 µs ± 2.64 µs` |
+| 16 | RFC 9807 OPAQUE-Ristretto255-SHA512 registration | `14.73 ms ± 1.25 ms` | `14.38 ms ± 95.68 µs` |
+| 17 | RFC 9807 OPAQUE-Ristretto255-SHA512 3DH login | `37.55 ms ± 3.31 ms` | `36.22 ms ± 2.13 ms` |
+| 18 | RFC 9807 OPAQUE-Curve25519-SHA512 3DH login | `14.57 ms ± 1.32 ms` | `14.06 ms ± 1.39 ms` |
+| 19 | RFC 9807 OPAQUE-P256-SHA256 3DH login | `57.25 ms ± 2.54 ms` | `47.58 ms ± 4.51 ms` |
+| 20 | RFC 9591 FROST(ristretto255) 3-of-5 Pedersen DKG | `554.90 ms ± 1.56 ms` | `518.23 ms ± 21.92 ms` |
+| 21 | RFC 9591 FROST(ristretto255) 3-of-5 sign+agg+verify | `66.46 ms ± 956.71 µs` | `62.08 ms ± 456.82 µs` |
+| 22 | RFC 9591 FROST(P-256) 3-of-5 Pedersen DKG | `800.04 ms ± 2.95 ms` | `654.01 ms ± 62.27 ms` |
+| 23 | RFC 9591 FROST(P-256) 3-of-5 sign+agg+verify | `96.32 ms ± 551.60 µs` | `78.28 ms ± 6.65 ms` |
 
-> 注：OPAQUE-Curve25519-SHA512 3DH 登录在 Wasm 端仅 `60.30 ms`（快于 Ristretto255 AKE 的 `157.84 ms`），源于 X25519 10-limb Montgomery Ladder 的高效率（`1.09 ms`）；所有曲线点乘均保留 16 项全线性扫描以保证严格源码级恒定时间，`v0.5.0` 已评估 `#valtype` / `v128` SIMD（结论：保留纯标量实现，见 `docs/VERIFICATION_LOG.md` §5.3）；后续可在工具链成熟后重新评估值类型布局。
+> 注：OPAQUE-Curve25519-SHA512 3DH 登录在 Wasm 端仅 `14.57 ms`（快于 Ristretto255 AKE 的 `37.55 ms`），源于 X25519 10-limb Montgomery Ladder 的高效率（`268.78 µs`）；所有曲线点乘均保留 16 项全线性扫描以保证严格源码级恒定时间，`v0.5.0` 已评估 `#valtype` / `v128` SIMD（结论：保留纯标量实现，见 `docs/VERIFICATION_LOG.md` §5.3）；后续可在工具链成熟后重新评估值类型布局。
 
 ---
 
@@ -126,8 +128,8 @@
 - **JIT / Wasm / GC 信任基（TCB）**：源码与算法层恒定时间无法阻止 JS JIT 推测编译、Wasm VM 指令重排或托管 GC 搬移旧对象副本，亦不宣称免疫同机 Flush+Reload / Spectre 等硬件微架构攻击。
 
 **D. `crypto/rsa` 审计状态与残余风险（V-25）**：
-- **已落实**：32-bit limb CIOS Montgomery 乘法/模幂固定循环；二进制扩展 GCD 模逆固定轮数且结果选择无分支、`limbs_half_mod` 进位选择无分支；`limbs_cmp` 全 limb 扫描无早退；`rsabssa_blind_sign` 返回前执行 `s^e == m` 故障检查；`rsabssa_blind_sign`/`rsabssa_finalize` 与 CRT 路径清零关键中间秘密（`limbs_mod_inv`/`mont_pow` 内部数组、非 CRT 路径与 `rsabssa_blind_with_randomness` 的 `em`/`salt` 未显式清零，由 GC 回收）；DER/PEM/SPKI 解析严格拒绝长度溢出、非最小编码、重复/未知参数与尾部数据；Privacy Pass 层强制精确 2048-bit 模数与 48 字节盐。
-- **未覆盖 / 残余风险**：`rsa_private_op` **未实现 RFC 9474 §7.1 建议的随机化 RSA blinding**；`rsabssa_blind` 的拒绝采样循环与错误路径分支仍依赖秘密值（仅泄露极小概率的拒绝事件）；未对 RSA 路径做实际时序测量或形式化验证；`crypto/rsa` 尚未经过独立第三方审计。高价值签发密钥应部署在 HSM/隔离进程，或在独立审计后再用于生产。
+- **已落实**：32-bit limb CIOS Montgomery 乘法/模幂固定循环；二进制扩展 GCD 模逆固定轮数且结果选择无分支、`limbs_half_mod` 进位选择无分支；`limbs_cmp` 全 limb 扫描无早退；`rsabssa_blind_sign` 返回前执行 `s^e == m` 故障检查；`rsabssa_blind_sign`/`rsabssa_finalize` 与 CRT 路径清零关键中间秘密（`limbs_mod_inv`/`mont_pow` 内部数组、非 CRT 路径与 `rsabssa_blind_with_randomness` 的 `em`/`salt` 未显式清零，由 GC 回收）；**`v0.6.0` 实现 RFC 9474 §7.1 随机化 RSA blinding**：`rsa_private_op_blinded` 从调用方 `@kdf.Drbg` 采样与 `n` 互素的随机 `r`，计算 `(m·r^e)^d·r^-1 mod n`，并在返回前清零 `r`/`r^-1`/`r^e`/`m_blind`/`s_blind`；`rsabssa_blind_sign` 与 `BlindRsaIssuer::issue`/`issue_batch` 现要求传入 `@kdf.Drbg`；DER/PEM/SPKI 解析严格拒绝长度溢出、非最小编码、重复/未知参数与尾部数据；Privacy Pass 层强制精确 2048-bit 模数与 48 字节盐。
+- **未覆盖 / 残余风险**：`rsabssa_blind` 的拒绝采样循环依赖客户端新鲜随机性（不涉及私钥，仅泄露极小概率的拒绝事件）；未对 RSA 路径做实际时序测量或形式化验证；`crypto/rsa` 尚未经过独立第三方审计。高价值签发密钥应部署在 HSM/隔离进程，或在独立审计后再用于生产。
 
 ---
 

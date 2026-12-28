@@ -124,15 +124,15 @@ test "RFC 9591 Appendix E.3: FROST(ristretto255, SHA-512) official vector" {
   assert_eq(kp1.identifier, 1)
   assert_eq(kp2.identifier, 2)
   assert_eq(kp3.identifier, 3)
-  assert_eq(vec_scalar_hex(ops, kp1.signing_share), expected_p1_share_hex)
-  assert_eq(vec_scalar_hex(ops, kp2.signing_share), expected_p2_share_hex)
-  assert_eq(vec_scalar_hex(ops, kp3.signing_share), expected_p3_share_hex)
+  assert_eq(vec_scalar_hex(ops, kp1.signing_share()), expected_p1_share_hex)
+  assert_eq(vec_scalar_hex(ops, kp2.signing_share()), expected_p2_share_hex)
+  assert_eq(vec_scalar_hex(ops, kp3.signing_share()), expected_p3_share_hex)
 
   // Verify all 3 shares against Feldman VSS commitment
   for i = 0; i < 3; i = i + 1 {
     let kp = key_packages[i]
     assert_eq(
-      @frost.vss_verify(ops, kp.identifier, kp.signing_share, vss_comm),
+      @frost.vss_verify(ops, kp.identifier, kp.signing_share(), vss_comm),
       Ok(true),
     )
   }
@@ -141,7 +141,7 @@ test "RFC 9591 Appendix E.3: FROST(ristretto255, SHA-512) official vector" {
   match
     @frost.secret_share_combine(
       ops,
-      [(1, kp1.signing_share), (3, kp3.signing_share)],
+      [(1, kp1.signing_share()), (3, kp3.signing_share())],
       2,
     ) {
     Ok(recovered) =>
@@ -153,7 +153,7 @@ test "RFC 9591 Appendix E.3: FROST(ristretto255, SHA-512) official vector" {
   let p1_hn = match
     @frost.nonce_generate_with_randomness(
       ops,
-      kp1.signing_share,
+      kp1.signing_share(),
       p1_hiding_rand,
     ) {
     Ok(v) => v
@@ -162,7 +162,7 @@ test "RFC 9591 Appendix E.3: FROST(ristretto255, SHA-512) official vector" {
   let p1_bn = match
     @frost.nonce_generate_with_randomness(
       ops,
-      kp1.signing_share,
+      kp1.signing_share(),
       p1_binding_rand,
     ) {
     Ok(v) => v
@@ -174,7 +174,7 @@ test "RFC 9591 Appendix E.3: FROST(ristretto255, SHA-512) official vector" {
   let p3_hn = match
     @frost.nonce_generate_with_randomness(
       ops,
-      kp3.signing_share,
+      kp3.signing_share(),
       p3_hiding_rand,
     ) {
     Ok(v) => v
@@ -183,7 +183,7 @@ test "RFC 9591 Appendix E.3: FROST(ristretto255, SHA-512) official vector" {
   let p3_bn = match
     @frost.nonce_generate_with_randomness(
       ops,
-      kp3.signing_share,
+      kp3.signing_share(),
       p3_binding_rand,
     ) {
     Ok(v) => v
@@ -195,7 +195,7 @@ test "RFC 9591 Appendix E.3: FROST(ristretto255, SHA-512) official vector" {
   let (p1_nonces, p1_comms) = match
     @frost.commit_with_randomness(
       ops,
-      kp1.signing_share,
+      kp1.signing_share(),
       p1_hiding_rand,
       p1_binding_rand,
     ) {
@@ -205,7 +205,7 @@ test "RFC 9591 Appendix E.3: FROST(ristretto255, SHA-512) official vector" {
   let (p3_nonces, p3_comms) = match
     @frost.commit_with_randomness(
       ops,
-      kp3.signing_share,
+      kp3.signing_share(),
       p3_hiding_rand,
       p3_binding_rand,
     ) {
@@ -396,15 +396,15 @@ test "RFC 9591 Appendix E.4: FROST(P-256, SHA-256) official vector" {
   assert_eq(kp1.identifier, 1)
   assert_eq(kp2.identifier, 2)
   assert_eq(kp3.identifier, 3)
-  assert_eq(vec_scalar_hex(ops, kp1.signing_share), expected_p1_share_hex)
-  assert_eq(vec_scalar_hex(ops, kp2.signing_share), expected_p2_share_hex)
-  assert_eq(vec_scalar_hex(ops, kp3.signing_share), expected_p3_share_hex)
+  assert_eq(vec_scalar_hex(ops, kp1.signing_share()), expected_p1_share_hex)
+  assert_eq(vec_scalar_hex(ops, kp2.signing_share()), expected_p2_share_hex)
+  assert_eq(vec_scalar_hex(ops, kp3.signing_share()), expected_p3_share_hex)
 
   // Verify all 3 shares against Feldman VSS commitment
   for i = 0; i < 3; i = i + 1 {
     let kp = key_packages[i]
     assert_eq(
-      @frost.vss_verify(ops, kp.identifier, kp.signing_share, vss_comm),
+      @frost.vss_verify(ops, kp.identifier, kp.signing_share(), vss_comm),
       Ok(true),
     )
   }
@@ -413,7 +413,7 @@ test "RFC 9591 Appendix E.4: FROST(P-256, SHA-256) official vector" {
   match
     @frost.secret_share_combine(
       ops,
-      [(1, kp1.signing_share), (3, kp3.signing_share)],
+      [(1, kp1.signing_share()), (3, kp3.signing_share())],
       2,
     ) {
     Ok(recovered) =>
@@ -425,7 +425,7 @@ test "RFC 9591 Appendix E.4: FROST(P-256, SHA-256) official vector" {
   let p1_hn = match
     @frost.nonce_generate_with_randomness(
       ops,
-      kp1.signing_share,
+      kp1.signing_share(),
       p1_hiding_rand,
     ) {
     Ok(v) => v
@@ -434,7 +434,7 @@ test "RFC 9591 Appendix E.4: FROST(P-256, SHA-256) official vector" {
   let p1_bn = match
     @frost.nonce_generate_with_randomness(
       ops,
-      kp1.signing_share,
+      kp1.signing_share(),
       p1_binding_rand,
     ) {
     Ok(v) => v
@@ -446,7 +446,7 @@ test "RFC 9591 Appendix E.4: FROST(P-256, SHA-256) official vector" {
   let p3_hn = match
     @frost.nonce_generate_with_randomness(
       ops,
-      kp3.signing_share,
+      kp3.signing_share(),
       p3_hiding_rand,
     ) {
     Ok(v) => v
@@ -455,7 +455,7 @@ test "RFC 9591 Appendix E.4: FROST(P-256, SHA-256) official vector" {
   let p3_bn = match
     @frost.nonce_generate_with_randomness(
       ops,
-      kp3.signing_share,
+      kp3.signing_share(),
       p3_binding_rand,
     ) {
     Ok(v) => v
@@ -467,7 +467,7 @@ test "RFC 9591 Appendix E.4: FROST(P-256, SHA-256) official vector" {
   let (p1_nonces, p1_comms) = match
     @frost.commit_with_randomness(
       ops,
-      kp1.signing_share,
+      kp1.signing_share(),
       p1_hiding_rand,
       p1_binding_rand,
     ) {
@@ -477,7 +477,7 @@ test "RFC 9591 Appendix E.4: FROST(P-256, SHA-256) official vector" {
   let (p3_nonces, p3_comms) = match
     @frost.commit_with_randomness(
       ops,
-      kp3.signing_share,
+      kp3.signing_share(),
       p3_hiding_rand,
       p3_binding_rand,
     ) {

@@ -10,8 +10,8 @@ test "moonfrost facade smoke test: ristretto255-sha512 and p256-sha256" {
     Ok(v) => v
     Err(e) => fail("\{e}")
   }
-  let (rn1, rc1) = @frost.commit(r_ops, r_kps[0].signing_share, r_drbg).unwrap()
-  let (rn3, rc3) = @frost.commit(r_ops, r_kps[2].signing_share, r_drbg).unwrap()
+  let (rn1, rc1) = @frost.commit(r_ops, r_kps[0].signing_share(), r_drbg).unwrap()
+  let (rn3, rc3) = @frost.commit(r_ops, r_kps[2].signing_share(), r_drbg).unwrap()
   let r_comms : Array[@frost.CommitmentEntry[_]] = [
     { identifier: 1, commitments: rc1, },
     { identifier: 3, commitments: rc3, },
@@ -34,8 +34,8 @@ test "moonfrost facade smoke test: ristretto255-sha512 and p256-sha256" {
     Ok(v) => v
     Err(e) => fail("\{e}")
   }
-  let (pn1, pc1) = @frost.commit(p_ops, p_kps[0].signing_share, p_drbg).unwrap()
-  let (pn2, pc2) = @frost.commit(p_ops, p_kps[1].signing_share, p_drbg).unwrap()
+  let (pn1, pc1) = @frost.commit(p_ops, p_kps[0].signing_share(), p_drbg).unwrap()
+  let (pn2, pc2) = @frost.commit(p_ops, p_kps[1].signing_share(), p_drbg).unwrap()
   let p_comms : Array[@frost.CommitmentEntry[_]] = [
     { identifier: 1, commitments: pc1, },
     { identifier: 2, commitments: pc2, },

@@ -126,8 +126,8 @@ fn[S, E] run_frost_sign_cmd(
     pub_opt = Some(pub_pkg)
   }
   let pub_pkg = pub_opt.unwrap()
-  let (n1, c1) = @frost.commit(ops, kps[0].signing_share, drbg).unwrap()
-  let (n2, c2) = @frost.commit(ops, kps[1].signing_share, drbg).unwrap()
+  let (n1, c1) = @frost.commit(ops, kps[0].signing_share(), drbg).unwrap()
+  let (n2, c2) = @frost.commit(ops, kps[1].signing_share(), drbg).unwrap()
   let comms : Array[@frost.CommitmentEntry[E]] = [
     @frost.CommitmentEntry::new(1, c1),
     @frost.CommitmentEntry::new(2, c2),
@@ -258,7 +258,7 @@ fn main {
       let seed = from_hex(args[4])
       let info = from_hex_opt(args[5])
       let kp = try! @voprf.derive_key_pair_for_mode(suite, mode, seed, info)
-      emit("SK", kp.sk)
+      emit("SK", kp.secret_key())
       emit("PK", kp.pk)
     }
     "voprf-blind" => {
@@ -272,7 +272,7 @@ fn main {
         @voprf.Mode::Voprf => try! @voprf.voprf_blind(suite, input, seed)
         @voprf.Mode::Poprf => try! @voprf.poprf_blind(suite, input, seed)
       }
-      emit("BLIND", st.blind)
+      emit("BLIND", st.blind())
       emit("BLINDED", st.blinded_element)
     }
     "voprf-eval" => {
@@ -330,13 +330,9 @@ fn main {
       let evaluated = from_hex(args[8])
       let info = from_hex_opt(args[9])
       let proof_bytes = from_hex_opt(args[10])
-      let st : @voprf.BlindState = {
-        suite,
-        mode,
-        blind,
-        input,
-        blinded_element: blinded,
-      }
+      let st : @voprf.BlindState = @voprf.BlindState::new(
+        suite, mode, blind, input, blinded,
+      )
       let res : Result[Bytes, @voprf.VoprfError] = try {
         let out = match mode {
           @voprf.Mode::Oprf => @voprf.oprf_finalize(st, evaluated)

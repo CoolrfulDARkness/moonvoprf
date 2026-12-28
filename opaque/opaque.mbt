@@ -327,5 +327,5 @@ fn derive_oprf_key(
   ) catch {
     e => return Err(map_voprf_error(e))
   }
-  Ok(kp.sk)
+  Ok(kp.secret_key())
 }

@@ -126,8 +126,10 @@ type DkgRound1Secret[S]
 pub(all) struct DkgRound2Package[S] {
   sender : Int32
   receiver : Int32
-  secret_share : S
+  // private fields
 }
+pub fn[S] DkgRound2Package::new(Int32, Int32, S) -> Self[S]
+pub fn[S] DkgRound2Package::secret_share(Self[S]) -> S
 pub impl[S] @debug.Debug for DkgRound2Package[S]
 
 type DkgRound2Secret[S, E]
@@ -155,12 +157,13 @@ pub impl Show for FrostError
 
 pub(all) struct KeyPackage[S, E] {
   identifier : Int32
-  signing_share : S
   verifying_share : E
   verifying_key : E
   min_signers : Int32
   max_signers : Int32
+  // private fields
 }
+pub fn[S, E] KeyPackage::signing_share(Self[S, E]) -> S
 pub impl[S, E] @debug.Debug for KeyPackage[S, E]
 
 #derive(@debug.Debug)
@@ -188,8 +191,10 @@ type RefreshRound1Secret[S]
 pub(all) struct RefreshRound2Package[S] {
   sender : Int32
   receiver : Int32
-  secret_share : S
+  // private fields
 }
+pub fn[S] RefreshRound2Package::new(Int32, Int32, S) -> Self[S]
+pub fn[S] RefreshRound2Package::secret_share(Self[S]) -> S
 pub impl[S] @debug.Debug for RefreshRound2Package[S]
 
 type RefreshRound2Secret[S, E]
@@ -205,8 +210,10 @@ type ReshareRound1Secret[S, E]
 pub(all) struct ReshareRound2Package[S] {
   sender : Int32
   receiver : Int32
-  secret_share : S
+  // private fields
 }
+pub fn[S] ReshareRound2Package::new(Int32, Int32, S) -> Self[S]
+pub fn[S] ReshareRound2Package::secret_share(Self[S]) -> S
 pub impl[S] @debug.Debug for ReshareRound2Package[S]
 
 #derive(@debug.Debug)

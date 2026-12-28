@@ -78,7 +78,11 @@ test "8. Ristretto255 Base OPRF (Mode 0) full roundtrip" (b : @bench.T) {
   let seed = make_payload(32)
   b.bench(fn() {
     let st = try! @voprf.oprf_blind(suite, input, seed)
-    let ev = try! @voprf.oprf_blind_evaluate(suite, kp.sk, st.blinded_element)
+    let ev = try! @voprf.oprf_blind_evaluate(
+      suite,
+      kp.secret_key(),
+      st.blinded_element,
+    )
     b.keep(try! @voprf.oprf_finalize(st, ev))
   })
 }
@@ -99,7 +103,7 @@ test "9. Ristretto255 VOPRF (Mode 1) full roundtrip" (b : @bench.T) {
     let st = try! @voprf.voprf_blind(suite, input, seed)
     let (evs, proof) = try! @voprf.voprf_blind_evaluate(
       suite,
-      kp.sk,
+      kp.secret_key(),
       kp.pk,
       [st.blinded_element],
       proof_seed,
@@ -125,7 +129,7 @@ test "10. Ristretto255 POPRF (Mode 2) full roundtrip" (b : @bench.T) {
     let st = try! @voprf.poprf_blind(suite, input, seed)
     let (evs, proof) = try! @voprf.poprf_blind_evaluate(
       suite,
-      kp.sk,
+      kp.secret_key(),
       kp.pk,
       [st.blinded_element],
       info,
@@ -148,7 +152,11 @@ test "11. P-256 Base OPRF (Mode 0) full roundtrip" (b : @bench.T) {
   let seed = make_payload(32)
   b.bench(fn() {
     let st = try! @voprf.oprf_blind(suite, input, seed)
-    let ev = try! @voprf.oprf_blind_evaluate(suite, kp.sk, st.blinded_element)
+    let ev = try! @voprf.oprf_blind_evaluate(
+      suite,
+      kp.secret_key(),
+      st.blinded_element,
+    )
     b.keep(try! @voprf.oprf_finalize(st, ev))
   })
 }
@@ -169,7 +177,7 @@ test "12. P-256 VOPRF (Mode 1) full roundtrip" (b : @bench.T) {
     let st = try! @voprf.voprf_blind(suite, input, seed)
     let (evs, proof) = try! @voprf.voprf_blind_evaluate(
       suite,
-      kp.sk,
+      kp.secret_key(),
       kp.pk,
       [st.blinded_element],
       proof_seed,
@@ -195,7 +203,7 @@ test "13. P-256 POPRF (Mode 2) full roundtrip" (b : @bench.T) {
     let st = try! @voprf.poprf_blind(suite, input, seed)
     let (evs, proof) = try! @voprf.poprf_blind_evaluate(
       suite,
-      kp.sk,
+      kp.secret_key(),
       kp.pk,
       [st.blinded_element],
       info,
@@ -229,7 +237,7 @@ test "14. Ristretto255 VOPRF Batch-4 evaluate + verify" (b : @bench.T) {
   b.bench(fn() {
     let (evs, proof) = try! @voprf.voprf_blind_evaluate(
       suite,
-      kp.sk,
+      kp.secret_key(),
       kp.pk,
       blinded,
       proof_seed,
@@ -442,9 +450,9 @@ test "21. RFC 9591 FROST(ristretto255) 3-of-5 sign+aggregate+verify" (
   let drbg = @frost.drbg_from_seed(@kdf.ascii_bytes("bench-frost-r255-run"))
   let msg = b"moonvoprf-frost-bench-payload"
   b.bench(fn() {
-    let (n1, c1) = @frost.commit(ops, kps[0].signing_share, drbg).unwrap()
-    let (n3, c3) = @frost.commit(ops, kps[2].signing_share, drbg).unwrap()
-    let (n5, c5) = @frost.commit(ops, kps[4].signing_share, drbg).unwrap()
+    let (n1, c1) = @frost.commit(ops, kps[0].signing_share(), drbg).unwrap()
+    let (n3, c3) = @frost.commit(ops, kps[2].signing_share(), drbg).unwrap()
+    let (n5, c5) = @frost.commit(ops, kps[4].signing_share(), drbg).unwrap()
     let comms : Array[@frost.CommitmentEntry[@ristretto255.Point]] = [
       @frost.CommitmentEntry::new(1, c1),
       @frost.CommitmentEntry::new(3, c3),
@@ -477,9 +485,9 @@ test "23. RFC 9591 FROST(P-256) 3-of-5 sign+aggregate+verify" (b : @bench.T) {
   let drbg = @frost.drbg_from_seed(@kdf.ascii_bytes("bench-frost-p256-run"))
   let msg = b"moonvoprf-frost-bench-payload"
   b.bench(fn() {
-    let (n1, c1) = @frost.commit(ops, kps[0].signing_share, drbg).unwrap()
-    let (n3, c3) = @frost.commit(ops, kps[2].signing_share, drbg).unwrap()
-    let (n5, c5) = @frost.commit(ops, kps[4].signing_share, drbg).unwrap()
+    let (n1, c1) = @frost.commit(ops, kps[0].signing_share(), drbg).unwrap()
+    let (n3, c3) = @frost.commit(ops, kps[2].signing_share(), drbg).unwrap()
+    let (n5, c5) = @frost.commit(ops, kps[4].signing_share(), drbg).unwrap()
     let comms : Array[@frost.CommitmentEntry[@p256.Point]] = [
       @frost.CommitmentEntry::new(1, c1),
       @frost.CommitmentEntry::new(3, c3),

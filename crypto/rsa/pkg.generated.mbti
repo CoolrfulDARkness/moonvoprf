@@ -11,7 +11,7 @@ pub const RSA_SHA384_SALT_LEN : Int32 = 48
 
 pub fn rsabssa_blind(RsaPublicKey, Bytes, Int32, @kdf.Drbg) -> (Bytes, Bytes) raise RsaError
 
-pub fn rsabssa_blind_sign(RsaPrivateKey, Bytes) -> Bytes raise RsaError
+pub fn rsabssa_blind_sign(RsaPrivateKey, Bytes, @kdf.Drbg) -> Bytes raise RsaError
 
 pub fn rsabssa_blind_with_randomness(RsaPublicKey, Bytes, Bytes, Bytes) -> (Bytes, Bytes) raise RsaError
 

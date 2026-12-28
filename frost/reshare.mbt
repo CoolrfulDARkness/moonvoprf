@@ -31,7 +31,25 @@ struct ReshareRound1Secret[S, E] {
 pub(all) struct ReshareRound2Package[S] {
   sender : Int32
   receiver : Int32
-  secret_share : S
+  priv secret_share : S
+}
+
+///|
+/// Explicit accessor for the resharing Round 2 secret share.
+pub fn[S] ReshareRound2Package::secret_share(
+  self : ReshareRound2Package[S],
+) -> S {
+  self.secret_share
+}
+
+///|
+/// Constructs a resharing Round 2 package from its wire fields.
+pub fn[S] ReshareRound2Package::new(
+  sender : Int32,
+  receiver : Int32,
+  secret_share : S,
+) -> ReshareRound2Package[S] {
+  { sender, receiver, secret_share, }
 }
 
 ///|

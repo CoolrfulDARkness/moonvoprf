@@ -104,7 +104,7 @@ python -m http.server 8080
 # 打开 http://localhost:8080/examples/web-demo/
 ```
 
-### 5. 验证已发布 `mooncakes.io` 包外部消费端（`examples/consumer`，`moonvoprf@0.5.0`，4/4 PASS）
+### 5. 验证已发布 `mooncakes.io` 包外部消费端（`examples/consumer`，`moonvoprf@0.6.0`，4/4 PASS）
 ```bash
 cd examples/consumer
 moon update && moon check -d
@@ -112,7 +112,7 @@ moon test --target wasm -d
 moon test --target js -d
 ```
 
-> **发布包一致性说明**：自 `0.3.1` 起，发布包内随附的 `examples/consumer/moon.mod` 与 `examples/async_auth_server/moon.mod` 与包自身版本**保持同一 pin**（`0.5.0` 包内为 `@0.5.0`），不再出现「包内 pin 落后于包版本」的情况。历史说明：`0.3.0` 包内嵌的 `examples/consumer/moon.mod` 记录的是当时的 `0.2.0`，属该版本的既成快照，已在 `0.3.1` 修正。`examples/` 目录无法通过 `moon.mod` 字段排除（当前 MoonBit 工具链的清单解析器不接受 `include` / `exclude` 键，实测报 `Unexpected key` 错误），因此「发布包内嵌 `examples/`」是既成事实；保证包内 pin 与包版本一致，是可控范围内的正确做法。
+> **发布包一致性说明**：自 `0.3.1` 起，发布包内随附的 `examples/consumer/moon.mod` 与 `examples/async_auth_server/moon.mod` 与包自身版本**保持同一 pin**（`0.6.0` 包内为 `@0.6.0`），不再出现「包内 pin 落后于包版本」的情况。历史说明：`0.3.0` 包内嵌的 `examples/consumer/moon.mod` 记录的是当时的 `0.2.0`，属该版本的既成快照，已在 `0.3.1` 修正。`examples/` 目录无法通过 `moon.mod` 字段排除（当前 MoonBit 工具链的清单解析器不接受 `include` / `exclude` 键，实测报 `Unexpected key` 错误），因此「发布包内嵌 `examples/`」是既成事实；保证包内 pin 与包版本一致，是可控范围内的正确做法。
 
 ### 6. 代码调用示例（统一协议栈）
 ```moonbit nocheck
@@ -120,7 +120,7 @@ moon test --target js -d
 let suite = @voprf.CipherSuite::Ristretto255Sha512
 let kp = @moonvoprf.derive_key_pair_for_mode(suite, @voprf.Mode::Voprf, seed32, b"issuer")
 let st = @moonvoprf.voprf_blind(suite, b"secret-token", b"blind-seed")
-let (evals, proof) = @moonvoprf.voprf_blind_evaluate(suite, kp.sk, kp.pk, [st.blinded_element], b"r")
+let (evals, proof) = @moonvoprf.voprf_blind_evaluate(suite, kp.secret_key(), kp.pk, [st.blinded_element], b"r")
 let out = @moonvoprf.voprf_finalize(st, kp.pk, evals[0], proof)
 
 // 2. RFC 9807 OPAQUE-3DH（底层直接委托给同一份 voprf Base OPRF）
@@ -137,26 +137,26 @@ let (r1_sec, r1_pkg) = @frost.dkg_part1(ops, 1, 3, 2, drbg).unwrap()
 
 ## 工具链版本记录（Toolchain Pin）
 
-当前 `v0.5.0` 的 `moon fmt --check`、`moon info` 产出的 `.mbti`、`moon check -d` 与三端 `moon test -d` 均在 MoonBit 工具链 **`moon 0.1.20261218`（`moonc v1.0.0-rc3+59b6157b9`）** 上实测通过（三端各 **225/225** 项测试）。`.github/workflows/` 下的 `ci.yml`、`pages.yml`、`consumer-verify.yml` 在安装步骤之后都会执行 `moon version --all` 记录实际使用的版本，并与 CI 中记录的 `0.1.20261218` 比对；不一致时输出 `::warning::` 提示（不阻断构建）。README 文本不参与该 CI 检查。之所以不做硬性钉版：MoonBit 官方分发只提供 `latest` 通道，指定版本的下载地址返回 403，因此只能在安装后记录并提示漂移，无法在安装阶段固定版本。历史工具链记录（`0.1.20261119` / `0.1.20261126` / `0.1.20261207`）仅作为旧版本兼容性参考，不再代表当前分支基线。
+当前 `v0.6.0` 的 `moon fmt --check`、`moon info` 产出的 `.mbti`、`moon check -d` 与三端 `moon test -d` 均在 MoonBit 工具链 **`moon 0.1.20261218`（`moonc v1.0.0-rc3+59b6157b9`）** 上实测通过（三端各 **225/225** 项测试）。`.github/workflows/` 下的 `ci.yml`、`pages.yml`、`consumer-verify.yml` 在安装步骤之后都会执行 `moon version --all` 记录实际使用的版本，并与 CI 中记录的 `0.1.20261218` 比对；不一致时输出 `::warning::` 提示（不阻断构建）。README 文本不参与该 CI 检查。之所以不做硬性钉版：MoonBit 官方分发只提供 `latest` 通道，指定版本的下载地址返回 403，因此只能在安装后记录并提示漂移，无法在安装阶段固定版本。历史工具链记录（`0.1.20261119` / `0.1.20261126` / `0.1.20261207`）仅作为旧版本兼容性参考，不再代表当前分支基线。
 
 ---
 
-## 实测性能与产物体积速览（`v0.4.1` 历史基线；`v0.5.0` 新增 RSA/FROST 后未重新采集基准）
+## 实测性能与产物体积速览（`v0.6.0` 当前实测，RC3 3 轮；`v0.4.1` 历史基线保留对照）
 
 > 完整 23 项 Wasm / Native MSVC 基准与 25 项逐访问点恒定时间核查台账（含 `crypto/rsa` 审计状态）见 [`docs/CONSTANT_TIME.md`](docs/CONSTANT_TIME.md)。
 
-- **Release 产物体积**：`v0.4.1` 基线为完整四协议统一 CLI (`cmd/main`, `--target wasm --release`) **`220.0 KB`**（`225,228 B`）、零依赖浏览器 ES Module (`opaque/js_api`, `--target js --release`) 未压缩 `975.6 KB`（`999,026 B`）；`v0.5.0`（`b235055`，RC3 实测）为 `cmd/main` **`197,026 B`**（`192.4 KB`）、`opaque/js_api` **`999,337 B`**（`975.9 KB`）。
-- **代表性基准（Windows AMD64, MoonBit `v0.10.22`, VS 2022 MSVC）**：
+- **Release 产物体积**：`v0.6.0`（RC3 实测）为 `cmd/main` **`196,807 B`**（`192.2 KB`）、`opaque/js_api` **`999,467 B`**（`976.0 KB`）；`v0.5.0`（`b235055`）为 `197,026 B` / `999,337 B`；`v0.4.1` 历史基线为 `220.0 KB`（`225,228 B`）/ `975.6 KB`（`999,026 B`）。
+- **代表性基准（Windows AMD64, MoonBit `0.1.20261218` / RC3, VS 2022 MSVC, 3 轮均值 ± 标准差）**：
 
 | 基准项 | Wasm (`mean ± σ`) | Native MSVC (`mean ± σ`) |
 | :--- | ---: | ---: |
-| SHA-256 / SHA-512 (1KB) | `65.47 µs` / `51.19 µs` | `39.45 µs` / `29.81 µs` |
-| RFC 7748 X25519 标量乘 | `1.09 ms ± 17.77 µs` | `1.51 ms ± 34.58 µs` |
-| Ristretto255 Base OPRF / VOPRF (DLEQ) | `38.18 ms` / `171.53 ms` | `41.79 ms` / `193.75 ms` |
-| P-256 Base OPRF / VOPRF (DLEQ) | `65.64 ms` / `266.91 ms` | `63.49 ms` / `260.75 ms` |
-| OPAQUE-Curve25519-SHA512 3DH 登录 | `60.30 ms ± 1.19 ms` | `66.42 ms ± 619.35 µs` |
-| OPAQUE-Ristretto255 / P-256 3DH 登录 | `157.84 ms` / `261.35 ms` | `165.81 ms` / `243.08 ms` |
-| FROST 3-of-5 门限签名+聚合+验签（R255 / P-256） | `276.13 ms` / `422.19 ms` | `181.99 ms` / `406.90 ms` |
+| SHA-256 / SHA-512 (1KB) | `12.10 µs ± 1.07 µs` / `9.65 µs ± 841.70 ns` | `8.30 µs ± 332.97 ns` / `6.88 µs ± 247.84 ns` |
+| RFC 7748 X25519 标量乘 | `268.78 µs ± 26.82 µs` | `360.62 µs ± 2.64 µs` |
+| Ristretto255 Base OPRF / VOPRF (DLEQ) | `9.02 ms ± 735.22 µs` / `40.35 ms ± 3.63 ms` | `8.89 ms ± 101.43 µs` / `40.21 ms ± 868.15 µs` |
+| P-256 Base OPRF / VOPRF (DLEQ) | `14.45 ms ± 1.07 ms` / `58.66 ms ± 5.46 ms` | `12.82 ms ± 334.10 µs` / `53.84 ms ± 676.21 µs` |
+| OPAQUE-Curve25519-SHA512 3DH 登录 | `14.57 ms ± 1.32 ms` | `14.06 ms ± 1.39 ms` |
+| OPAQUE-Ristretto255 / P-256 3DH 登录 | `37.55 ms ± 3.31 ms` / `57.25 ms ± 2.54 ms` | `36.22 ms ± 2.13 ms` / `47.58 ms ± 4.51 ms` |
+| FROST 3-of-5 门限签名+聚合+验签（R255 / P-256） | `66.46 ms ± 956.71 µs` / `96.32 ms ± 551.60 µs` | `62.08 ms ± 456.82 µs` / `78.28 ms ± 6.65 ms` |
 
 ---
 
@@ -168,8 +168,8 @@ let (r1_sec, r1_pkg) = @frost.dkg_part1(ops, 1, 3, 2, drbg).unwrap()
 - **算法级恒定时间 vs. 宿主运行时侧信道与内存硬 KDF 规范边界**：源码采用无分支 `crypto/ct`、4-bit 固定窗口标量乘、完备无分支 P-256 / P-384 Jacobian 加法与 SEC1 前缀选择、无分支 Ristretto255 域/标量算术（含 `raw_sub8`）以及防死代码消除内存清零（含 `argon2id`/`scrypt` 工作缓冲）；同时明确披露 RFC 9106 Argon2id 后半段与 RFC 7914 scrypt `ROMix` 的数据相关内存寻址为 RFC 规范强制定义的抗 ASIC 特性。编译运行于 JavaScript JIT、WebAssembly VM 或带 GC 的托管堆时，运行时优化与 GC 搬移不在本库控制范围内，**不承诺硬件 CPU 周期级防微架构/缓存侧信道或物理内存零残留**。
 - **外部 CSPRNG 熵源责任**：为保持源码层零 C/FFI 绑定与 Wasm/JS/Native 三端零依赖，本库不内置操作系统熵源调用；生产环境**必须**由宿主密码学安全随机源（浏览器 `crypto.getRandomValues`、Node.js `node:crypto.randomBytes`、OS `getrandom`/`BCryptGenRandom`）提供所有随机种子与 Nonce。
 - **防双花持久化责任**：`privacypass::NonceRegistry` 是内存参考实现；多副本生产网关须将已消费 Nonce 原子写入外部共享持久化存储（如 Redis `SET NX` 或唯一键数据库）。
-- **RSA 侧信道残余风险（诚实披露）**：`crypto/rsa` 的 Montgomery 模幂、二进制扩展 GCD 模逆与 `limbs_cmp` 采用无分支/固定循环实现，`limbs_mod_inv` 结果选择已改为无分支掩码，并在 `rsabssa_blind_sign`/`rsabssa_finalize` 中清零中间秘密；但 `rsa_private_op` **尚未实现 RFC 9474 §7.1 建议的随机化 RSA blinding**，也未做实际时序测量。高价值签发密钥应部署在 HSM/隔离进程，或在独立审计后再用于生产。
-- **封装与调试脱敏**：`RsaPrivateKey`、`BlindRsaIssuer` 为抽象类型，外部包无法读取 `d/p/q/dp/dq/qinv/sk`；`BlindRsaClientState`、`ClientRequestState`、`BlindState`、`KeyPair`、`ServerSetup`、`RegistrationRecord`、`LoginResult`、`KeyPackage`、`RefreshRound2Package`、`ReshareRound2Package`、`DkgRound2Package`、`Token` 的 `Debug` 输出均脱敏为 `<redacted>`。`KeyPair.sk`、`BlindState.blind/input`、`KeyPackage.signing_share` 与 DKG/Refresh/Reshare Round 2 包的 `secret_share` 是调用方持有的秘密字段，当前保持公开字段（仅 `Debug` 脱敏），调用方应避免将其写入日志或外部输出。
+- **RSA 侧信道防护与残余边界（诚实披露）**：`crypto/rsa` 的 Montgomery 模幂、二进制扩展 GCD 模逆与 `limbs_cmp` 采用无分支/固定循环实现，`limbs_mod_inv` 结果选择已改为无分支掩码，并在 `rsabssa_blind_sign`/`rsabssa_finalize` 中清零中间秘密；`v0.6.0` 已实现 **RFC 9474 §7.1 随机化 RSA blinding**：`rsa_private_op_blinded` 从调用方 `@kdf.Drbg` 采样与 `n` 互素的随机 `r`，计算 `(m·r^e)^d·r^-1 mod n`，`rsabssa_blind_sign` 与 `BlindRsaIssuer::issue`/`issue_batch` 现要求传入 `@kdf.Drbg`。仍存在的边界：`rsabssa_blind` 的拒绝采样循环依赖客户端新鲜随机性（不涉及私钥），未做实际时序测量，也未经过独立第三方审计；高价值签发密钥仍应部署在 HSM/隔离进程。
+- **封装与调试脱敏**：`RsaPrivateKey`、`BlindRsaIssuer` 为抽象类型，外部包无法读取 `d/p/q/dp/dq/qinv/sk`；`BlindRsaClientState`、`ClientRequestState`、`BlindState`、`KeyPair`、`ServerSetup`、`RegistrationRecord`、`LoginResult`、`KeyPackage`、`RefreshRound2Package`、`ReshareRound2Package`、`DkgRound2Package`、`Token` 的 `Debug` 输出均脱敏为 `<redacted>`。`v0.6.0` 进一步把 `KeyPair.sk`、`BlindState.blind/input`、`KeyPackage.signing_share` 与 DKG/Refresh/Reshare Round 2 包的 `secret_share` 改为 `priv` 字段，外部包只能通过显式访问器（`secret_key()`、`blind()`、`input()`、`signing_share()`、`secret_share()`）读取；需要从线字段构造时使用 `BlindState::new` / `DkgRound2Package::new` / `RefreshRound2Package::new` / `ReshareRound2Package::new`。
 - **第三方审计状态**：全栈已通过全部 IETF 官方向量、OpenSSL 3.5.6 实时互验与内部红队审计（见 [`docs/SECURITY_AUDIT.md`](docs/SECURITY_AUDIT.md)），但**尚未经过独立第三方商业密码机构正式审计**。
 
 ---
@@ -208,7 +208,7 @@ moonvoprf/                          # 18 packages · Zero external deps · 225/2
     ├── VERIFICATION_LOG.md         # 六层验证闭环、三端实测数据与研发防错实录
     ├── SECURITY_AUDIT.md           # P0/P1 安全审计修复实录、零重复收敛核验与残余威胁模型
     ├── DEFENSE_QA.md               # 密码学核心原理与评审答辩白板速查表
-    └── ROADMAP.md                  # 纯前瞻未来版本演进路线图（v0.5.0 → v1.0.0+）
+    └── ROADMAP.md                  # 纯前瞻未来版本演进路线图（v0.6.0 → v1.0.0+）
 ```
 
 - 详细分层架构、零重复去重审计与 RFC 9497/9578/9807/9591 逐条款覆盖矩阵：见 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)。

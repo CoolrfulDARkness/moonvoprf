@@ -24,7 +24,7 @@ pub fn derive_dh_keypair(
       ) catch {
         e => return Err(map_voprf_error(e))
       }
-      Ok((kp.sk, kp.pk))
+      Ok((kp.secret_key(), kp.pk))
     }
   }
 }

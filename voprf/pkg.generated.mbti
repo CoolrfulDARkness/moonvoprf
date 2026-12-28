@@ -72,10 +72,12 @@ pub suberror VoprfError {
 pub(all) struct BlindState {
   suite : CipherSuite
   mode : Mode
-  blind : Bytes
-  input : Bytes
   blinded_element : Bytes
+  // private fields
 }
+pub fn BlindState::blind(Self) -> Bytes
+pub fn BlindState::input(Self) -> Bytes
+pub fn BlindState::new(CipherSuite, Mode, Bytes, Bytes, Bytes) -> Self
 pub impl @debug.Debug for BlindState
 
 #derive(Eq, @debug.Debug)
@@ -92,10 +94,11 @@ pub fn CipherSuite::scalar_size(Self) -> Int32
 
 #derive(Eq)
 pub(all) struct KeyPair {
-  sk : Bytes
   pk : Bytes
   suite : CipherSuite
+  // private fields
 }
+pub fn KeyPair::secret_key(Self) -> Bytes
 pub impl @debug.Debug for KeyPair
 
 #derive(Eq, @debug.Debug)

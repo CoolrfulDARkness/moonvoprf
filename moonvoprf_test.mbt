@@ -22,32 +22,36 @@ test "root facade OPRF / VOPRF / POPRF end-to-end across both ciphersuites" {
       Bytes::make(32, b'\x42'),
       b"root-facade",
     )
-    assert_eq(kp.pk, @moonvoprf.public_key_from_sk(suite, kp.sk))
+    assert_eq(kp.pk, @moonvoprf.public_key_from_sk(suite, kp.secret_key()))
     // OPRF
     let st0 = @moonvoprf.oprf_blind(suite, b"pwd", b"b0")
-    let ev0 = @moonvoprf.oprf_blind_evaluate(suite, kp.sk, st0.blinded_element)
+    let ev0 = @moonvoprf.oprf_blind_evaluate(
+      suite,
+      kp.secret_key(),
+      st0.blinded_element,
+    )
     assert_eq(
       @moonvoprf.oprf_finalize(st0, ev0),
-      @moonvoprf.oprf_full_evaluate(suite, kp.sk, b"pwd"),
+      @moonvoprf.oprf_full_evaluate(suite, kp.secret_key(), b"pwd"),
     )
     // VOPRF
     let st1 = @moonvoprf.voprf_blind(suite, b"tok", b"b1")
     let (ev1, pf1) = @moonvoprf.voprf_blind_evaluate(
       suite,
-      kp.sk,
+      kp.secret_key(),
       kp.pk,
       [st1.blinded_element],
       b"r1",
     )
     assert_eq(
       @moonvoprf.voprf_finalize(st1, kp.pk, ev1[0], pf1),
-      @moonvoprf.voprf_full_evaluate(suite, kp.sk, b"tok"),
+      @moonvoprf.voprf_full_evaluate(suite, kp.secret_key(), b"tok"),
     )
     // POPRF
     let st2 = @moonvoprf.poprf_blind(suite, b"cred", b"b2")
     let (ev2, pf2) = @moonvoprf.poprf_blind_evaluate(
       suite,
-      kp.sk,
+      kp.secret_key(),
       kp.pk,
       [st2.blinded_element],
       b"tier=pro",
@@ -55,7 +59,12 @@ test "root facade OPRF / VOPRF / POPRF end-to-end across both ciphersuites" {
     )
     assert_eq(
       @moonvoprf.poprf_finalize(st2, kp.pk, ev2[0], b"tier=pro", pf2),
-      @moonvoprf.poprf_full_evaluate(suite, kp.sk, b"cred", b"tier=pro"),
+      @moonvoprf.poprf_full_evaluate(
+        suite,
+        kp.secret_key(),
+        b"cred",
+        b"tier=pro",
+      ),
     )
   }
 }

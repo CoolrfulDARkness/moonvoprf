@@ -2,6 +2,13 @@
 
 本路线图仅规划尚未启动的未来演进里程碑。所有版本持续遵守核心模块零外部依赖（根 `moon.mod` 0 deps）、零重复密码原语、Sans-I/O 核心与异步网络适配层物理隔离，以及公开 `.mbti` ABI 语义化稳定性守则。
 
+## `v0.6.0`：RSA 随机化盲化、秘密字段封装与基准重采（2026-12-28）
+
+- [x] 实现 RFC 9474 §7.1 随机化 RSA blinding（`rsa_private_op_blinded`），`rsabssa_blind_sign` / `BlindRsaIssuer::issue` / `issue_batch` 接收 `@kdf.Drbg`；
+- [x] `KeyPair.sk`、`BlindState.blind/input`、`KeyPackage.signing_share`、Round 2 `secret_share` 改为 `priv` 字段并提供显式访问器/构造器；
+- [x] 23 项基准在 RC3 下重跑 3 轮并更新 `docs/CONSTANT_TIME.md` 与 README；
+- [x] 三端 225/225 PASS，发布 `0.6.0`。
+
 ## `v0.5.0`：MoonBit 1.0 稳定版适配、`#valtype` / `v128` SIMD 加速与扩展协议能力
 
 - [x] 跟进 MoonBit `1.0` 正式版编译器与标准库变更，在 Linux / Windows 双平台保持 Wasm / JS / Native 三端 `-d` 零警告（已迁移至 `moon 0.1.20261218` / `moonc 1.0.0-rc3`）；
