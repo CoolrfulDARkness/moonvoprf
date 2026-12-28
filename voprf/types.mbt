@@ -95,9 +95,17 @@ pub suberror VoprfError {
 /// `Debug` output redacts `sk`.
 #derive(Eq)
 pub(all) struct KeyPair {
-  sk : Bytes
+  priv sk : Bytes
   pk : Bytes
   suite : CipherSuite
+}
+
+///|
+/// Explicit accessor for the secret key bytes. Prefer keeping the key inside
+/// the library; this accessor exists for callers that must serialize or
+/// inject the key into another component.
+pub fn KeyPair::secret_key(self : KeyPair) -> Bytes {
+  self.sk
 }
 
 ///|
@@ -116,9 +124,33 @@ pub impl Debug for KeyPair with fn to_repr(self) {
 pub(all) struct BlindState {
   suite : CipherSuite
   mode : Mode
-  blind : Bytes
-  input : Bytes
+  priv blind : Bytes
+  priv input : Bytes
   blinded_element : Bytes
+}
+
+///|
+/// Constructs a client blinding state from its wire fields.
+pub fn BlindState::new(
+  suite : CipherSuite,
+  mode : Mode,
+  blind : Bytes,
+  input : Bytes,
+  blinded_element : Bytes,
+) -> BlindState {
+  { suite, mode, blind, input, blinded_element, }
+}
+
+///|
+/// Explicit accessor for the client blind scalar.
+pub fn BlindState::blind(self : BlindState) -> Bytes {
+  self.blind
+}
+
+///|
+/// Explicit accessor for the client input message.
+pub fn BlindState::input(self : BlindState) -> Bytes {
+  self.input
 }
 
 ///|

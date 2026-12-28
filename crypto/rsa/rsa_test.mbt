@@ -76,8 +76,18 @@ test "RFC 9474 A.3 RSABSSA-SHA384-PSS-Deterministic vector" {
   let (blinded, inv) = @rsa.rsabssa_blind_with_randomness(pk, msg, salt, r)
   assert_eq(blinded, expected_blinded)
   assert_eq(inv, expected_inv)
-  let blind_sig = @rsa.rsabssa_blind_sign(sk, expected_blinded)
+  let blind_sig = @rsa.rsabssa_blind_sign(
+    sk,
+    expected_blinded,
+    @kdf.Drbg::from_seed(b"rsa-vector"),
+  )
   assert_eq(blind_sig, expected_blind_sig)
+  let blind_sig_alt = @rsa.rsabssa_blind_sign(
+    sk,
+    expected_blinded,
+    @kdf.Drbg::from_seed(b"rsa-vector-alt"),
+  )
+  assert_eq(blind_sig_alt, expected_blind_sig)
   let sig = @rsa.rsabssa_finalize(pk, msg, blind_sig, inv, 48)
   assert_eq(sig, expected_sig)
   assert_true(@rsa.rsabssa_verify(pk, msg, sig, 48))
@@ -137,7 +147,11 @@ test "RFC 9474 A.4 RSABSSA-SHA384-PSSZERO-Deterministic vector" {
   let (blinded, inv) = @rsa.rsabssa_blind_with_randomness(pk, msg, salt, r)
   assert_eq(blinded, expected_blinded)
   assert_eq(inv, expected_inv)
-  let blind_sig = @rsa.rsabssa_blind_sign(sk, expected_blinded)
+  let blind_sig = @rsa.rsabssa_blind_sign(
+    sk,
+    expected_blinded,
+    @kdf.Drbg::from_seed(b"rsa-vector"),
+  )
   assert_eq(blind_sig, expected_blind_sig)
   let sig = @rsa.rsabssa_finalize(pk, msg, blind_sig, inv, 0)
   assert_eq(sig, expected_sig)

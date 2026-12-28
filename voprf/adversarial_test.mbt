@@ -84,7 +84,13 @@ test "adversarial 02: non-canonical Ristretto255 elements rejected across OPRF/V
   ]
   for bad in bad_elems {
     let r1 = try {
-      ignore(@voprf.oprf_blind_evaluate(@voprf.Ristretto255Sha512, kp.sk, bad))
+      ignore(
+        @voprf.oprf_blind_evaluate(
+          @voprf.Ristretto255Sha512,
+          kp.secret_key(),
+          bad,
+        ),
+      )
       false
     } catch {
       @voprf.InvalidElement => true
@@ -95,7 +101,7 @@ test "adversarial 02: non-canonical Ristretto255 elements rejected across OPRF/V
       ignore(
         @voprf.voprf_blind_evaluate(
           @voprf.Ristretto255Sha512,
-          kp.sk,
+          kp.secret_key(),
           kp.pk,
           [bad],
           b"seed",
@@ -111,7 +117,7 @@ test "adversarial 02: non-canonical Ristretto255 elements rejected across OPRF/V
       ignore(
         @voprf.poprf_blind_evaluate(
           @voprf.Ristretto255Sha512,
-          kp.sk,
+          kp.secret_key(),
           kp.pk,
           [bad],
           b"ctx",
@@ -149,7 +155,9 @@ test "adversarial 03: invalid P-256 points (0x00, 0x04 uncompressed, X>=p, off-c
   ]
   for bad in bad_pts {
     let r1 = try {
-      ignore(@voprf.oprf_blind_evaluate(@voprf.P256Sha256, kp.sk, bad))
+      ignore(
+        @voprf.oprf_blind_evaluate(@voprf.P256Sha256, kp.secret_key(), bad),
+      )
       false
     } catch {
       @voprf.InvalidElement => true
@@ -160,7 +168,7 @@ test "adversarial 03: invalid P-256 points (0x00, 0x04 uncompressed, X>=p, off-c
       ignore(
         @voprf.voprf_blind_evaluate(
           @voprf.P256Sha256,
-          kp.sk,
+          kp.secret_key(),
           kp.pk,
           [bad],
           b"seed",
@@ -184,7 +192,13 @@ test "adversarial 04: Ristretto255 identity element (32 zero bytes) strictly rej
   )
   let id32 = Bytes::make(32, b'\x00')
   let r1 = try {
-    ignore(@voprf.oprf_blind_evaluate(@voprf.Ristretto255Sha512, kp.sk, id32))
+    ignore(
+      @voprf.oprf_blind_evaluate(
+        @voprf.Ristretto255Sha512,
+        kp.secret_key(),
+        id32,
+      ),
+    )
     false
   } catch {
     @voprf.InvalidElement => true
@@ -204,7 +218,7 @@ test "adversarial 04: Ristretto255 identity element (32 zero bytes) strictly rej
     ignore(
       @voprf.voprf_blind_evaluate(
         @voprf.Ristretto255Sha512,
-        kp.sk,
+        kp.secret_key(),
         id32,
         [st.blinded_element],
         b"seed",
@@ -298,7 +312,7 @@ test "adversarial 07: VOPRF DLEQ proof c single-bit flip rejected on both suites
     let st = @voprf.voprf_blind(suite, b"secret-token", b"blind-seed")
     let (evals, proof) = @voprf.voprf_blind_evaluate(
       suite,
-      kp.sk,
+      kp.secret_key(),
       kp.pk,
       [st.blinded_element],
       b"proof-seed",
@@ -325,7 +339,7 @@ test "adversarial 08: VOPRF DLEQ proof s single-bit flip rejected on both suites
     let st = @voprf.voprf_blind(suite, b"secret-token", b"blind-seed")
     let (evals, proof) = @voprf.voprf_blind_evaluate(
       suite,
-      kp.sk,
+      kp.secret_key(),
       kp.pk,
       [st.blinded_element],
       b"proof-seed",
@@ -358,7 +372,7 @@ test "adversarial 09: POPRF DLEQ proof c and s single-bit flips rejected on both
     let st = @voprf.poprf_blind(suite, b"private-input", b"blind-seed")
     let (evals, proof) = @voprf.poprf_blind_evaluate(
       suite,
-      kp.sk,
+      kp.secret_key(),
       kp.pk,
       [st.blinded_element],
       info,
@@ -388,7 +402,7 @@ test "adversarial 10: batched VOPRF rejects tampering with a single evaluated el
     let s2 = @voprf.voprf_blind(suite, b"item-2", b"seed-2")
     let (evals, proof) = @voprf.voprf_blind_evaluate(
       suite,
-      kp.sk,
+      kp.secret_key(),
       kp.pk,
       [s0.blinded_element, s1.blinded_element, s2.blinded_element],
       b"pseed",
@@ -421,7 +435,7 @@ test "adversarial 11: batched POPRF rejects tampering with a single evaluated el
     let s2 = @voprf.poprf_blind(suite, b"tok-2", b"seed-2")
     let (evals, proof) = @voprf.poprf_blind_evaluate(
       suite,
-      kp.sk,
+      kp.secret_key(),
       kp.pk,
       [s0.blinded_element, s1.blinded_element, s2.blinded_element],
       info,
@@ -453,7 +467,7 @@ test "adversarial 12: POPRF public info substitution attack rejected" {
     let st = @voprf.poprf_blind(suite, b"msg", b"seed")
     let (evals, proof) = @voprf.poprf_blind_evaluate(
       suite,
-      kp.sk,
+      kp.secret_key(),
       kp.pk,
       [st.blinded_element],
       b"tier=free",
@@ -478,7 +492,7 @@ test "adversarial 13: VOPRF and POPRF verification with wrong server public key 
     let st_v = @voprf.voprf_blind(suite, b"msg", b"seed")
     let (ev_v, pf_v) = @voprf.voprf_blind_evaluate(
       suite,
-      kp1.sk,
+      kp1.secret_key(),
       kp1.pk,
       [st_v.blinded_element],
       b"r",
@@ -494,7 +508,7 @@ test "adversarial 13: VOPRF and POPRF verification with wrong server public key 
     let st_p = @voprf.poprf_blind(suite, b"msg", b"seed")
     let (ev_p, pf_p) = @voprf.poprf_blind_evaluate(
       suite,
-      kp1.sk,
+      kp1.secret_key(),
       kp1.pk,
       [st_p.blinded_element],
       b"info",
@@ -528,7 +542,7 @@ test "adversarial 14: server blind_evaluate rejects mismatched (sk, pk) key pair
     ignore(
       @voprf.voprf_blind_evaluate(
         @voprf.P256Sha256,
-        kp1.sk,
+        kp1.secret_key(),
         kp2.pk,
         [st.blinded_element],
         b"r",
@@ -544,7 +558,7 @@ test "adversarial 14: server blind_evaluate rejects mismatched (sk, pk) key pair
     ignore(
       @voprf.poprf_blind_evaluate(
         @voprf.P256Sha256,
-        kp1.sk,
+        kp1.secret_key(),
         kp2.pk,
         [st.blinded_element],
         b"info",
@@ -566,17 +580,21 @@ test "adversarial 15: cross-Mode confusion between OPRF, VOPRF, and POPRF reject
   let st_oprf = @voprf.oprf_blind(suite, b"msg", b"s")
   let st_voprf = @voprf.voprf_blind(suite, b"msg", b"s")
   let st_poprf = @voprf.poprf_blind(suite, b"msg", b"s")
-  let ev_o = @voprf.oprf_blind_evaluate(suite, kp.sk, st_oprf.blinded_element)
+  let ev_o = @voprf.oprf_blind_evaluate(
+    suite,
+    kp.secret_key(),
+    st_oprf.blinded_element,
+  )
   let (ev_v, pf_v) = @voprf.voprf_blind_evaluate(
     suite,
-    kp.sk,
+    kp.secret_key(),
     kp.pk,
     [st_voprf.blinded_element],
     b"r",
   )
   let (ev_p, pf_p) = @voprf.poprf_blind_evaluate(
     suite,
-    kp.sk,
+    kp.secret_key(),
     kp.pk,
     [st_poprf.blinded_element],
     b"info",
@@ -622,7 +640,7 @@ test "adversarial 16: cross-Suite mixing inside a batch rejected with ModeMismat
   let st_p = @voprf.voprf_blind(@voprf.P256Sha256, b"m2", b"s2")
   let (ev_r, pf_r) = @voprf.voprf_blind_evaluate(
     @voprf.Ristretto255Sha512,
-    kp_r.sk,
+    kp_r.secret_key(),
     kp_r.pk,
     [st_r.blinded_element],
     b"r",
@@ -677,7 +695,7 @@ test "adversarial 17: empty batch rejected across VOPRF and POPRF" {
     ignore(
       @voprf.voprf_blind_evaluate(
         @voprf.Ristretto255Sha512,
-        kp.sk,
+        kp.secret_key(),
         kp.pk,
         [],
         b"s",
@@ -701,7 +719,7 @@ test "adversarial 17: empty batch rejected across VOPRF and POPRF" {
     ignore(
       @voprf.poprf_blind_evaluate(
         @voprf.Ristretto255Sha512,
-        kp.sk,
+        kp.secret_key(),
         kp.pk,
         [],
         b"info",
@@ -735,7 +753,7 @@ test "adversarial 18: batch length mismatch rejected in voprf_finalize_batch and
   let s1 = @voprf.voprf_blind(@voprf.P256Sha256, b"b", b"s1")
   let (evals, pf) = @voprf.voprf_blind_evaluate(
     @voprf.P256Sha256,
-    kp.sk,
+    kp.secret_key(),
     kp.pk,
     [s0.blinded_element],
     b"r",
@@ -752,7 +770,7 @@ test "adversarial 18: batch length mismatch rejected in voprf_finalize_batch and
   let p1 = @voprf.poprf_blind(@voprf.P256Sha256, b"b", b"s1")
   let (pevals, ppf) = @voprf.poprf_blind_evaluate(
     @voprf.P256Sha256,
-    kp.sk,
+    kp.secret_key(),
     kp.pk,
     [p0.blinded_element],
     b"info",
@@ -886,13 +904,13 @@ test "adversarial 22: blinding unlinkability and Finalize == FullEvaluate equiva
     assert_true(st0_a.blinded_element != st0_b.blinded_element)
     let out0_a = @voprf.oprf_finalize(
       st0_a,
-      @voprf.oprf_blind_evaluate(suite, kp0.sk, st0_a.blinded_element),
+      @voprf.oprf_blind_evaluate(suite, kp0.secret_key(), st0_a.blinded_element),
     )
     let out0_b = @voprf.oprf_finalize(
       st0_b,
-      @voprf.oprf_blind_evaluate(suite, kp0.sk, st0_b.blinded_element),
+      @voprf.oprf_blind_evaluate(suite, kp0.secret_key(), st0_b.blinded_element),
     )
-    let full0 = @voprf.oprf_full_evaluate(suite, kp0.sk, input)
+    let full0 = @voprf.oprf_full_evaluate(suite, kp0.secret_key(), input)
     assert_eq(out0_a, full0)
     assert_eq(out0_b, full0)
     // VOPRF
@@ -902,13 +920,13 @@ test "adversarial 22: blinding unlinkability and Finalize == FullEvaluate equiva
     assert_true(st1_a.blinded_element != st1_b.blinded_element)
     let (ev1, pf1) = @voprf.voprf_blind_evaluate(
       suite,
-      kp1.sk,
+      kp1.secret_key(),
       kp1.pk,
       [st1_a.blinded_element, st1_b.blinded_element],
       b"r1",
     )
     let outs1 = @voprf.voprf_finalize_batch([st1_a, st1_b], kp1.pk, ev1, pf1)
-    let full1 = @voprf.voprf_full_evaluate(suite, kp1.sk, input)
+    let full1 = @voprf.voprf_full_evaluate(suite, kp1.secret_key(), input)
     assert_eq(outs1[0], full1)
     assert_eq(outs1[1], full1)
     // POPRF
@@ -923,7 +941,7 @@ test "adversarial 22: blinding unlinkability and Finalize == FullEvaluate equiva
     assert_true(st2_a.blinded_element != st2_b.blinded_element)
     let (ev2, pf2) = @voprf.poprf_blind_evaluate(
       suite,
-      kp2.sk,
+      kp2.secret_key(),
       kp2.pk,
       [st2_a.blinded_element, st2_b.blinded_element],
       info,
@@ -936,7 +954,7 @@ test "adversarial 22: blinding unlinkability and Finalize == FullEvaluate equiva
       info,
       pf2,
     )
-    let full2 = @voprf.poprf_full_evaluate(suite, kp2.sk, input, info)
+    let full2 = @voprf.poprf_full_evaluate(suite, kp2.secret_key(), input, info)
     assert_eq(outs2[0], full2)
     assert_eq(outs2[1], full2)
     // Domain separation: outputs differ across OPRF / VOPRF / POPRF
@@ -958,14 +976,14 @@ test "adversarial 23: hedged DLEQ nonce prevents Chaum-Pedersen sk recovery unde
   let st_r2 = @voprf.voprf_blind(@voprf.Ristretto255Sha512, b"msg-2", b"b2")
   let (ev_r1, pf_r1) = @voprf.voprf_blind_evaluate(
     @voprf.Ristretto255Sha512,
-    kp_r.sk,
+    kp_r.secret_key(),
     kp_r.pk,
     [st_r1.blinded_element],
     reused_seed,
   )
   let (ev_r2, pf_r2) = @voprf.voprf_blind_evaluate(
     @voprf.Ristretto255Sha512,
-    kp_r.sk,
+    kp_r.secret_key(),
     kp_r.pk,
     [st_r2.blinded_element],
     reused_seed,
@@ -978,7 +996,7 @@ test "adversarial 23: hedged DLEQ nonce prevents Chaum-Pedersen sk recovery unde
   let s1_r = @r255.Scalar::from_bytes_canonical(pf_r1.s)
   let c2_r = @r255.Scalar::from_bytes_canonical(pf_r2.c)
   let s2_r = @r255.Scalar::from_bytes_canonical(pf_r2.s)
-  let sk_r = @r255.Scalar::from_bytes_canonical(kp_r.sk)
+  let sk_r = @r255.Scalar::from_bytes_canonical(kp_r.secret_key())
   let recovered_r = s1_r.sub(s2_r).mul(c2_r.sub(c1_r).invert())
   assert_true(recovered_r != sk_r)
   // 2. VOPRF & POPRF on P-256: same seed across distinct elements and distinct info
@@ -991,14 +1009,14 @@ test "adversarial 23: hedged DLEQ nonce prevents Chaum-Pedersen sk recovery unde
   let st_p2 = @voprf.voprf_blind(@voprf.P256Sha256, b"msg-2", b"b2")
   let (ev_p1, pf_p1) = @voprf.voprf_blind_evaluate(
     @voprf.P256Sha256,
-    kp_p.sk,
+    kp_p.secret_key(),
     kp_p.pk,
     [st_p1.blinded_element],
     reused_seed,
   )
   let (ev_p2, pf_p2) = @voprf.voprf_blind_evaluate(
     @voprf.P256Sha256,
-    kp_p.sk,
+    kp_p.secret_key(),
     kp_p.pk,
     [st_p2.blinded_element],
     reused_seed,
@@ -1010,14 +1028,14 @@ test "adversarial 23: hedged DLEQ nonce prevents Chaum-Pedersen sk recovery unde
   let s1_p = @p256.Scalar::from_bytes_canonical(pf_p1.s)
   let c2_p = @p256.Scalar::from_bytes_canonical(pf_p2.c)
   let s2_p = @p256.Scalar::from_bytes_canonical(pf_p2.s)
-  let sk_p = @p256.Scalar::from_bytes_canonical(kp_p.sk)
+  let sk_p = @p256.Scalar::from_bytes_canonical(kp_p.secret_key())
   let recovered_p = s1_p.sub(s2_p).mul(c2_p.sub(c1_p).invert())
   assert_true(recovered_p != sk_p)
   // 3. POPRF with same blinded element, same seed, different public info -> distinct nonces
   let st_pop = @voprf.poprf_blind(@voprf.P256Sha256, b"same-msg", b"b3")
   let (ev_i1, pf_i1) = @voprf.poprf_blind_evaluate(
     @voprf.P256Sha256,
-    kp_p.sk,
+    kp_p.secret_key(),
     kp_p.pk,
     [st_pop.blinded_element],
     b"info-A",
@@ -1025,7 +1043,7 @@ test "adversarial 23: hedged DLEQ nonce prevents Chaum-Pedersen sk recovery unde
   )
   let (ev_i2, pf_i2) = @voprf.poprf_blind_evaluate(
     @voprf.P256Sha256,
-    kp_p.sk,
+    kp_p.secret_key(),
     kp_p.pk,
     [st_pop.blinded_element],
     b"info-B",
@@ -1081,7 +1099,7 @@ test "adversarial 24: empty seed rejected with InvalidInput and validate_public_
       ignore(
         @voprf.voprf_blind_evaluate(
           suite,
-          kp.sk,
+          kp.secret_key(),
           kp.pk,
           [st_v.blinded_element],
           b"",
@@ -1098,7 +1116,7 @@ test "adversarial 24: empty seed rejected with InvalidInput and validate_public_
       ignore(
         @voprf.poprf_blind_evaluate(
           suite,
-          kp.sk,
+          kp.secret_key(),
           kp.pk,
           [st_p.blinded_element],
           b"info",

@@ -437,7 +437,7 @@ pub fn Issuer::new(
     raise VoprfFailed("key pair suite mismatch")
   }
   // Verify sk/pk consistency
-  let derived_pk = @voprf.public_key_from_sk(suite, key_pair.sk) catch {
+  let derived_pk = @voprf.public_key_from_sk(suite, key_pair.secret_key()) catch {
     err => raise VoprfFailed(voprf_err_str(err))
   }
   if !@ct.ct_eq(derived_pk, key_pair.pk) {
@@ -516,7 +516,7 @@ pub fn Issuer::issue_batch(
   }
   @voprf.voprf_blind_evaluate(
     self.key_pair.suite,
-    self.key_pair.sk,
+    self.key_pair.secret_key(),
     self.key_pair.pk,
     blinded,
     seed,
@@ -567,7 +567,7 @@ pub fn Issuer::verify_and_redeem(
   )
   let expected_auth = @voprf.voprf_full_evaluate(
     self.key_pair.suite,
-    self.key_pair.sk,
+    self.key_pair.secret_key(),
     token_input,
   ) catch {
     err => raise VoprfFailed(voprf_err_str(err))

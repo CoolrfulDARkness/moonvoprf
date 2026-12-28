@@ -70,7 +70,7 @@ fn[S, E] adv_round1_commit_subset(
   let comm_list : Array[@frost.CommitmentEntry[E]] = []
   for i = 0; i < signer_ids.length(); i = i + 1 {
     let kp = key_packages[signer_ids[i] - 1]
-    let (nonces, comms) = match @frost.commit(ops, kp.signing_share, drbg) {
+    let (nonces, comms) = match @frost.commit(ops, kp.signing_share(), drbg) {
       Ok(v) => v
       Err(e) => abort("commit failed: \{e}")
     }
@@ -468,7 +468,7 @@ fn[S, E] check_insufficient_shares_combine(
   match
     @frost.secret_share_combine(
       ops,
-      [(1, kps[0].signing_share), (2, kps[1].signing_share)],
+      [(1, kps[0].signing_share()), (2, kps[1].signing_share())],
       3,
     ) {
     Err(@frost.FrostError::InsufficientParticipants(actual, needed)) => {
@@ -582,11 +582,11 @@ fn[S, E] check_invalid_participant_ids(
 ) -> Unit raise {
   let (kps, pub_pkg, vss_comm) = adv_setup_dealer(ops, 3, 2, "\{tag}-dealer")
   let drbg = @frost.drbg_from_seed(@kdf.ascii_bytes("\{tag}-drbg"))
-  let (_, c1) = match @frost.commit(ops, kps[0].signing_share, drbg) {
+  let (_, c1) = match @frost.commit(ops, kps[0].signing_share(), drbg) {
     Ok(v) => v
     Err(e) => fail("\{tag}: commit failed: \{e}")
   }
-  let (_, c2) = match @frost.commit(ops, kps[1].signing_share, drbg) {
+  let (_, c2) = match @frost.commit(ops, kps[1].signing_share(), drbg) {
     Ok(v) => v
     Err(e) => fail("\{tag}: commit failed: \{e}")
   }
@@ -626,11 +626,11 @@ fn[S, E] check_invalid_participant_ids(
     is Err(@frost.FrostError::InvalidParticipantId(-1)),
   )
   assert_eq(
-    @frost.vss_verify(ops, 0, kps[0].signing_share, vss_comm),
+    @frost.vss_verify(ops, 0, kps[0].signing_share(), vss_comm),
     Err(@frost.FrostError::InvalidParticipantId(0)),
   )
   assert_eq(
-    @frost.vss_verify(ops, -1, kps[0].signing_share, vss_comm),
+    @frost.vss_verify(ops, -1, kps[0].signing_share(), vss_comm),
     Err(@frost.FrostError::InvalidParticipantId(-1)),
   )
   assert_true(
@@ -970,11 +970,13 @@ fn[S, E] check_dkg_r2_forged_share(
   for i = 0; i < inboxes[0].length(); i = i + 1 {
     let pkg = inboxes[0][i]
     if pkg.sender == 3 {
-      bad_inbox.push({
-        sender: pkg.sender,
-        receiver: pkg.receiver,
-        secret_share: (ops.scalar_add)(pkg.secret_share, (ops.scalar_one)()),
-      })
+      bad_inbox.push(
+        @frost.DkgRound2Package::new(
+          pkg.sender,
+          pkg.receiver,
+          (ops.scalar_add)(pkg.secret_share(), (ops.scalar_one)()),
+        ),
+      )
     } else {
       bad_inbox.push(pkg)
     }
@@ -1004,11 +1006,13 @@ fn[S, E] check_dkg_r2_multi_cheaters(
   for i = 0; i < inboxes[0].length(); i = i + 1 {
     let pkg = inboxes[0][i]
     if pkg.sender == 2 || pkg.sender == 4 {
-      bad_inbox.push({
-        sender: pkg.sender,
-        receiver: pkg.receiver,
-        secret_share: (ops.scalar_add)(pkg.secret_share, (ops.scalar_one)()),
-      })
+      bad_inbox.push(
+        @frost.DkgRound2Package::new(
+          pkg.sender,
+          pkg.receiver,
+          (ops.scalar_add)(pkg.secret_share(), (ops.scalar_one)()),
+        ),
+      )
     } else {
       bad_inbox.push(pkg)
     }
@@ -1035,10 +1039,10 @@ fn[S, E] check_feldman_vss_tampered_share(
   for i = 0; i < kps.length(); i = i + 1 {
     let kp = kps[i]
     assert_eq(
-      @frost.vss_verify(ops, kp.identifier, kp.signing_share, vss_comm),
+      @frost.vss_verify(ops, kp.identifier, kp.signing_share(), vss_comm),
       Ok(true),
     )
-    let bad_share = (ops.scalar_add)(kp.signing_share, (ops.scalar_one)())
+    let bad_share = (ops.scalar_add)(kp.signing_share(), (ops.scalar_one)())
     assert_eq(
       @frost.vss_verify(ops, kp.identifier, bad_share, vss_comm),
       Ok(false),
@@ -1291,7 +1295,7 @@ fn[S, E] check_dkg_part3_split_view_r1_substitution(
   ]
   let forged_r2_for_p1 : Array[@frost.DkgRound2Package[S]] = [
     p2_to_p1,
-    { sender: 3, receiver: 1, secret_share: (ops.scalar_zero)(), },
+    @frost.DkgRound2Package::new(3, 1, (ops.scalar_zero)()),
   ]
   assert_true(
     @frost.dkg_part3(ops, p1_r2_sec, substituted_r1, forged_r2_for_p1)
@@ -1629,14 +1633,14 @@ fn[S, E] check_dkg_malformed_packages_and_r1_dos(
   )
   assert_true(
     @frost.dkg_part3(ops, p1_r2_sec, r1_pkgs, [
-      { sender: 2, receiver: 3, secret_share: p2_to_p1.secret_share, },
+      @frost.DkgRound2Package::new(2, 3, p2_to_p1.secret_share()),
       p3_to_p1,
     ])
     is Err(@frost.FrostError::InvalidParticipantId(3)),
   )
   assert_true(
     @frost.dkg_part3(ops, p1_r2_sec, r1_pkgs, [
-      { sender: 1, receiver: 1, secret_share: p2_to_p1.secret_share, },
+      @frost.DkgRound2Package::new(1, 1, p2_to_p1.secret_share()),
       p3_to_p1,
     ])
     is Err(@frost.FrostError::InvalidParticipantId(1)),
@@ -1757,7 +1761,7 @@ fn[S, E] check_sign_overflow_and_prime_order_edges(
   assert_true(
     @frost.nonce_generate_with_randomness(
       ops,
-      kps[0].signing_share,
+      kps[0].signing_share(),
       Bytes::make(31, b'\x42'),
     )
     is Err(@frost.FrostError::InvalidParameters(_)),

@@ -10,7 +10,7 @@ fn[S, E] make_signing_round(
   let comm_list : Array[@frost.CommitmentEntry[E]] = []
   for i = 0; i < signer_indices.length(); i = i + 1 {
     let kp = key_packages[signer_indices[i]]
-    let (nonces, comms) = @frost.commit(ops, kp.signing_share, drbg).unwrap()
+    let (nonces, comms) = @frost.commit(ops, kp.signing_share(), drbg).unwrap()
     nonces_list.push(nonces)
     comm_list.push({ identifier: kp.identifier, commitments: comms, })
   }
@@ -73,8 +73,8 @@ test "proactive refresh: ristretto255 2-of-3 keeps group key and invalidates old
   let new_pub = new_pub_opt.unwrap()
   assert_eq((ops.element_eq)(new_pub.verifying_key, old_group_pk), true)
   for i = 0; i < 3; i = i + 1 {
-    let old_share = kps[i].signing_share
-    let new_share = new_kps[i].signing_share
+    let old_share = kps[i].signing_share()
+    let new_share = new_kps[i].signing_share()
     assert_eq((ops.scalar_eq)(old_share, new_share), false)
   }
 
@@ -101,8 +101,8 @@ test "proactive refresh: ristretto255 2-of-3 keeps group key and invalidates old
 
   // Mixing a stale share from epoch 0 with a refreshed share from epoch 1
   // cannot produce a valid signature.
-  let (n_old, c_old) = @frost.commit(ops, kps[0].signing_share, drbg).unwrap()
-  let (n_new, c_new) = @frost.commit(ops, new_kps[2].signing_share, drbg).unwrap()
+  let (n_old, c_old) = @frost.commit(ops, kps[0].signing_share(), drbg).unwrap()
+  let (n_new, c_new) = @frost.commit(ops, new_kps[2].signing_share(), drbg).unwrap()
   let mixed_comms : Array[@frost.CommitmentEntry[_]] = [
     { identifier: 1, commitments: c_old, },
     { identifier: 3, commitments: c_new, },
@@ -141,11 +141,13 @@ test "proactive refresh: tampered round2 share triggers CheaterDetected" {
     if all_r2[j].receiver == 1 {
       let pkg = all_r2[j]
       if pkg.sender == 2 {
-        received.push({
-          sender: pkg.sender,
-          receiver: pkg.receiver,
-          secret_share: (ops.scalar_add)(pkg.secret_share, (ops.scalar_one)()),
-        })
+        received.push(
+          @frost.RefreshRound2Package::new(
+            pkg.sender,
+            pkg.receiver,
+            (ops.scalar_add)(pkg.secret_share(), (ops.scalar_one)()),
+          ),
+        )
       } else {
         received.push(pkg)
       }
@@ -234,8 +236,8 @@ test "dynamic resharing: ristretto255 2-of-3 to 3-of-5 preserves group key" {
   )
 
   // A 2-of-5 quorum is below the new threshold and must be rejected.
-  let (sn0, sc0) = @frost.commit(ops, new_kps[0].signing_share, drbg).unwrap()
-  let (_sn1, sc1) = @frost.commit(ops, new_kps[1].signing_share, drbg).unwrap()
+  let (sn0, sc0) = @frost.commit(ops, new_kps[0].signing_share(), drbg).unwrap()
+  let (_sn1, sc1) = @frost.commit(ops, new_kps[1].signing_share(), drbg).unwrap()
   let small_comms : Array[@frost.CommitmentEntry[_]] = [
     { identifier: 1, commitments: sc0, },
     { identifier: 2, commitments: sc1, },
@@ -285,11 +287,13 @@ test "dynamic resharing: tampered round2 share triggers CheaterDetected" {
     if all_r2[j].receiver == 1 {
       let pkg = all_r2[j]
       if pkg.sender == 3 {
-        received.push({
-          sender: pkg.sender,
-          receiver: pkg.receiver,
-          secret_share: (ops.scalar_add)(pkg.secret_share, (ops.scalar_one)()),
-        })
+        received.push(
+          @frost.ReshareRound2Package::new(
+            pkg.sender,
+            pkg.receiver,
+            (ops.scalar_add)(pkg.secret_share(), (ops.scalar_one)()),
+          ),
+        )
       } else {
         received.push(pkg)
       }
@@ -409,7 +413,7 @@ test "rogue resharing: reshare_part3 rejects insufficient old participants and f
     let x = (ops.scalar_from_u32)(id.reinterpret_as_uint())
     let share = @frost.polynomial_evaluate(ops, x, coeffs)
     if id == 1 {
-      received_one.push({ sender: 1, receiver: 1, secret_share: share, })
+      received_one.push(@frost.ReshareRound2Package::new(1, 1, share))
     }
   }
   let one_dealer = @frost.reshare_part3(
@@ -430,7 +434,7 @@ test "rogue resharing: reshare_part3 rejects insufficient old participants and f
   for sender = 1; sender <= 2; sender = sender + 1 {
     let x = (ops.scalar_from_u32)(1U)
     let share = @frost.polynomial_evaluate(ops, x, coeffs)
-    received_two.push({ sender, receiver: 1, secret_share: share, })
+    received_two.push(@frost.ReshareRound2Package::new(sender, 1, share))
   }
   let forged_key = @frost.reshare_part3(
     ops, 1, 5, 3, old_pub, r1_two, received_two,
@@ -559,16 +563,16 @@ test "Debug redaction for confidential FROST packages" {
   }
   let (_, r2_out) = @frost.refresh_part2(ops, r1_secrets[0], r1_packages).unwrap()
   assert_true(@debug.to_string(r2_out[0]).contains("<redacted>"))
-  let dkg_pkg : @frost.DkgRound2Package[_] = {
-    sender: 1,
-    receiver: 2,
-    secret_share: (ops.scalar_one)(),
-  }
+  let dkg_pkg : @frost.DkgRound2Package[_] = @frost.DkgRound2Package::new(
+    1,
+    2,
+    (ops.scalar_one)(),
+  )
   assert_true(@debug.to_string(dkg_pkg).contains("<redacted>"))
-  let reshare_pkg : @frost.ReshareRound2Package[_] = {
-    sender: 1,
-    receiver: 2,
-    secret_share: (ops.scalar_one)(),
-  }
+  let reshare_pkg : @frost.ReshareRound2Package[_] = @frost.ReshareRound2Package::new(
+    1,
+    2,
+    (ops.scalar_one)(),
+  )
   assert_true(@debug.to_string(reshare_pkg).contains("<redacted>"))
 }

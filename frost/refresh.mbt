@@ -36,7 +36,25 @@ struct RefreshRound1Secret[S] {
 pub(all) struct RefreshRound2Package[S] {
   sender : Int32
   receiver : Int32
-  secret_share : S
+  priv secret_share : S
+}
+
+///|
+/// Explicit accessor for the refresh Round 2 secret share.
+pub fn[S] RefreshRound2Package::secret_share(
+  self : RefreshRound2Package[S],
+) -> S {
+  self.secret_share
+}
+
+///|
+/// Constructs a refresh Round 2 package from its wire fields.
+pub fn[S] RefreshRound2Package::new(
+  sender : Int32,
+  receiver : Int32,
+  secret_share : S,
+) -> RefreshRound2Package[S] {
+  { sender, receiver, secret_share, }
 }
 
 ///|

@@ -20,7 +20,7 @@ flowchart LR
 
 ---
 
-## 2. 最新全量三端实测结果（Windows AMD64, MoonBit `0.1.20261218` / `moonc 1.0.0-rc3`, MSVC 2022, `v0.5.0`）
+## 2. 最新全量三端实测结果（Windows AMD64, MoonBit `0.1.20261218` / `moonc 1.0.0-rc3`, MSVC 2022, `v0.6.0`）
 
 | 验证门禁 | 命令 | 实测结果 | 警告 / 失败 |
 | :--- | :--- | :--- | :---: |
@@ -35,9 +35,9 @@ flowchart LR
 | **7 阶段统一 CLI 演示** | `moon run --target wasm cmd/main` | **7 / 7 阶段全部 PASS**（覆盖 R255/P256/P384） | **0 / 0** |
 | **四协议 JS ESM 浏览器冒烟** | `moon build opaque/js_api --target js --release && node examples/web-demo/smoke.mjs` | **31 / 31 PASSED**（含 P384-SHA384 Privacy Pass） | **0 / 0** |
 | **零依赖 Node HTTP 网关冒烟** | `node examples/http-auth-demo/smoke_http.mjs` | **9 / 9 PASSED**（默认 P384-SHA384 Privacy Pass） | **0 / 0** |
-| **原生 MoonBit Async HTTP 网关** | `cd examples/async_auth_server && moon test --target native -d` | **3 / 3 PASSED**（`@0.5.0`，含 R255 OPAQUE + P-384 Privacy Pass） | **0 / 0** |
-| **外部消费端包验证** | `cd examples/consumer && moon test --target wasm -d && moon test --target js -d` | **4 / 4 PASSED**（`@0.5.0`，Wasm & JS，覆盖 R255/P256/P384） | **0 / 0** |
-| **23 项跨协议性能基准 & 产物体积** | `moon bench --target wasm/native bench` & `cmd/main` `.wasm` | **23 / 23 PASS** · Release `.wasm` **`192.4 KB`**（`197,026 B`，`b235055` RC3 实测；`v0.4.1` 基线 `220.0 KB` / `225,228 B`，详见 [`CONSTANT_TIME.md`](CONSTANT_TIME.md) §4） | **0 / 0** |
+| **原生 MoonBit Async HTTP 网关** | `cd examples/async_auth_server && moon test --target native -d` | **3 / 3 PASSED**（`@0.6.0`，含 R255 OPAQUE + P-384 Privacy Pass） | **0 / 0** |
+| **外部消费端包验证** | `cd examples/consumer && moon test --target wasm -d && moon test --target js -d` | **4 / 4 PASSED**（`@0.6.0`，Wasm & JS，覆盖 R255/P256/P384） | **0 / 0** |
+| **23 项跨协议性能基准 & 产物体积** | `moon bench --target wasm/native bench` & `cmd/main` `.wasm` | **23 / 23 PASS** · Release `.wasm` **`192.2 KB`**（`196,807 B`，`v0.6.0` RC3 3 轮实测；`opaque/js_api` `999,467 B`；`v0.4.1` 基线 `220.0 KB` / `225,228 B`，详见 [`CONSTANT_TIME.md`](CONSTANT_TIME.md) §4） | **0 / 0** |
 | **RFC 9578 A.2 Blind RSA 官方向量** | `moon test -p privacypass --target wasm -d` | **5 / 5 端到端逐字节 PASS**（另含随机签发/批量/PSSZERO 拒绝/跨类型/2041-bit/Debug 脱敏等 19 项） | **0 / 0** |
 | **RFC 9474 A.3/A.4 Blind RSA 官方向量** | `moon test -p crypto/rsa --target wasm -d` | **10 / 10 PASS**（含 A.3/A.4 向量、2041-bit 截断拒绝、DER 溢出、CRT 校验、PEM/SPKI 严格化、`limbs_cmp`） | **0 / 0** |
 | **FROST Refresh / Resharing / Batch 测试** | `moon test -p CoolrfulDARkness/moonvoprf/frost --target wasm -d` | **54 / 54 PASS**（含 Refresh/Resharing/Batch 与 rogue resharing/可预测种子/Debug 脱敏回归） | **0 / 0** |
@@ -158,4 +158,11 @@ moon bench --target wasm bench
 - **P3 其他**：`prime_order_verify` 拒绝 identity 公钥/R；CRT 私钥拒绝 `p=1`/不平衡素数；`limbs_cmp` 改为全 limb 无早退、`limbs_mod_inv` 结果无分支选择并清零关键中间秘密；`BlindRsaClient::finalize_batch` 增加 `>65535` 上限；`examples/frost_coordinator` 增加 verifying share 变化断言与 CI 任务；RSA 未实现随机化 blinding 的残余风险已记录于 `docs/CONSTANT_TIME.md` §5-D。
 - **P2-3 说明**：`KeyPair.sk`、`BlindState.blind/input`、`KeyPackage.signing_share` 与 DKG/Refresh/Reshare Round 2 包的 `secret_share` 为调用方持有的秘密字段，本轮仅脱敏 `Debug` 输出，未改为私有字段（避免破坏既有 API 与大量调用点）；已在 README 安全说明中明确。
 - **第二轮红队复审修复（2026-12-27）**：`limbs_half_mod` 进位选择改为无分支掩码；`Token` 增加脱敏 `Debug`；`examples/consumer` 与 `examples/async_auth_server` 的 pin 同步为 `@0.5.0`；`privacypass/rfc9578_a2_vectors_test.mbt` 原始控制字节改为转义；`THIRD_PARTY_NOTICES.md` 补充 RFC 9474 与 RFC 9578 A.2 归属；`examples/frost_coordinator` 通过 `moon fmt --check`；`docs/CONSTANT_TIME.md` 收窄清零声明并修正 `#valtype` 前瞻表述。
+
+### 5.5 v0.6.0 安全加固与基准重采（2026-12-28）
+
+- **RSA blinding**：`rsa_private_op_blinded` 实现 RFC 9474 §7.1 随机化 RSA blinding；`rsabssa_blind_sign` 与 `BlindRsaIssuer::issue`/`issue_batch` 新增 `@kdf.Drbg` 参数；新增不同 DRBG 下盲签结果一致性的回归测试。
+- **秘密字段封装**：`KeyPair.sk`、`BlindState.blind/input`、`KeyPackage.signing_share`、`DkgRound2Package.secret_share`、`RefreshRound2Package.secret_share`、`ReshareRound2Package.secret_share` 改为 `priv` 字段；新增显式访问器与 `BlindState::new`/`DkgRound2Package::new`/`RefreshRound2Package::new`/`ReshareRound2Package::new` 构造器。
+- **基准重采**：23 项基准在 RC3 下重跑 3 轮（Wasm / Native 各 3 次），更新 `docs/CONSTANT_TIME.md` §4 与 README。
+- **回归验证**：三端 **225/225 PASS**；RFC 9578 A.2 5/5、RFC 9474 A.3/A.4 10/10、FROST 54/54；`cmd/main` Release `.wasm` `196,807 B`、`opaque/js_api` `999,467 B`。
 ---

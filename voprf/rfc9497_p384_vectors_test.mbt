@@ -38,10 +38,10 @@ test "RFC 9497 official vectors: P384-SHA384 OPRF (Mode 0, A.4.1, 2 vectors)" {
     v_from_hex("74657374206b6579"),
   )
   assert_eq(
-    v_to_hex(kp.sk),
+    v_to_hex(kp.secret_key()),
     "dfe7ddc41a4646901184f2b432616c8ba6d452f9bcd0c4f75a5150ef2b2ed02ef40b8b92f60ae591bcabd72a6518f188",
   )
-  assert_eq(kp.pk, @voprf.public_key_from_sk(suite, kp.sk))
+  assert_eq(kp.pk, @voprf.public_key_from_sk(suite, kp.secret_key()))
   // Vector 1 (Batch=1)
   {
     let st = @voprf.oprf_blind_with_scalar(
@@ -55,7 +55,11 @@ test "RFC 9497 official vectors: P384-SHA384 OPRF (Mode 0, A.4.1, 2 vectors)" {
       v_to_hex(st.blinded_element),
       "02a36bc90e6db34096346eaf8b7bc40ee1113582155ad3797003ce614c835a874343701d3f2debbd80d97cbe45de6e5f1f",
     )
-    let ev = @voprf.oprf_blind_evaluate(suite, kp.sk, st.blinded_element)
+    let ev = @voprf.oprf_blind_evaluate(
+      suite,
+      kp.secret_key(),
+      st.blinded_element,
+    )
     assert_eq(
       v_to_hex(ev),
       "03af2a4fc94770d7a7bf3187ca9cc4faf3732049eded2442ee50fbddda58b70ae2999366f72498cdbc43e6f2fc184afe30",
@@ -65,7 +69,11 @@ test "RFC 9497 official vectors: P384-SHA384 OPRF (Mode 0, A.4.1, 2 vectors)" {
       v_to_hex(fin),
       "ed84ad3f31a552f0456e58935fcc0a3039db42e7f356dcb32aa6d487b6b815a07d5813641fb1398c03ddab5763874357",
     )
-    let full = @voprf.oprf_full_evaluate(suite, kp.sk, v_from_hex("00"))
+    let full = @voprf.oprf_full_evaluate(
+      suite,
+      kp.secret_key(),
+      v_from_hex("00"),
+    )
     assert_eq(full, fin)
   }
   // Vector 2 (Batch=1)
@@ -80,7 +88,11 @@ test "RFC 9497 official vectors: P384-SHA384 OPRF (Mode 0, A.4.1, 2 vectors)" {
     v_to_hex(st.blinded_element),
     "02def6f418e3484f67a124a2ce1bfb19de7a4af568ede6a1ebb2733882510ddd43d05f2b1ab5187936a55e50a847a8b900",
   )
-  let ev = @voprf.oprf_blind_evaluate(suite, kp.sk, st.blinded_element)
+  let ev = @voprf.oprf_blind_evaluate(
+    suite,
+    kp.secret_key(),
+    st.blinded_element,
+  )
   assert_eq(
     v_to_hex(ev),
     "034e9b9a2960b536f2ef47d8608b21597ba400d5abfa1825fd21c36b75f927f396bf3716c96129d1fa4a77fa1d479c8d7b",
@@ -92,7 +104,7 @@ test "RFC 9497 official vectors: P384-SHA384 OPRF (Mode 0, A.4.1, 2 vectors)" {
   )
   let full = @voprf.oprf_full_evaluate(
     suite,
-    kp.sk,
+    kp.secret_key(),
     v_from_hex("5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a"),
   )
   assert_eq(full, fin)
@@ -110,14 +122,14 @@ test "RFC 9497 official vectors: P384-SHA384 VOPRF (Mode 1, A.4.2, 3 vectors)" {
     v_from_hex("74657374206b6579"),
   )
   assert_eq(
-    v_to_hex(kp.sk),
+    v_to_hex(kp.secret_key()),
     "051646b9e6e7a71ae27c1e1d0b87b4381db6d3595eeeb1adb41579adbf992f4278f9016eafc944edaa2b43183581779d",
   )
   assert_eq(
     v_to_hex(kp.pk),
     "031d689686c611991b55f1a1d8f4305ccd6cb719446f660a30db61b7aa87b46acf59b7c0d4a9077b3da21c25dd482229a0",
   )
-  assert_eq(kp.pk, @voprf.public_key_from_sk(suite, kp.sk))
+  assert_eq(kp.pk, @voprf.public_key_from_sk(suite, kp.secret_key()))
   // Vector 1 (Batch=1)
   {
     let states : Array[@voprf.BlindState] = []
@@ -137,7 +149,7 @@ test "RFC 9497 official vectors: P384-SHA384 VOPRF (Mode 1, A.4.2, 3 vectors)" {
     blinded_els.push(st0.blinded_element)
     let (evals, proof) = @voprf.voprf_blind_evaluate_with_r(
       suite,
-      kp.sk,
+      kp.secret_key(),
       kp.pk,
       blinded_els,
       v_from_hex(
@@ -160,7 +172,7 @@ test "RFC 9497 official vectors: P384-SHA384 VOPRF (Mode 1, A.4.2, 3 vectors)" {
       "3333230886b562ffb8329a8be08fea8025755372817ec969d114d1203d026b4a622beab60220bf19078bca35a529b35c",
     )
     assert_eq(
-      @voprf.voprf_full_evaluate(suite, kp.sk, v_from_hex("00")),
+      @voprf.voprf_full_evaluate(suite, kp.secret_key(), v_from_hex("00")),
       fins[0],
     )
   }
@@ -183,7 +195,7 @@ test "RFC 9497 official vectors: P384-SHA384 VOPRF (Mode 1, A.4.2, 3 vectors)" {
     blinded_els.push(st0.blinded_element)
     let (evals, proof) = @voprf.voprf_blind_evaluate_with_r(
       suite,
-      kp.sk,
+      kp.secret_key(),
       kp.pk,
       blinded_els,
       v_from_hex(
@@ -208,7 +220,7 @@ test "RFC 9497 official vectors: P384-SHA384 VOPRF (Mode 1, A.4.2, 3 vectors)" {
     assert_eq(
       @voprf.voprf_full_evaluate(
         suite,
-        kp.sk,
+        kp.secret_key(),
         v_from_hex("5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a"),
       ),
       fins[0],
@@ -245,7 +257,7 @@ test "RFC 9497 official vectors: P384-SHA384 VOPRF (Mode 1, A.4.2, 3 vectors)" {
   blinded_els.push(st1.blinded_element)
   let (evals, proof) = @voprf.voprf_blind_evaluate_with_r(
     suite,
-    kp.sk,
+    kp.secret_key(),
     kp.pk,
     blinded_els,
     v_from_hex(
@@ -271,7 +283,10 @@ test "RFC 9497 official vectors: P384-SHA384 VOPRF (Mode 1, A.4.2, 3 vectors)" {
     v_to_hex(fins[0]),
     "3333230886b562ffb8329a8be08fea8025755372817ec969d114d1203d026b4a622beab60220bf19078bca35a529b35c",
   )
-  assert_eq(@voprf.voprf_full_evaluate(suite, kp.sk, v_from_hex("00")), fins[0])
+  assert_eq(
+    @voprf.voprf_full_evaluate(suite, kp.secret_key(), v_from_hex("00")),
+    fins[0],
+  )
   assert_eq(
     v_to_hex(fins[1]),
     "b91c70ea3d4d62ba922eb8a7d03809a441e1c3c7af915cbc2226f485213e895942cd0f8580e6d99f82221e66c40d274f",
@@ -279,7 +294,7 @@ test "RFC 9497 official vectors: P384-SHA384 VOPRF (Mode 1, A.4.2, 3 vectors)" {
   assert_eq(
     @voprf.voprf_full_evaluate(
       suite,
-      kp.sk,
+      kp.secret_key(),
       v_from_hex("5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a"),
     ),
     fins[1],
@@ -298,14 +313,14 @@ test "RFC 9497 official vectors: P384-SHA384 POPRF (Mode 2, A.4.3, 3 vectors)" {
     v_from_hex("74657374206b6579"),
   )
   assert_eq(
-    v_to_hex(kp.sk),
+    v_to_hex(kp.secret_key()),
     "5b2690d6954b8fbb159f19935d64133f12770c00b68422559c65431942d721ff79d47d7a75906c30b7818ec0f38b7fb2",
   )
   assert_eq(
     v_to_hex(kp.pk),
     "02f00f0f1de81e5d6cf18140d4926ffdc9b1898c48dc49657ae36eb1e45deb8b951aaf1f10c82d2eaa6d02aafa3f10d2b6",
   )
-  assert_eq(kp.pk, @voprf.public_key_from_sk(suite, kp.sk))
+  assert_eq(kp.pk, @voprf.public_key_from_sk(suite, kp.secret_key()))
   // Vector 1 (Batch=1)
   {
     let info = v_from_hex("7465737420696e666f")
@@ -326,7 +341,7 @@ test "RFC 9497 official vectors: P384-SHA384 POPRF (Mode 2, A.4.3, 3 vectors)" {
     blinded_els.push(st0.blinded_element)
     let (evals, proof) = @voprf.poprf_blind_evaluate_with_r(
       suite,
-      kp.sk,
+      kp.secret_key(),
       kp.pk,
       blinded_els,
       info,
@@ -356,7 +371,7 @@ test "RFC 9497 official vectors: P384-SHA384 POPRF (Mode 2, A.4.3, 3 vectors)" {
       "0188653cfec38119a6c7dd7948b0f0720460b4310e40824e048bf82a16527303ed449a08caf84272c3bbc972ede797df",
     )
     assert_eq(
-      @voprf.poprf_full_evaluate(suite, kp.sk, v_from_hex("00"), info),
+      @voprf.poprf_full_evaluate(suite, kp.secret_key(), v_from_hex("00"), info),
       fins[0],
     )
   }
@@ -380,7 +395,7 @@ test "RFC 9497 official vectors: P384-SHA384 POPRF (Mode 2, A.4.3, 3 vectors)" {
     blinded_els.push(st0.blinded_element)
     let (evals, proof) = @voprf.poprf_blind_evaluate_with_r(
       suite,
-      kp.sk,
+      kp.secret_key(),
       kp.pk,
       blinded_els,
       info,
@@ -412,7 +427,7 @@ test "RFC 9497 official vectors: P384-SHA384 POPRF (Mode 2, A.4.3, 3 vectors)" {
     assert_eq(
       @voprf.poprf_full_evaluate(
         suite,
-        kp.sk,
+        kp.secret_key(),
         v_from_hex("5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a"),
         info,
       ),
@@ -451,7 +466,7 @@ test "RFC 9497 official vectors: P384-SHA384 POPRF (Mode 2, A.4.3, 3 vectors)" {
   blinded_els.push(st1.blinded_element)
   let (evals, proof) = @voprf.poprf_blind_evaluate_with_r(
     suite,
-    kp.sk,
+    kp.secret_key(),
     kp.pk,
     blinded_els,
     info,
@@ -485,7 +500,7 @@ test "RFC 9497 official vectors: P384-SHA384 POPRF (Mode 2, A.4.3, 3 vectors)" {
     "0188653cfec38119a6c7dd7948b0f0720460b4310e40824e048bf82a16527303ed449a08caf84272c3bbc972ede797df",
   )
   assert_eq(
-    @voprf.poprf_full_evaluate(suite, kp.sk, v_from_hex("00"), info),
+    @voprf.poprf_full_evaluate(suite, kp.secret_key(), v_from_hex("00"), info),
     fins[0],
   )
   assert_eq(
@@ -495,7 +510,7 @@ test "RFC 9497 official vectors: P384-SHA384 POPRF (Mode 2, A.4.3, 3 vectors)" {
   assert_eq(
     @voprf.poprf_full_evaluate(
       suite,
-      kp.sk,
+      kp.secret_key(),
       v_from_hex("5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a"),
       info,
     ),

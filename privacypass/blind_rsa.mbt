@@ -119,10 +119,12 @@ pub fn BlindRsaIssuer::truncated_token_key_id(self : BlindRsaIssuer) -> Byte {
 
 ///|
 /// RFC 9578 §6.2: validates a Type `0x0002` `TokenRequest` and returns the
-/// 256-byte `BlindSign(skI, blinded_msg)` response.
+/// 256-byte `BlindSign(skI, blinded_msg)` response. `drbg` supplies the fresh
+/// RFC 9474 §7.1 blinding scalar for the private-key operation.
 pub fn BlindRsaIssuer::issue(
   self : BlindRsaIssuer,
   req : TokenRequest,
+  drbg : @kdf.Drbg,
 ) -> BlindRsaTokenResponse raise PrivacyPassError {
   if req.token_type != TOKEN_TYPE_BLIND_RSA {
     raise InvalidTokenType(req.token_type)
@@ -133,7 +135,7 @@ pub fn BlindRsaIssuer::issue(
   if req.blinded_msg.length() != BLIND_RSA_NK {
     raise InvalidLength(req.blinded_msg.length())
   }
-  let blind_sig = @rsa.rsabssa_blind_sign(self.sk, req.blinded_msg) catch {
+  let blind_sig = @rsa.rsabssa_blind_sign(self.sk, req.blinded_msg, drbg) catch {
     err => raise rsa_to_pp(err)
   }
   { blind_sig, }
@@ -143,6 +145,7 @@ pub fn BlindRsaIssuer::issue(
 pub fn BlindRsaIssuer::issue_batch(
   self : BlindRsaIssuer,
   reqs : Array[TokenRequest],
+  drbg : @kdf.Drbg,
 ) -> Array[BlindRsaTokenResponse] raise PrivacyPassError {
   if reqs.length() == 0 {
     raise EmptyBatch
@@ -152,7 +155,7 @@ pub fn BlindRsaIssuer::issue_batch(
   }
   let out : Array[BlindRsaTokenResponse] = Array(capacity=reqs.length())
   for i = 0; i < reqs.length(); i = i + 1 {
-    out.push(self.issue(reqs[i]))
+    out.push(self.issue(reqs[i], drbg))
   }
   out
 }

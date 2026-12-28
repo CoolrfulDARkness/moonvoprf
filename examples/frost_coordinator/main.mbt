@@ -174,7 +174,7 @@ fn[S, E] make_round(
   let comm_list : Array[@frost.CommitmentEntry[E]] = []
   for i = 0; i < signer_indices.length(); i = i + 1 {
     let kp = kps[signer_indices[i]]
-    let (nonces, comms) = @frost.commit(ops, kp.signing_share, drbg).unwrap()
+    let (nonces, comms) = @frost.commit(ops, kp.signing_share(), drbg).unwrap()
     nonces_list.push(nonces)
     comm_list.push({ identifier: kp.identifier, commitments: comms, })
   }

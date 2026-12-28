@@ -45,7 +45,7 @@ fn[S, E] run_threshold_signing(
   let comm_list : Array[@frost.CommitmentEntry[E]] = []
   for i = 0; i < signer_indices.length(); i = i + 1 {
     let kp = key_packages[signer_indices[i]]
-    let (nonces, comms) = match @frost.commit(ops, kp.signing_share, drbg) {
+    let (nonces, comms) = match @frost.commit(ops, kp.signing_share(), drbg) {
       Ok(v) => v
       Err(e) => return Err(e)
     }
@@ -156,15 +156,15 @@ test "RFC 9591 Appendix E.3: FROST(ristretto255, SHA-512) byte-for-byte vector" 
   )
   // Participant shares P1, P2, P3
   assert_eq(
-    @kdf.hex_encode((ops.serialize_scalar)(kps[0].signing_share)),
+    @kdf.hex_encode((ops.serialize_scalar)(kps[0].signing_share())),
     "5c3430d391552f6e60ecdc093ff9f6f4488756aa6cebdbad75a768010b8f830e",
   )
   assert_eq(
-    @kdf.hex_encode((ops.serialize_scalar)(kps[1].signing_share)),
+    @kdf.hex_encode((ops.serialize_scalar)(kps[1].signing_share())),
     "b06fc5eac20b4f6e1b271d9df2343d843e1e1fb03c4cbb673f2872d459ce6f01",
   )
   assert_eq(
-    @kdf.hex_encode((ops.serialize_scalar)(kps[2].signing_share)),
+    @kdf.hex_encode((ops.serialize_scalar)(kps[2].signing_share())),
     "f17e505f0e2581c6acfe54d3846a622834b5e7b50cad9a2109a97ba7a80d5c04",
   )
   for i = 0; i < 3; i = i + 1 {
@@ -172,7 +172,7 @@ test "RFC 9591 Appendix E.3: FROST(ristretto255, SHA-512) byte-for-byte vector" 
       @frost.vss_verify(
         ops,
         kps[i].identifier,
-        kps[i].signing_share,
+        kps[i].signing_share(),
         commitment,
       ),
       Ok(true),
@@ -182,7 +182,7 @@ test "RFC 9591 Appendix E.3: FROST(ristretto255, SHA-512) byte-for-byte vector" 
   let recovered = match
     @frost.secret_share_combine(
       ops,
-      [(1, kps[0].signing_share), (3, kps[2].signing_share)],
+      [(1, kps[0].signing_share()), (3, kps[2].signing_share())],
       2,
     ) {
     Ok(s) => s
@@ -205,12 +205,20 @@ test "RFC 9591 Appendix E.3: FROST(ristretto255, SHA-512) byte-for-byte vector" 
   )
 
   let p1_hn = match
-    @frost.nonce_generate_with_randomness(ops, kps[0].signing_share, p1_h_rand) {
+    @frost.nonce_generate_with_randomness(
+      ops,
+      kps[0].signing_share(),
+      p1_h_rand,
+    ) {
     Ok(s) => s
     Err(e) => fail("\{e}")
   }
   let p1_bn = match
-    @frost.nonce_generate_with_randomness(ops, kps[0].signing_share, p1_b_rand) {
+    @frost.nonce_generate_with_randomness(
+      ops,
+      kps[0].signing_share(),
+      p1_b_rand,
+    ) {
     Ok(s) => s
     Err(e) => fail("\{e}")
   }
@@ -226,7 +234,7 @@ test "RFC 9591 Appendix E.3: FROST(ristretto255, SHA-512) byte-for-byte vector" 
   let (p1_nonces, p1_comm) = match
     @frost.commit_with_randomness(
       ops,
-      kps[0].signing_share,
+      kps[0].signing_share(),
       p1_h_rand,
       p1_b_rand,
     ) {
@@ -236,7 +244,7 @@ test "RFC 9591 Appendix E.3: FROST(ristretto255, SHA-512) byte-for-byte vector" 
   let (p3_nonces, p3_comm) = match
     @frost.commit_with_randomness(
       ops,
-      kps[2].signing_share,
+      kps[2].signing_share(),
       p3_h_rand,
       p3_b_rand,
     ) {
@@ -360,15 +368,15 @@ test "RFC 9591 Appendix E.4: FROST(P-256, SHA-256) byte-for-byte vector" {
     "023a309ad94e9fe8a7ba45dfc58f38bf091959d3c99cfbd02b4dc00585ec45ab70",
   )
   assert_eq(
-    @kdf.hex_encode((ops.serialize_scalar)(kps[0].signing_share)),
+    @kdf.hex_encode((ops.serialize_scalar)(kps[0].signing_share())),
     "0c9c1a0fe806c184add50bbdcac913dda73e482daf95dcb9f35dbb0d8a9f7731",
   )
   assert_eq(
-    @kdf.hex_encode((ops.serialize_scalar)(kps[1].signing_share)),
+    @kdf.hex_encode((ops.serialize_scalar)(kps[1].signing_share())),
     "8d8e787bef0ff6c2f494ca45f4dad198c6bee01212d6c84067159c52e1863ad5",
   )
   assert_eq(
-    @kdf.hex_encode((ops.serialize_scalar)(kps[2].signing_share)),
+    @kdf.hex_encode((ops.serialize_scalar)(kps[2].signing_share())),
     "0e80d6e8f6192c003b5488ce1eec8f5429587d48cf001541e713b2d53c09d928",
   )
   for i = 0; i < 3; i = i + 1 {
@@ -376,7 +384,7 @@ test "RFC 9591 Appendix E.4: FROST(P-256, SHA-256) byte-for-byte vector" {
       @frost.vss_verify(
         ops,
         kps[i].identifier,
-        kps[i].signing_share,
+        kps[i].signing_share(),
         commitment,
       ),
       Ok(true),
@@ -399,7 +407,7 @@ test "RFC 9591 Appendix E.4: FROST(P-256, SHA-256) byte-for-byte vector" {
   let (p1_nonces, p1_comm) = match
     @frost.commit_with_randomness(
       ops,
-      kps[0].signing_share,
+      kps[0].signing_share(),
       p1_h_rand,
       p1_b_rand,
     ) {
@@ -409,7 +417,7 @@ test "RFC 9591 Appendix E.4: FROST(P-256, SHA-256) byte-for-byte vector" {
   let (p3_nonces, p3_comm) = match
     @frost.commit_with_randomness(
       ops,
-      kps[2].signing_share,
+      kps[2].signing_share(),
       p3_h_rand,
       p3_b_rand,
     ) {
@@ -699,11 +707,13 @@ test "Pedersen DKG cheater detection: invalid Round 1 PoK and forged Round 2 sha
       let pkg = out_pkgs[j]
       if pkg.receiver == 1 {
         if pkg.sender == 3 || pkg.sender == 5 {
-          p1_inbox.push({
-            sender: pkg.sender,
-            receiver: pkg.receiver,
-            secret_share: (ops.scalar_add)(pkg.secret_share, (ops.scalar_one)()),
-          })
+          p1_inbox.push(
+            @frost.DkgRound2Package::new(
+              pkg.sender,
+              pkg.receiver,
+              (ops.scalar_add)(pkg.secret_share(), (ops.scalar_one)()),
+            ),
+          )
         } else {
           p1_inbox.push(pkg)
         }
@@ -737,7 +747,7 @@ test "Identifiable Abort in aggregate detects single and multiple cheaters (both
   let comms : Array[@frost.CommitmentEntry[@ristretto255.Point]] = []
   for i = 0; i < indices.length(); i = i + 1 {
     let kp = kps[indices[i]]
-    let (n, c) = match @frost.commit(r_ops, kp.signing_share, r_drbg) {
+    let (n, c) = match @frost.commit(r_ops, kp.signing_share(), r_drbg) {
       Ok(v) => v
       Err(e) => fail("\{e}")
     }
@@ -826,8 +836,8 @@ test "Identifiable Abort in aggregate detects single and multiple cheaters (both
     Ok(v) => v
     Err(e) => fail("\{e}")
   }
-  let (pn1, pc1) = @frost.commit(p_ops, pkps[0].signing_share, p_drbg).unwrap()
-  let (pn2, pc2) = @frost.commit(p_ops, pkps[1].signing_share, p_drbg).unwrap()
+  let (pn1, pc1) = @frost.commit(p_ops, pkps[0].signing_share(), p_drbg).unwrap()
+  let (pn2, pc2) = @frost.commit(p_ops, pkps[1].signing_share(), p_drbg).unwrap()
   let pcomms : Array[@frost.CommitmentEntry[@p256.Point]] = [
     { identifier: 1, commitments: pc1, },
     { identifier: 2, commitments: pc2, },
@@ -863,8 +873,8 @@ test "Nonce one-time-use state machine, validation guards, and prime_order_sign"
   )
 
   let (kps, pub_pkg, _) = @frost.trusted_dealer_keygen(ops, drbg, 3, 2).unwrap()
-  let (n1, c1) = @frost.commit(ops, kps[0].signing_share, drbg).unwrap()
-  let (n2, c2) = @frost.commit(ops, kps[1].signing_share, drbg).unwrap()
+  let (n1, c1) = @frost.commit(ops, kps[0].signing_share(), drbg).unwrap()
+  let (n2, c2) = @frost.commit(ops, kps[1].signing_share(), drbg).unwrap()
 
   assert_false(n1.is_used())
   // Unsorted commitment list rejected

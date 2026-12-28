@@ -385,6 +385,69 @@ fn rsa_private_op(
 }
 
 ///|
+/// One RFC 9474 §7.1 blinded private-operation attempt: draws a fresh random
+/// `r` in [1, n-1] with gcd(r, n) = 1 and returns
+/// `(m * r^e)^d * r^-1 mod n`. Returns `None` when the sampled `r` is out of
+/// range or not invertible, so the caller can retry with fresh randomness.
+fn rsa_private_op_blinded_once(
+  sk : RsaPrivateKey,
+  m : FixedArray[UInt32],
+  drbg : @kdf.Drbg,
+) -> FixedArray[UInt32]? {
+  let candidate = drbg.next_bytes(sk.n_bytes)
+  let r = match limbs_from_be(candidate, sk.k) {
+    Some(v) => v
+    None => return None
+  }
+  if limbs_is_zero(r) || limbs_cmp(r, sk.n) >= 0 {
+    @ct.zeroize_u32(r)
+    return None
+  }
+  let inv = match limbs_mod_inv(r, sk.n) {
+    Some(v) => v
+    None => {
+      @ct.zeroize_u32(r)
+      return None
+    }
+  }
+  let e_bits = limbs_bit_length(sk.e)
+  let r_e = mont_pow(r, sk.e, e_bits, sk.n, sk.n0inv, sk.r2)
+  let m_blind = limbs_mul_mod(m, r_e, sk.n, sk.n0inv, sk.r2)
+  let s_blind = rsa_private_op(sk, m_blind)
+  let s = limbs_mul_mod(s_blind, inv, sk.n, sk.n0inv, sk.r2)
+  @ct.zeroize_u32(r)
+  @ct.zeroize_u32(inv)
+  @ct.zeroize_u32(r_e)
+  @ct.zeroize_u32(m_blind)
+  @ct.zeroize_u32(s_blind)
+  Some(s)
+}
+
+///|
+/// RSA private operation `m^d mod n` with RFC 9474 §7.1 randomized blinding.
+/// The exponentiation input is multiplied by `r^e` for a fresh random `r`
+/// coprime to `n`, then unblinded with `r^-1`; the result is identical to the
+/// unblinded `m^d mod n`.
+fn rsa_private_op_blinded(
+  sk : RsaPrivateKey,
+  m : FixedArray[UInt32],
+  drbg : @kdf.Drbg,
+) -> FixedArray[UInt32] {
+  let mut s = FixedArray::make(sk.k, 0U)
+  let mut found = false
+  while !found {
+    match rsa_private_op_blinded_once(sk, m, drbg) {
+      Some(v) => {
+        s = v
+        found = true
+      }
+      None => ()
+    }
+  }
+  s
+}
+
+///|
 /// MGF1 with SHA-384 (RFC 8017 Appendix B.2.1).
 fn mgf1_sha384(seed : Bytes, mask_len : Int32) -> Bytes {
   let out = FixedArray::make(mask_len, b'\x00')
@@ -600,11 +663,13 @@ pub fn rsabssa_blind(
 }
 
 ///|
-/// RFC 9474 §4.3 `BlindSign`: computes `m^d mod n` and verifies the result
-/// with the public exponent before returning.
+/// RFC 9474 §4.3 `BlindSign`: computes `m^d mod n` with RFC 9474 §7.1
+/// randomized blinding and verifies the result with the public exponent
+/// before returning. `drbg` supplies the fresh blinding scalar.
 pub fn rsabssa_blind_sign(
   sk : RsaPrivateKey,
   blinded_msg : Bytes,
+  drbg : @kdf.Drbg,
 ) -> Bytes raise RsaError {
   if blinded_msg.length() != sk.n_bytes {
     raise InvalidLength(blinded_msg.length())
@@ -616,7 +681,7 @@ pub fn rsabssa_blind_sign(
   if limbs_cmp(m, sk.n) >= 0 {
     raise InvalidInput
   }
-  let s = rsa_private_op(sk, m)
+  let s = rsa_private_op_blinded(sk, m, drbg)
   let e_bits = limbs_bit_length(sk.e)
   let check = mont_pow(s, sk.e, e_bits, sk.n, sk.n0inv, sk.r2)
   let ok = limbs_eq(check, m)

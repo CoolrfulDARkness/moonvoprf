@@ -154,32 +154,37 @@ fn stage2_three_modes() -> Unit {
     let _ = try {
       let kp0 = @lib.derive_key_pair_for_mode(suite, @voprf.Oprf, seed, b"k0")
       let st0 = @lib.oprf_blind(suite, input, b"b0")
-      let ev0 = @lib.oprf_blind_evaluate(suite, kp0.sk, st0.blinded_element)
+      let ev0 = @lib.oprf_blind_evaluate(
+        suite,
+        kp0.secret_key(),
+        st0.blinded_element,
+      )
       let out0 = @lib.oprf_finalize(st0, ev0)
-      let ok0 = out0 == @lib.oprf_full_evaluate(suite, kp0.sk, input)
+      let ok0 = out0 == @lib.oprf_full_evaluate(suite, kp0.secret_key(), input)
       let kp1 = @lib.derive_key_pair(suite, seed, b"k1")
       let st1 = @lib.voprf_blind(suite, input, b"b1")
       let (ev1, pf1) = @lib.voprf_blind_evaluate(
         suite,
-        kp1.sk,
+        kp1.secret_key(),
         kp1.pk,
         [st1.blinded_element],
         b"r1",
       )
       let out1 = @lib.voprf_finalize(st1, kp1.pk, ev1[0], pf1)
-      let ok1 = out1 == @lib.voprf_full_evaluate(suite, kp1.sk, input)
+      let ok1 = out1 == @lib.voprf_full_evaluate(suite, kp1.secret_key(), input)
       let kp2 = @lib.derive_key_pair_for_mode(suite, @voprf.Poprf, seed, b"k2")
       let st2 = @lib.poprf_blind(suite, input, b"b2")
       let (ev2, pf2) = @lib.poprf_blind_evaluate(
         suite,
-        kp2.sk,
+        kp2.secret_key(),
         kp2.pk,
         [st2.blinded_element],
         info,
         b"r2",
       )
       let out2 = @lib.poprf_finalize(st2, kp2.pk, ev2[0], info, pf2)
-      let ok2 = out2 == @lib.poprf_full_evaluate(suite, kp2.sk, input, info)
+      let ok2 = out2 ==
+        @lib.poprf_full_evaluate(suite, kp2.secret_key(), input, info)
       println(
         "  " +
         name +
@@ -229,7 +234,7 @@ fn stage3_batch_dleq() -> Unit {
       }
       let (v_evals, v_proof) = @lib.voprf_blind_evaluate(
         suite,
-        kp_v.sk,
+        kp_v.secret_key(),
         kp_v.pk,
         v_blinded,
         b"vbatch-r",
@@ -243,7 +248,8 @@ fn stage3_batch_dleq() -> Unit {
       let mut v_ok = v_outs.length() == 4
       for i = 0; i < 4; i = i + 1 {
         v_ok = v_ok &&
-          v_outs[i] == @lib.voprf_full_evaluate(suite, kp_v.sk, inputs[i])
+          v_outs[i] ==
+          @lib.voprf_full_evaluate(suite, kp_v.secret_key(), inputs[i])
       }
       let kp_p = @lib.derive_key_pair_for_mode(
         suite,
@@ -265,7 +271,7 @@ fn stage3_batch_dleq() -> Unit {
       }
       let (p_evals, p_proof) = @lib.poprf_blind_evaluate(
         suite,
-        kp_p.sk,
+        kp_p.secret_key(),
         kp_p.pk,
         p_blinded,
         info,
@@ -281,7 +287,8 @@ fn stage3_batch_dleq() -> Unit {
       let mut p_ok = p_outs.length() == 4
       for i = 0; i < 4; i = i + 1 {
         p_ok = p_ok &&
-          p_outs[i] == @lib.poprf_full_evaluate(suite, kp_p.sk, inputs[i], info)
+          p_outs[i] ==
+          @lib.poprf_full_evaluate(suite, kp_p.secret_key(), inputs[i], info)
       }
       println(
         "  " +
@@ -532,8 +539,8 @@ fn[S, E] run_frost_suite_demo(
   // 2-of-3 Threshold Signing (signers #1 and #3)
   let sign_drbg = @frost.drbg_from_seed(@kdf.ascii_bytes("\{seed_tag}-sign"))
   let msg = b"RFC 9591 FROST over shared moonvoprf groups"
-  let (n1, c1) = @frost.commit(ops, kps[0].signing_share, sign_drbg).unwrap()
-  let (n3, c3) = @frost.commit(ops, kps[2].signing_share, sign_drbg).unwrap()
+  let (n1, c1) = @frost.commit(ops, kps[0].signing_share(), sign_drbg).unwrap()
+  let (n3, c3) = @frost.commit(ops, kps[2].signing_share(), sign_drbg).unwrap()
   let comms : Array[@frost.CommitmentEntry[E]] = [
     @frost.CommitmentEntry::new(1, c1),
     @frost.CommitmentEntry::new(3, c3),
@@ -619,7 +626,7 @@ fn stage7_adversarial_drill() -> Unit {
     let st = @lib.voprf_blind(suite, b"msg", b"s1")
     let (ev, pf) = @lib.voprf_blind_evaluate(
       suite,
-      kp.sk,
+      kp.secret_key(),
       kp.pk,
       [st.blinded_element],
       b"r1",
@@ -641,7 +648,7 @@ fn stage7_adversarial_drill() -> Unit {
       "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
     )
     let d2 = try {
-      ignore(@lib.oprf_blind_evaluate(suite, kp.sk, bad_r255))
+      ignore(@lib.oprf_blind_evaluate(suite, kp.secret_key(), bad_r255))
       false
     } catch {
       @voprf.InvalidElement => true
@@ -655,7 +662,7 @@ fn stage7_adversarial_drill() -> Unit {
     let st_p = @lib.poprf_blind(suite, b"cred", b"s2")
     let (ev_p, pf_p) = @lib.poprf_blind_evaluate(
       suite,
-      kp.sk,
+      kp.secret_key(),
       kp.pk,
       [st_p.blinded_element],
       b"plan=free",

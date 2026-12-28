@@ -67,8 +67,8 @@ pub impl @debug.Debug for BlindRsaClientState
 type BlindRsaIssuer
 pub fn BlindRsaIssuer::from_pkcs8_der(Bytes) -> Self raise PrivacyPassError
 pub fn BlindRsaIssuer::from_pkcs8_pem(Bytes) -> Self raise PrivacyPassError
-pub fn BlindRsaIssuer::issue(Self, TokenRequest) -> BlindRsaTokenResponse raise PrivacyPassError
-pub fn BlindRsaIssuer::issue_batch(Self, Array[TokenRequest]) -> Array[BlindRsaTokenResponse] raise PrivacyPassError
+pub fn BlindRsaIssuer::issue(Self, TokenRequest, @kdf.Drbg) -> BlindRsaTokenResponse raise PrivacyPassError
+pub fn BlindRsaIssuer::issue_batch(Self, Array[TokenRequest], @kdf.Drbg) -> Array[BlindRsaTokenResponse] raise PrivacyPassError
 pub fn BlindRsaIssuer::public_key(Self) -> Bytes
 pub fn BlindRsaIssuer::token_key_id(Self) -> Bytes
 pub fn BlindRsaIssuer::truncated_token_key_id(Self) -> Byte

@@ -7,11 +7,17 @@
 /// `Debug` output redacts `signing_share`.
 pub(all) struct KeyPackage[S, E] {
   identifier : Int32
-  signing_share : S
+  priv signing_share : S
   verifying_share : E
   verifying_key : E
   min_signers : Int32
   max_signers : Int32
+}
+
+///|
+/// Explicit accessor for the participant signing share.
+pub fn[S, E] KeyPackage::signing_share(self : KeyPackage[S, E]) -> S {
+  self.signing_share
 }
 
 ///|
