@@ -1,6 +1,6 @@
 # MoonVOPRF 恒定时间（Constant-Time）逐访问点审计清单
 
-> **版本**：v0.6.0（`main`）· **定位**：覆盖 `CoolrfulDARkness/moonvoprf` 全密码底座与四大上层协议（`crypto/{ct,sha2,kdf,ristretto255,p256,p384,x25519,rsa}`、`voprf`、`privacypass`、`opaque`、`frost`）的逐访问点秘密相关内存访问、秘密依赖分支与内存清零完整审计清单，及 Wasm / Native MSVC 实测性能与产物体积基线。
+> **版本**：v0.6.1（`main`）· **定位**：覆盖 `CoolrfulDARkness/moonvoprf` 全密码底座与四大上层协议（`crypto/{ct,sha2,kdf,ristretto255,p256,p384,x25519,rsa}`、`voprf`、`privacypass`、`opaque`、`frost`）的逐访问点秘密相关内存访问、秘密依赖分支与内存清零完整审计清单，及 Wasm / Native MSVC 实测性能与产物体积基线。
 >
 > **判定标准**：密码核心的（a）内存访问集合（地址序列）与（b）控制流（分支 / 循环次数）必须与秘密数据（私钥、盲化标量、Nonce、中间点/域状态、MAC/Tag 校验值）无关；下标严格来自公开值（轮常数、公开循环计数、固定窗口扫描计数、显式十六进制序列化工具）的访问视为合规；标准规范强制定义的数据相关内存硬访问（RFC 9106 Argon2id 后半程、RFC 7914 scrypt `ROMix`）单独显式分类并透明披露。
 
@@ -14,7 +14,7 @@
   1. 枚举全仓全部 `FixedArray` / `Array` 常量表与变量下标访问，核查下标来源是**秘密数据**还是**公开索引**；
   2. 枚举核心域算术、标量算术、点乘、解包与 MAC 校验路径上的全部 `if` / `while` / 早退 `return` / 数据相关循环次数；
   3. 逐项核查敏感中间状态与一次性 Nonce 的 `@ct.zeroize*`（带防死代码消除 sink）与逻辑清零覆盖情况；
-  4. 全部修复项经 Wasm / JS / Native 三端 225/225 回归测试、IETF 官方向量、OpenSSL 3.5.6（10/10）、纯 Python RFC 预言机（11/11）、Go Cloudflare CIRCL（20/20）与 Rust Zcash FROST（8/8）全量验证。
+  4. 全部修复项经 Wasm / JS / Native 三端回归测试（当前 229/229）、IETF 官方向量、OpenSSL 3.5.6（10/10）、纯 Python RFC 预言机（11/11）、Go Cloudflare CIRCL（20/20）与 Rust Zcash FROST（8/8）全量验证。
 
 ---
 
@@ -65,7 +65,7 @@
 
 ---
 
-## 4. 实测性能基线与发布产物体积（v0.6.0 当前实测，RC3 3 轮；v0.4.1 历史基线保留对照）
+## 4. 实测性能基线与发布产物体积（v0.6.0 基准实测，v0.6.1 库源码未变并沿用；RC3 3 轮；v0.4.1 历史基线保留对照）
 
 > 测量环境：Windows AMD64，MoonBit `0.1.20261218`（`moonc v1.0.0-rc3+59b6157b9`），VS 2022 MSVC Build Tools；下表为 `v0.6.0` 3 轮独立运行均值 ± 标准差。`v0.4.1` 历史基线（`moon 0.1.20261119`）保留在 `docs/VERIFICATION_LOG.md` §5 对照；产物体积见 §4.1。
 > 复现命令：`moon bench --target wasm bench`、`vcvars64.bat && moon bench --target native bench`、`moon build cmd/main --target wasm --release`。
@@ -125,16 +125,27 @@
 
 **C. Sans-I/O 宿主职责与运行时微架构边界**：
 - **CSPRNG 与持久化防双花**：本库保持 0 外部依赖、源码 0 C/FFI，真随机种子与多节点原子 `NonceRegistry` 持久化均由宿主层负责；
-- **JIT / Wasm / GC 信任基（TCB）**：源码与算法层恒定时间无法阻止 JS JIT 推测编译、Wasm VM 指令重排或托管 GC 搬移旧对象副本，亦不宣称免疫同机 Flush+Reload / Spectre 等硬件微架构攻击。
+- **JIT / Wasm / GC 信任基（TCB）**：源码与算法层恒定时间无法阻止 JS JIT 推测编译、Wasm VM 指令重排或托管 GC 搬移旧对象副本，亦不宣称免疫同机 Flush+Reload / Spectre 等硬件微架构攻击。可落地的缩小/控制措施（Native 优先、独立签名进程、HSM/KMS、关闭 core dump、CPU 隔离、部署硬件时序回归等）见 [`DEPLOYMENT_HARDENING.md`](DEPLOYMENT_HARDENING.md)。
 
 **D. `crypto/rsa` 审计状态与残余风险（V-25）**：
 - **已落实**：32-bit limb CIOS Montgomery 乘法/模幂固定循环；二进制扩展 GCD 模逆固定轮数且结果选择无分支、`limbs_half_mod` 进位选择无分支；`limbs_cmp` 全 limb 扫描无早退；`rsabssa_blind_sign` 返回前执行 `s^e == m` 故障检查；`rsabssa_blind_sign`/`rsabssa_finalize` 与 CRT 路径清零关键中间秘密（`limbs_mod_inv`/`mont_pow` 内部数组、非 CRT 路径与 `rsabssa_blind_with_randomness` 的 `em`/`salt` 未显式清零，由 GC 回收）；**`v0.6.0` 实现 RFC 9474 §7.1 随机化 RSA blinding**：`rsa_private_op_blinded` 从调用方 `@kdf.Drbg` 采样与 `n` 互素的随机 `r`，计算 `(m·r^e)^d·r^-1 mod n`，并在返回前清零 `r`/`r^-1`/`r^e`/`m_blind`/`s_blind`；`rsabssa_blind_sign` 与 `BlindRsaIssuer::issue`/`issue_batch` 现要求传入 `@kdf.Drbg`；DER/PEM/SPKI 解析严格拒绝长度溢出、非最小编码、重复/未知参数与尾部数据；Privacy Pass 层强制精确 2048-bit 模数与 48 字节盐。
-- **未覆盖 / 残余风险**：`rsabssa_blind` 的拒绝采样循环依赖客户端新鲜随机性（不涉及私钥，仅泄露极小概率的拒绝事件）；未对 RSA 路径做实际时序测量或形式化验证；`crypto/rsa` 尚未经过独立第三方审计。高价值签发密钥应部署在 HSM/隔离进程，或在独立审计后再用于生产。
+- **已补充的实际时序测量（`v0.6.1`）**：新增 [`scripts/rsa_timing_ttest.py`](../scripts/rsa_timing_ttest.py)，在 Windows 11 x64（Intel i9-13900HX，Native MSVC，RC3）上以 RFC 9578 A.2 的 2048-bit 密钥对 `rsabssa_blind_sign` 做 3 轮 × 600 样本（低/高汉明重量两类 256 字节盲消息按确定性伪随机顺序交错），每轮用 `@bench.monotonic_clock_start/end` 记录单次耗时并计算 Welch `t`：
+
+  | 轮次 | 样本（低/高） | 均值（µs，低/高） | 中位数（µs，低/高） | Welch `t` | 均值差 |
+  | :---: | :---: | :---: | :---: | :---: | :---: |
+  | 1 | 292 / 308 | 25,125.2 / 25,143.3 | 24,908.2 / 24,926.0 | -0.136 | -0.07% |
+  | 2 | 292 / 308 | 25,058.8 / 25,112.7 | 24,835.0 / 24,860.7 | -0.399 | -0.22% |
+  | 3 | 292 / 308 | 25,245.1 / 25,127.2 | 24,963.0 / 24,903.7 | +0.872 | +0.47% |
+
+  `max |t| = 0.872`（脚本默认阈值 4.0），未观察到输入类别相关的时序差异；测量仅覆盖当前宿主/工具链/密钥，不是形式化证明，Wasm/JS、ARM、macOS 与共享物理核环境仍需单独测量。
+- **拒绝采样边界（不可由代码消除，但可量化与控制）**：`rsabssa_blind` 按 RFC 9474 在客户端均匀采样 256 字节候选，接受条件为 `0 < r < n`；对标准 2048-bit 模数（最高位为 1），单次接受概率 ≥ 1/2，期望尝试 ≤ 2 次，`P(≥k 次尝试) ≤ 2^{-(k-1)}`。拒绝事件只依赖客户端新鲜随机候选，不涉及消息或私钥；调用方如需完全掌控采样，可用 `rsabssa_blind_with_randomness` 自行提供均匀 blind。`v0.6.1` 新增低接受率模数回归测试，覆盖拒绝循环终止与输出长度。
+- **模糊/畸形输入回归（`v0.6.1` 新增）**：RSA 侧 2,000 组随机 DER/PEM/SPKI、1,000 组随机签名/收尾输入；Privacy Pass 侧 1,500 组随机缓冲 × 6 个公开解码器（共 9,000 次调用），均要求类型化拒绝且不触发 panic/abort。
+- **仍未覆盖 / 残余风险**：尚未经过独立第三方商业密码审计；未做形式化验证；时序测量未覆盖全部平台/运行时。高价值签发密钥应部署在 HSM/隔离进程，并在独立审计后再用于生产。
 
 ---
 
 ## 6. 回归与互操作验证链
 
 - `moon fmt --check`、`moon info`（18 包 `.mbti` 0 意外漂移）、`moon check -d`（0 警告）；
-- `moon test --target wasm/js/native -d`：**225 / 225 PASS**（三端一致，0 失败）；
+- `moon test --target wasm/js/native -d`：**229 / 229 PASS**（三端一致，0 失败；含新增 RSA/Privacy Pass 模糊回归）；
 - 跨语言双向互操作：**OpenSSL 3.5.6（10/10）** + **纯 Python RFC 预言机（11/11）** + **Go Cloudflare CIRCL（20/20，CI）** + **Rust ZcashFoundation FROST（8/8，CI）**。

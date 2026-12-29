@@ -56,7 +56,7 @@
 
 ## Q5：运行在 JS / Wasm / GC 语言上的密码库，你们的“恒定时间”边界和 Threat Model 到底是什么？
 
-**诚实、可验证的工程回答（见 `docs/CONSTANT_TIME.md` 24 项逐访问点台账与 `docs/SECURITY_AUDIT.md` §4）**：
+**诚实、可验证的工程回答（见 `docs/CONSTANT_TIME.md` 25 项逐访问点台账与 `docs/SECURITY_AUDIT.md` §4）**：
 1. **我们在源码与算法层做满了可控防线**：
    - 所有秘密比较走无分支异或累加（`crypto/ct::ct_eq`）；
    - 标量乘全部采用 **4-bit 固定窗口 + 全表恒定时间查表**（绝不使用 secret-dependent `double-and-add` 分支或查表索引）；
@@ -66,3 +66,16 @@
    - 我们**绝不夸大声称**纯高级语言编译到 JS JIT / Wasm VM / 带 GC 托管堆后能提供等价于手写汇编 + HSM 的硬件周期级恒定时间或零拷贝物理擦除保证——JIT 推测编译或 GC 搬移属于宿主运行时信任基（TCB）。
    - 同时，因为本库坚持 100% Zero-FFI 跨三端可移植，**真随机源（CSPRNG）与多节点持久化 `NonceRegistry` 由宿主集成层提供**（例如浏览器 WebCrypto `crypto.getRandomValues`、Node `node:crypto`、Redis `SET NX`）。
    - 这种“源码算法级严格恒定时间 + 官方向量与 OpenSSL / Go Cloudflare CIRCL / Rust Zcash FROST 实时双向互验 + 诚实披露 TCB/运行时边界”的工程姿态，正是现代内存安全密码库（如 RustCrypto / Go `crypto` / WebAssembly 隐私协议栈）的标准实践。
+3. **不追求“消除”时如何“缩小与控制”（`v0.6.1` 新增）**：
+   - **实际时序测量**：`scripts/rsa_timing_ttest.py` 在 Native 上对 `rsabssa_blind_sign` 做两类输入交错采样与 Welch t 检验（3 轮 × 600 样本，`max |t| = 0.872`，均值差 ≤ 0.47%）；它是宿主/工具链相关的回归冒烟，不是形式化证明。
+   - **模糊/畸形输入回归**：RSA 2,000 组随机 DER/PEM/SPKI + 1,000 组随机签名/收尾输入；Privacy Pass 1,500 组随机缓冲 × 6 个公开解码器，全部要求类型化拒绝且不 panic/abort。
+   - **部署侧控制**：长期密钥优先 Native/HSM/独立签名进程；关闭 core dump、限制 ptrace/交换、CPU 隔离、统一错误出口、限流与多节点 nonce 原子存储；完整清单见 `docs/DEPLOYMENT_HARDENING.md`。
+   - **审计准备**：`SECURITY.md`（私密披露）、`docs/AUDIT_READINESS.md`（范围、证据矩阵、复现命令、待办清单）把“外部审计前缺少自证材料”的边界缩小到可交付状态。
+
+---
+
+## Q6：既然尚未经过第三方商业审计，如何让评委/审计师快速判断“哪些已经验证、哪些仍是边界”？
+
+- **一页入口**：`docs/AUDIT_READINESS.md` 汇总审计范围、资产、证据矩阵、一键复现命令与仍待外部完成的事项；`SECURITY.md` 说明支持版本、私密报告与协调披露；`docs/CONSTANT_TIME.md` §5 按“规范强制 / 公开校验 / 运行时 TCB / RSA 残余”四类诚实分类；`docs/DEPLOYMENT_HARDENING.md` 给出运行时/HSM/密钥管理控制清单。
+- **可执行证据而非自述**：RFC 9474 A.3/A.4、RFC 9578 A.1/A.2、RFC 9497/9807/9591 向量逐字节通过；三端 229/229；OpenSSL 10/10、Python RFC 11/11、Go CIRCL 20/20、Rust FROST 8/8；RSA 模糊回归与时序测量可本地复现。
+- **明确未完成**：独立第三方人工审计、形式化验证、Wasm/JS/ARM/macOS/共享物理核时序测量与 HSM 集成仍由外部/宿主完成；本库不宣称“已获证明”或“绝对免疫侧信道”。

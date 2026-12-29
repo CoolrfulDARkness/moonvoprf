@@ -68,6 +68,13 @@
 - **基准重采**：23 项基准在 RC3 下重跑 3 轮，更新 `docs/CONSTANT_TIME.md` 与 README。
 - **回归验证**：三端 **225/225 PASS**；RFC 9578 A.2 5/5、RFC 9474 A.3/A.4 10/10、FROST 54/54。
 
+## 3.3 v0.6.1 审计准备与残余边界控制（2026-12-29）
+
+- **模糊/畸形输入回归**：新增 `crypto/rsa/rsa_fuzz_test.mbt`（2,000 组随机 DER/PEM/SPKI、1,000 组随机签名/收尾输入、低接受率模数拒绝采样路径）与 `privacypass/pp_fuzz_test.mbt`（1,500 组随机缓冲 × 6 个公开解码器，共 9,000 次调用），全部要求类型化拒绝且不触发 panic/abort。
+- **RSA 私钥路径实际时序测量**：新增 `scripts/rsa_timing_ttest.py`；Windows 11 x64 Native MSVC / RC3 上 3 轮 × 600 样本（低/高汉明重量盲消息交错）`max |t| = 0.872`，均值差 ≤ 0.47%，详见 `docs/CONSTANT_TIME.md` §5-D。
+- **审计准备与部署控制文档**：新增 `SECURITY.md`、`docs/AUDIT_READINESS.md`、`docs/DEPLOYMENT_HARDENING.md`，把证据矩阵、复现命令、披露流程与 JIT/GC/微架构/HSM 控制清单集中化。
+- **回归验证**：三端 **229/229 PASS**（Wasm / JS / Native，0 warning）；发布产物体积保持 `cmd/main` 196,807 B、`opaque/js_api` 999,467 B。
+
 ---
 
 ## 4. 残余风险边界、威胁模型与非目标（Threat Model & Non-Goals）
@@ -79,10 +86,10 @@
 1. **算法级恒定时间 vs. 运行时微架构侧信道与内存硬 KDF 规范边界**：
    - 源码层已实现无分支 `crypto/ct`、4-bit 固定窗口标量乘、完备无分支 P-256 / P-384 Jacobian 点加与 SEC1 前缀选择、无分支 Ristretto255 域/标量算术（含 `raw_sub8` 与 `Scalar::add`/`sc_mont_mul`）以及带防死代码消除 sink 的 `zeroize`（含 `argon2id`/`scrypt` 工作缓冲清零）。
    - **内存硬 KDF 规范限定说明（Argon2id / scrypt）**：RFC 9106 **Argon2id** 的后半程（第 1 轮后半段及后续轮次）与 RFC 7914 **scrypt** 的 `ROMix` 步骤均按**标准规范强制定义**以数据相关的块索引访问大内存矩阵（用于抵抗 ASIC/GPU 硬件暴力破解，而非隐藏缓存访问模式）；Argon2id 前半段严格执行数据无关寻址（Argon2i）以缓解同机缓存计时攻击，这是 RFC 9106 / RFC 7914 规范本身的预期行为。
-   - **非目标 / 限制**：在 JavaScript V8/SpiderMonkey JIT、WebAssembly 运行时或带垃圾回收（GC）的托管堆环境中，底层引擎优化、JIT 去优化或 GC 对象搬移可能破坏严格的 CPU 周期级恒定时间或导致旧内存副本滞留堆中。对极端物理/同机共享缓存侧信道有硬性合规要求的高安全 HSM 场景，应在隔离进程或硬件安全模块内配合经形式化验证的汇编实现使用。
+   - **非目标 / 限制**：在 JavaScript V8/SpiderMonkey JIT、WebAssembly 运行时或带垃圾回收（GC）的托管堆环境中，底层引擎优化、JIT 去优化或 GC 对象搬移可能破坏严格的 CPU 周期级恒定时间或导致旧内存副本滞留堆中。对极端物理/同机共享缓存侧信道有硬性合规要求的高安全 HSM 场景，应在隔离进程或硬件安全模块内配合经形式化验证的汇编实现使用。可落地的缩小/控制措施（Native 优先、独立签名进程、HSM/KMS、关闭 core dump、CPU 隔离、部署硬件时序回归等）见 [`DEPLOYMENT_HARDENING.md`](DEPLOYMENT_HARDENING.md)。
 2. **外部真随机源（CSPRNG）责任**：
    - 本库保持 **Zero-FFI、纯 MoonBit、跨 Wasm/JS/Native 零依赖**，因此不直接耦合宿主操作系统熵源 API。生产部署中，调用方**必须**使用宿主密码学安全随机源（浏览器 `crypto.getRandomValues`、Node.js `node:crypto.randomBytes`、OS `getrandom`/`BCryptGenRandom`）提供全部 `seed` / `random` / `nonce` 参数；切勿在生产环境中复用固定测试种子。
 3. **分布式防双花持久化责任**：
    - `privacypass::NonceRegistry` 是用于教学、测试与单实例验证的内存参考实现；多副本生产网关必须将已核销的 32 字节 `nonce` 原子写入共享持久化存储（如 Redis `SET NX` / 数据库唯一约束）以防跨节点重放。
 4. **独立第三方形式化审计状态**：
-   - 本项目已通过全部官方 IETF 测试向量、OpenSSL 3.5.6（10/10）、纯 Python RFC 预言机（11/11）、Go Cloudflare CIRCL（20/20）、Rust Zcash FROST（8/8）实时双向对拍及 95+ 项内部红队对抗回归测试，但**尚未经过外部独立第三方商业密码审计机构认证**。在保护高价值生产资金前，请结合自身威胁模型完成独立代码评审。
+   - 本项目已通过全部官方 IETF 测试向量、OpenSSL 3.5.6（10/10）、纯 Python RFC 预言机（11/11）、Go Cloudflare CIRCL（20/20）、Rust Zcash FROST（8/8）实时双向对拍、95+ 项内部红队对抗回归测试、新增模糊/畸形输入回归与 RSA Native 时序测量（`max |t| = 0.872`），但**尚未经过外部独立第三方商业密码审计机构认证**。审计准备材料、复现命令与残余清单见 [`AUDIT_READINESS.md`](AUDIT_READINESS.md)，漏洞披露流程见 [`SECURITY.md`](../SECURITY.md)。在保护高价值生产资金前，请结合自身威胁模型完成独立代码评审。
