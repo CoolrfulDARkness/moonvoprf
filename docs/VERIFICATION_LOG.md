@@ -11,7 +11,7 @@ flowchart LR
     L1["Layer 1\nIETF & FIPS 官方向量全覆盖\nRFC 9497 (24组)\nRFC 9578 A.1 (5组 P-384) · A.2 (5组 RSA)\nRFC 9474 A.3/A.4 (2组) · RFC 9807 (9组) · RFC 9591 (E.3+E.4)\nRFC 9380/9496/7748/9106/7914"]
     L2["Layer 2\n跨语言工业级双向对拍\nOpenSSL 3.5.6 (10/10) · Python RFC (11/11)\nGo Cloudflare CIRCL (20/20, CI)\nRust Zcash FROST (8/8, CI)"]
     L3["Layer 3\n90+ 项协议安全对抗测试\nVOPRF (24) / Privacy Pass (13)\nOPAQUE (27) / FROST (34)"]
-    L4["Layer 4\n三端零警告回归\nWasm / JS / Native MSVC\n225/225 PASS · 0 Warnings"]
+    L4["Layer 4\n三端零警告回归\nWasm / JS / Native MSVC\n229/229 PASS · 0 Warnings"]
     L5["Layer 5\nWeb / HTTP / Native Async 冒烟\nWeb Lab (31/31) · Node HTTP (9/9)\nNative Async (3/3) · Consumer (4/4)"]
     L6["Layer 6\n23 项跨协议性能基准\nVOPRF / X25519 / OPAQUE / FROST\nbench/bench_wbtest.mbt"]
 
@@ -20,14 +20,17 @@ flowchart LR
 
 ---
 
-## 2. 最新全量三端实测结果（Windows AMD64, MoonBit `0.1.20261218` / `moonc 1.0.0-rc3`, MSVC 2022, `v0.6.0`）
+## 2. 最新全量三端实测结果（Windows AMD64, MoonBit `0.1.20261218` / `moonc 1.0.0-rc3`, MSVC 2022, `v0.6.1`）
 
 | 验证门禁 | 命令 | 实测结果 | 警告 / 失败 |
 | :--- | :--- | :--- | :---: |
 | 接口与格式检查 | `moon info && moon fmt --check && moon check -d` | 全 18 包通过（0 `.mbti` 意外变更） | **0 / 0** |
-| **Wasm 全量测试** | `moon test --target wasm -d` | **225 / 225 PASSED** | **0 / 0** |
-| **JS 全量测试** | `moon test --target js -d` | **225 / 225 PASSED** | **0 / 0** |
-| **Native (MSVC) 全量测试** | `vcvars64.bat && moon test --target native -d` | **225 / 225 PASSED** | **0 / 0** |
+| **Wasm 全量测试** | `moon test --target wasm -d` | **229 / 229 PASSED** | **0 / 0** |
+| **JS 全量测试** | `moon test --target js -d` | **229 / 229 PASSED** | **0 / 0** |
+| **Native (MSVC) 全量测试** | `vcvars64.bat && moon test --target native -d` | **229 / 229 PASSED** | **0 / 0** |
+| **RSA 模糊/畸形输入回归（`v0.6.1`）** | `moon test -p crypto/rsa -d` | **13 / 13 PASSED**（2,000 DER/PEM/SPKI + 1,000 随机签名/收尾 + 低接受率拒绝采样） | **0 / 0** |
+| **Privacy Pass 模糊解码回归（`v0.6.1`）** | `moon test -p privacypass -d` | **25 / 25 PASSED**（1,500 随机缓冲 × 6 解码器 = 9,000 次调用） | **0 / 0** |
+| **RSA Native 时序回归（`v0.6.1`）** | `python scripts/rsa_timing_ttest.py --rounds 3 --samples 600` | **3 轮 PASS**，`max |t| = 0.872`，均值差 ≤ 0.47% | **0 / 0** |
 | **OpenSSL 3.5.6 双向互验** | `python harness/interop_openssl.py` | **10 / 10 PASSED**（SHA-256/384/512 + P-256/P-384，Wasm & JS） | **0 / 0** |
 | **纯 Python RFC Wire 预言机** | `python harness/interop_rfc_suite.py` | **11 / 11 PASSED**（含 P384-SHA384 POPRF/PrivacyPass DLEQ） | **0 / 0** |
 | **Go Cloudflare CIRCL 双向互验（Linux CI）** | `harness/external_interop/circl_interop` (`circl v1.6.1`) | **20 / 20**（RFC 9497 3 套件 × 3 模式双方向 + RFC 9578 P-384） | **0 / 0** |
@@ -35,15 +38,15 @@ flowchart LR
 | **7 阶段统一 CLI 演示** | `moon run --target wasm cmd/main` | **7 / 7 阶段全部 PASS**（覆盖 R255/P256/P384） | **0 / 0** |
 | **四协议 JS ESM 浏览器冒烟** | `moon build opaque/js_api --target js --release && node examples/web-demo/smoke.mjs` | **31 / 31 PASSED**（含 P384-SHA384 Privacy Pass） | **0 / 0** |
 | **零依赖 Node HTTP 网关冒烟** | `node examples/http-auth-demo/smoke_http.mjs` | **9 / 9 PASSED**（默认 P384-SHA384 Privacy Pass） | **0 / 0** |
-| **原生 MoonBit Async HTTP 网关** | `cd examples/async_auth_server && moon test --target native -d` | **3 / 3 PASSED**（`@0.6.0`，含 R255 OPAQUE + P-384 Privacy Pass） | **0 / 0** |
-| **外部消费端包验证** | `cd examples/consumer && moon test --target wasm -d && moon test --target js -d` | **4 / 4 PASSED**（`@0.6.0`，Wasm & JS，覆盖 R255/P256/P384） | **0 / 0** |
+| **原生 MoonBit Async HTTP 网关** | `cd examples/async_auth_server && moon test --target native -d` | **3 / 3 PASSED**（`@0.6.1`，含 R255 OPAQUE + P-384 Privacy Pass） | **0 / 0** |
+| **外部消费端包验证** | `cd examples/consumer && moon test --target wasm -d && moon test --target js -d` | **4 / 4 PASSED**（`@0.6.1`，Wasm & JS，覆盖 R255/P256/P384） | **0 / 0** |
 | **23 项跨协议性能基准 & 产物体积** | `moon bench --target wasm/native bench` & `cmd/main` `.wasm` | **23 / 23 PASS** · Release `.wasm` **`192.2 KB`**（`196,807 B`，`v0.6.0` RC3 3 轮实测；`opaque/js_api` `999,467 B`；`v0.4.1` 基线 `220.0 KB` / `225,228 B`，详见 [`CONSTANT_TIME.md`](CONSTANT_TIME.md) §4） | **0 / 0** |
 | **RFC 9578 A.2 Blind RSA 官方向量** | `moon test -p privacypass --target wasm -d` | **5 / 5 端到端逐字节 PASS**（另含随机签发/批量/PSSZERO 拒绝/跨类型/2041-bit/Debug 脱敏等 19 项） | **0 / 0** |
 | **RFC 9474 A.3/A.4 Blind RSA 官方向量** | `moon test -p crypto/rsa --target wasm -d` | **10 / 10 PASS**（含 A.3/A.4 向量、2041-bit 截断拒绝、DER 溢出、CRT 校验、PEM/SPKI 严格化、`limbs_cmp`） | **0 / 0** |
 | **FROST Refresh / Resharing / Batch 测试** | `moon test -p CoolrfulDARkness/moonvoprf/frost --target wasm -d` | **54 / 54 PASS**（含 Refresh/Resharing/Batch 与 rogue resharing/可预测种子/Debug 脱敏回归） | **0 / 0** |
 | **独立多节点协调示例** | `cd examples/frost_coordinator && moon run . --target wasm` | **5 / 5 阶段 PASS**（DKG → Refresh → Resharing → 批量签名/校验 → 作弊归因） | **0 / 0** |
 
-### 2.1 各子包测试分布明细（合计 225 项）
+### 2.1 各子包测试分布明细（合计 229 项）
 
 | 包路径 | 测试数 | 核心覆盖内容 |
 | :--- | :---: | :--- |
@@ -55,15 +58,15 @@ flowchart LR
 | `crypto/p384` | 5 | 12×32-bit limb CIOS Montgomery 域/标量、无分支 SEC1 49B 压缩编解码、标量乘同态性与 `(n−1)G = −G`、确定性 hash_to_group（RFC 9380 §8.7 P384 套件） |
 | `crypto/kdf` | 16 | RFC 4231 HMAC、RFC 5869 HKDF、RFC 8018 PBKDF2、RFC 7693 BLAKE2b、RFC 9106 §5.3 Argon2id、RFC 7914 §12 scrypt（含 `N=16384`、参数与输出长度溢出防护及工作缓冲清零）、ChaCha20 DRBG 快速密钥擦除与重播种子、RFC 9380 K.2/K.3 超长 DST 校验 |
 | `crypto/x25519` | 7 | RFC 7748 §5.2（含 1,000 次迭代向量）、§6.1 ECDH、全部 14 个低阶/非规范小阶点拒收、RFC 9807 Curve25519 交叉校验、域算术白盒测试 |
-| `crypto/rsa` | 10 | RFC 9474 Appendix A.3/A.4 官方向量（`RSABSSA-SHA384-PSS-Deterministic` 与 `PSSZERO-Deterministic`）、2041-bit 截断拒绝、DER 长度溢出、CRT 素数校验、PEM/SPKI 严格化、`limbs_cmp` 正确性 |
+| `crypto/rsa` | 13 | RFC 9474 Appendix A.3/A.4 官方向量（`RSABSSA-SHA384-PSS-Deterministic` 与 `PSSZERO-Deterministic`）、2041-bit 截断拒绝、DER 长度溢出、CRT 素数校验、PEM/SPKI 严格化、`limbs_cmp` 正确性 + **3 项 `v0.6.1` 模糊/拒绝采样回归** |
 | `voprf` | 34 | IETF RFC 9497 `allVectors.json` **24/24 官方向量**（三套件 × 三模式，含单条与批量 DLEQ；A.4 P384-SHA384 8 组见 `rfc9497_p384_vectors_test.mbt`）+ 24 项安全对抗回归 + Debug 脱敏 |
-| `privacypass` | 24 | RFC 9578 Type `0x0001` **标准 VOPRF(P-384, SHA-384) 套件**：**Appendix A.1 全部 5 组官方向量端到端逐字节校验**（`rfc9578_vectors_test.mbt`）+ 10 项单次/批量签发与核销、双花阻断、伪造证明与跨上下文拦截；Type `0x0002` **Blind RSA (2048-bit)**：**Appendix A.2 全部 5 组官方向量端到端逐字节校验**（`rfc9578_a2_vectors_test.mbt`）+ 随机签发/批量/PSSZERO 拒绝/跨类型/2041-bit/批量上限/Debug 脱敏 |
+| `privacypass` | 25 | RFC 9578 Type `0x0001` **标准 VOPRF(P-384, SHA-384) 套件**：**Appendix A.1 全部 5 组官方向量端到端逐字节校验**（`rfc9578_vectors_test.mbt`）+ 10 项单次/批量签发与核销、双花阻断、伪造证明与跨上下文拦截；Type `0x0002` **Blind RSA (2048-bit)**：**Appendix A.2 全部 5 组官方向量端到端逐字节校验**（`rfc9578_a2_vectors_test.mbt`）+ 随机签发/批量/PSSZERO 拒绝/跨类型/2041-bit/批量上限/Debug 脱敏 |
 | `opaque` | 40 | **RFC 9807 Appendix C 全部 9 组官方向量**（Real 1–6 + Fake 1–3，覆盖 Ristretto255 / Curve25519 / P-256）+ **27 项对抗安全测试**（错口令、Fake `KE2` 抗枚举、Envelope/MAC 1-bit 翻转、重放、跨上下文/身份绑定、Argon2id/scrypt/PBKDF2 KSF）+ Debug 脱敏 |
 | `opaque/js_api` | 12 | 3 套件 OPAQUE + 全三套件 Privacy Pass（含 `p384` 52B/96B/48B）+ FROST 演示 + 状态化 Privacy Pass 网关句柄 + 单次句柄防重放 + UTF-8（中/日/Emoji）+ 非法输入边界 |
 | `frost` | 54 | **RFC 9591 Appendix E.3 & E.4 逐字节官方向量** + 2-of-3 / 3-of-5 Pedersen DKG + Feldman VSS + **34 项安全对抗测试**（Identifiable Abort 单/多作弊者归因、Nonce 复用拦截、未排序/重复/缺席承诺拒绝、DKG PoK 伪造与 Split-View 替换拦截、单位元注入、非规范点/标量拒绝）+ **10 项新增测试**（Proactive Share Refresh 2 项、2-of-3→3-of-5 动态 Resharing 2 项、Ristretto255/P-256 批量聚合与随机化批量校验 2 项、rogue resharing/深拷贝/可预测种子/Debug 脱敏 4 项） |
 | `bench` | 1 | 基准套件健全性测试（另有 23 项 `@bench.T` 基准供 `moon bench bench` 运行） |
 | `harness` | 3 | OpenSSL 3.5.6 实时动态生成的 SHA-256/384/512、NIST P-256（33B）与 NIST P-384（49B）密钥对/ECDH 反向互验快照 |
-| **总计** | **225** | **全量通过（0 警告，0 失败）** |
+| **总计** | **229** | **全量通过（0 警告，0 失败）** |
 
 ---
 
@@ -97,7 +100,7 @@ $env:PATH = "$env:USERPROFILE\.moon\bin;$env:PATH"
 # 1. 接口、格式与严格零警告类型检查
 moon info; moon fmt --check; moon check -d
 
-# 2. Wasm / JS / Native MSVC 三端全量回归 (225/225)
+# 2. Wasm / JS / Native MSVC 三端全量回归 (229/229)
 moon test --target wasm -d
 moon test --target js -d
 cmd /c '"C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat" >nul && moon test --target native -d'
@@ -166,3 +169,10 @@ moon bench --target wasm bench
 - **基准重采**：23 项基准在 RC3 下重跑 3 轮（Wasm / Native 各 3 次），更新 `docs/CONSTANT_TIME.md` §4 与 README。
 - **回归验证**：三端 **225/225 PASS**；RFC 9578 A.2 5/5、RFC 9474 A.3/A.4 10/10、FROST 54/54；`cmd/main` Release `.wasm` `196,807 B`、`opaque/js_api` `999,467 B`。
 ---
+
+### 5.6 v0.6.1 审计准备与残余边界控制（2026-12-29）
+
+- **模糊/畸形输入回归**：新增 `crypto/rsa/rsa_fuzz_test.mbt`（2,000 组随机 DER/PEM/SPKI、1,000 组随机签名/收尾输入、低接受率模数拒绝采样路径）与 `privacypass/pp_fuzz_test.mbt`（1,500 组随机缓冲 × 6 个公开解码器，共 9,000 次调用）；三端测试 **229/229 PASS**（原 225 + 4）。
+- **RSA 私钥路径实际时序测量**：新增 `scripts/rsa_timing_ttest.py`，在 Windows 11 x64（Intel i9-13900HX，Native MSVC，RC3）上以 RFC 9578 A.2 的 2048-bit 密钥对 `rsabssa_blind_sign` 做 3 轮 × 600 样本（低/高汉明重量两类 256 字节盲消息按确定性伪随机顺序交错），Welch `t` 分别为 `-0.136`、`-0.399`、`+0.872`（`max |t| = 0.872`，阈值 4.0），均值差 ≤ 0.47%；未观察到输入类别相关时序差异。该测量是宿主/工具链相关的回归冒烟，不是形式化证明。
+- **文档与流程控制**：新增 `SECURITY.md`、`docs/AUDIT_READINESS.md`、`docs/DEPLOYMENT_HARDENING.md`；`docs/CONSTANT_TIME.md` §5-D 增补实际时序数据、拒绝采样概率界与 `rsabssa_blind_with_randomness` 控制选项；`docs/SECURITY_AUDIT.md` §3.3 记录本轮变更。
+- **版本与示例**：`moon.mod` 与 `examples/{consumer,async_auth_server,frost_coordinator}` pin 更新为 `0.6.1`；发布产物体积保持 `cmd/main` **196,807 B**、`opaque/js_api` **999,467 B**（未改动库源码）。
